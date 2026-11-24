@@ -311,7 +311,7 @@ describe("a set that expires proposes its reviewed workouts still ahead", () => 
     const p = (await proposalOf(mainId))!;
     expect(p.status).toBe("pending");
     expect(p.ops.map((o) => o.doc.title)).toEqual(["Thursday trunk", "Saturday reset"]);
-    expect(p.flags).toEqual([STOPPED_NOTES.expired, `Its day passed before it could be suggested, so left out: “Wednesday hips” (${dayLabel(wed)}).`]);
+    expect(p.flags).toEqual([STOPPED_NOTES.expired, `Its day was past before it could be suggested, so it was left out: “Wednesday hips” (${dayLabel(wed)}).`]);
     expect((await lines(mainId)).slice(-2)).toEqual([LINES.expiredSet, LINES.proposed]);
     // The tree, the expiry, the proposal read and made pending, the older plans superseded, the lines.
     expect(expired.cost).toBe(2 + 6);
@@ -333,7 +333,7 @@ describe("a set that expires proposes its reviewed workouts still ahead", () => 
 
   it("the past-day line names each workout left out", () => {
     const op = { doc: calmDoc({ title: "Hips" }), date: TODAY } as unknown as DocWorkoutOp;
-    expect(pastDayLine([op])).toBe(`Its day passed before it could be suggested, so left out: “Hips” (${dayLabel(TODAY)}).`);
+    expect(pastDayLine([op])).toBe(`Its day was past before it could be suggested, so it was left out: “Hips” (${dayLabel(TODAY)}).`);
   });
 });
 

@@ -252,7 +252,7 @@ const dollars = (micros: number): number => Math.round(micros / 10_000) / 100;
 
 /** Why a designer gave no reviewed workout, in plain words — null when it finished without one (the coach couldn't fit
  * a workout there: `noWorkoutLine`'s own words). The model reads it too (plan_set's result). */
-function leftOutWhy(d: DesignerEnd | undefined, op: DocWorkoutOp | undefined): string | null {
+export function leftOutWhy(d: DesignerEnd | undefined, op: DocWorkoutOp | undefined): string | null {
   if (!d || d.status === "missing") return "its design couldn't be found";
   if (d.status === "finished") return op ? "its review couldn't be done, and a workout is never shown unreviewed" : null;
   if (d.status === "stopped_cap") return `${stoppedWhy(d)} before a workout was reviewed`;
@@ -269,7 +269,7 @@ function stoppedWhy(d: DesignerEnd): string {
     case "step_cap":
       return "the coach stopped its design at its step limit";
     case "state_cap":
-      return "the design was too long";
+      return "the coach stopped its design at its size limit";
     case "weekly_cap":
       return "the week's AI budget was used up";
     default:
@@ -278,8 +278,8 @@ function stoppedWhy(d: DesignerEnd): string {
 }
 
 /** A designer that stopped after its draft was reviewed: how, for the note beside the version it keeps. */
-function keptWhy(d: DesignerEnd): string {
-  return d.status === "stopped_cap" ? stoppedWhy(d) : `the coach couldn't finish its design: ${designerWhy(d.error)}`;
+export function keptWhy(d: DesignerEnd): string {
+  return d.status === "stopped_cap" ? stoppedWhy(d) : `the coach couldn't finish its design (${designerWhy(d.error)})`;
 }
 
 /** Why a designer failed, in plain words, from its error code. */
@@ -291,14 +291,14 @@ function designerWhy(error: string | null): string {
       return "the AI declined to design it";
     case "internal":
     case "bad_state":
-      return "the coach hit an error";
+      return "an error stopped it";
     case "no_key":
     case "gateway_402":
       return "the AI account can't be reached";
     case "kept_stopping":
-      return "the coach kept stopping partway through";
+      return "the AI kept stopping partway through";
     case null:
-      return "the coach finished without a workout";
+      return "it held no workout";
     default:
       return "the AI service refused the request";
   }
@@ -315,7 +315,7 @@ export function designerStopLine(error: string | null): string {
     case "state_cap":
       return "This workout's design was too long to continue; the rest of the set is still being designed.";
     default:
-      return `The coach stopped this workout's design: ${designerWhy(error)}. The rest of the set is still being designed.`;
+      return `The coach couldn't finish this workout's design: ${designerWhy(error)}. The rest of the set is still being designed.`;
   }
 }
 
@@ -438,7 +438,7 @@ export async function settleSet(
     // Never shown unreviewed: the draft is taken out.
     if (op) next = next.filter((x) => x !== op);
     const why = leftOutWhy(d, op);
-    const reason = why ?? "the design finished without a workout";
+    const reason = why ?? "the coach finished the design without a workout";
     const said = d?.final ? { designerSaid: untrusted(d.final) } : {};
     const draft = op ? { draftTakenOut: true } : {};
     if (first) {

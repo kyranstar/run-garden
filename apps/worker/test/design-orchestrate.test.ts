@@ -1061,7 +1061,7 @@ describe("plan_set's checks", () => {
     expect(errs).toContain("not_for_role");
     expect(await designersOf(mainId)).toHaveLength(1);
     // Its designer finished without proposing: the slot is left out, saying so, with the designer's own words.
-    expect(sentData(requests, plan).set[0]).toMatchObject({ outcome: "left_out", reason: "the design finished without a workout", designerSaid: { untrusted: true, text: "Done." } });
+    expect(sentData(requests, plan).set[0]).toMatchObject({ outcome: "left_out", reason: "the coach finished the design without a workout", designerSaid: { untrusted: true, text: "Done." } });
   });
 
   it("a set whose only workout is left out keeps its proposal's title and day, holds no workout, and is never made pending", async () => {
@@ -1633,7 +1633,7 @@ describe("fix round 1 — a failed designer's line, and a lost write", () => {
     ]);
     expect((await drive(a.userId, mainId, deps)).at(-1)!.status).toBe("finished");
     const trail = (await events(mainId)).map((e) => e.summary);
-    expect(trail).toContain("The coach stopped this workout's design: the AI service refused the request. The rest of the set is still being designed.");
+    expect(trail).toContain("The coach couldn't finish this workout's design: the AI service refused the request. The rest of the set is still being designed.");
     expect(trail).not.toContain("The AI service refused the request — the coach stopped here.");
   });
 

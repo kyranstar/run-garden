@@ -135,7 +135,7 @@ describe("the main run: a turn with no tool", () => {
     expect(newest(requests.at(-1)!)).toContain(NO_TOOL_NUDGE);
     // What the loop does, said as it is (round 2, A-M5 and B-M1) — the shared prompt's own line.
     expect(NO_TOOL_NUDGE).toBe(
-      "A turn without a tool call does nothing for the athlete. If your next turn calls no tool either, your run ends there, and only what was already reviewed is proposed. To ask, call ask_athlete. To end, call finish (a reviewer ends with submit_review).",
+      "A turn without a tool call does nothing for the athlete. If your next turn calls no tool either, the app ends your run there, and only what was already reviewed is proposed. To ask, call ask_athlete. To end, call finish (a reviewer ends with submit_review).",
     );
     expect(SHARED_PROMPT).toContain(NO_TOOL_NUDGE);
     // Pending through the finish's own promotion, the run's proposal set, no stop note.
@@ -266,7 +266,7 @@ describe("an answer cut off at the output limit (A4)", () => {
     const cutCall = use("validate_workout", { doc: calmDoc(), date: TODAY });
     const { deps, requests } = scripted([turn([cutCall], { stopReason: "max_tokens" }), turn([], { stopReason: "max_tokens", text: "Here is" }), t(finish("Stopped."))]);
     await drive(a.userId, runId, deps);
-    expect(CUT_OFF_NOTE).toBe("Your answer was cut off before it finished. Your thinking used most of the room: think less before you write, and keep the document whole.");
+    expect(CUT_OFF_NOTE).toBe("Your answer was cut off before its end. Your thinking used most of the room: think less before you write, and keep the document whole.");
     const sent = JSON.stringify(requests.map((r) => r.messages));
     expect(sent).not.toMatch(/smaller input/);
     expect(sent).not.toMatch(/more briefly/);

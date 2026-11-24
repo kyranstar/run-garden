@@ -57,7 +57,7 @@ const eventFields = {
   taper: z.boolean(),
 };
 const endsAfterStart = (e: { start: string; end?: string }): boolean => e.end === undefined || e.end >= e.start;
-const endIssue = { message: "ends before it starts", path: ["end"] };
+const endIssue = { message: "its end is before its start", path: ["end"] };
 
 export const profileEventSchema = z
   .object({ id: z.string().min(1).max(80), ...eventFields })

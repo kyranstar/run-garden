@@ -686,7 +686,7 @@ describe("the Plan screen keeps no coach window of its own", () => {
 
 describe("a plan's row asks what comes next (plans with a purpose §4): the line the rule gives, tapped to open the coach", () => {
   const today = "2026-08-11";
-  const WORDS = { kind: "whats_next" as const, label: "Plan what comes after my running plan", request: "Plan what comes after my running plan — it ends in 12 days." };
+  const WORDS = { kind: "whats_next" as const, label: "Plan what comes after my running plan", request: "Plan what comes after my running plan — its last day is in 12 days." };
   const summary = (over: Partial<PlanSummaryDto> = {}): PlanSummaryDto => ({
     id: "cp1", kind: "coach", name: "Fall Half Block", purpose: null, brief: null, onEnd: "ask", pausedUntil: null, objectiveIds: [], status: "active",
     lineKey: null, listedAs: null, course: null, prompt: WORDS, ...over,
@@ -768,11 +768,11 @@ describe("a plan's row asks what comes next (plans with a purpose §4): the line
 
   it("a plan that has run out is a Past row, and its question stays there while the server gives it (spec §4.1)", () => {
     const open = vi.fn();
-    mount([summary({ prompt: { ...WORDS, request: "Plan what comes after my running plan — it ended 10 days ago." } })], { open }, { plans: [{ ...runPlan, endDate: "2026-08-01" }] });
+    mount([summary({ prompt: { ...WORDS, request: "Plan what comes after my running plan — its last day was 10 days ago." } })], { open }, { plans: [{ ...runPlan, endDate: "2026-08-01" }] });
     expect(document.querySelector(".plan-past")).not.toBeNull();
     expect(document.querySelector(".plan-past")!.querySelectorAll(".plan-row-prompt")).toHaveLength(1);
     act(() => prompts()[0]!.click());
-    expect(open).toHaveBeenCalledWith({ request: "Plan what comes after my running plan — it ended 10 days ago." });
+    expect(open).toHaveBeenCalledWith({ request: "Plan what comes after my running plan — its last day was 10 days ago." });
     // Past 21 days the server says nothing, and the row has no line.
     act(() => root!.unmount());
     host!.remove();

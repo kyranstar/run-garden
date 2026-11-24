@@ -323,7 +323,7 @@ const notFound = (id: string) =>
 export const getWorkout: DesignTool = {
   name: "get_workout",
   description:
-    "One planned workout by id (document, rev, minutes, what was done, feedback, whether revisable), or a suggestion by proposalId and opId (its document, minutes, review, how it ended). Build on one: basedOn { kind: proposal, id: proposalId }.",
+    "One planned workout by id (document, rev, minutes, what was done, feedback, whether revisable), or a suggestion by proposalId and opId (its document, minutes, review and outcome). Build on one: basedOn { kind: proposal, id: proposalId }.",
   inputSchema: {
     type: "object",
     properties: {

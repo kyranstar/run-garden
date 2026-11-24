@@ -479,12 +479,12 @@ export function unavailableWhy(error: string | null | undefined): string {
     case "not_started":
       return "the review couldn't be started";
     case "state_cap":
-      return "the review grew too long to finish";
+      return "the review was too long to finish";
     case "kept_stopping":
-      return "the review kept stopping partway through";
+      return "the AI kept stopping partway through";
     case null:
     case undefined:
-      return "the review ended without a verdict";
+      return "it gave no verdict";
     default:
       return "the AI service refused the request";
   }
@@ -1193,7 +1193,7 @@ export function pastDayLine(ops: readonly DesignOp[]): string {
         : isPlanAdjustOp(op)
           ? describeChange(op).title
           : (op as DocWorkoutOp).doc.title;
-  return `Its day passed before it could be suggested, so left out: ${ops.map((op) => `“${named(op)}” (${dayLabel(op.date)})`).join(", ")}.`;
+  return `Its day was past before it could be suggested, so it was left out: ${ops.map((op) => `“${named(op)}” (${dayLabel(op.date)})`).join(", ")}.`;
 }
 
 /**

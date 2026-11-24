@@ -462,7 +462,7 @@ describe("the reviewer's own tools", () => {
     const refused = sentError(requests, quit);
     expect(refused).toEqual({
       error: "not_for_role",
-      why: "The reviewer has no finish: its run ends when its review is in.",
+      why: "The reviewer has no finish: submit_review ends its run.",
       fix: "Call submit_review with a whole score from 1 to 5 and a one-line note for every dimension, the must-fix items and the improvements.",
     });
     expect(allTools().find((x) => x.name === "submit_review")!.roles).toEqual(["reviewer"]);
@@ -1487,15 +1487,15 @@ describe("follow-up — a reviewer's end never reads as the design stopping (N4)
     const { deps, requests } = scripted([t(first), huge, t(finish("Nothing to show yet."))]);
     expect((await drive(a.userId, runId, deps)).at(-1)!.status).toBe("finished");
     expect((await reviewersOf(runId))[0]).toMatchObject({ status: "stopped_cap", error: "state_cap" });
-    expect(sentData(requests, first)).toMatchObject({ unavailable: true, note: expect.stringContaining("the review grew too long to finish") });
+    expect(sentData(requests, first)).toMatchObject({ unavailable: true, note: expect.stringContaining("the review was too long to finish") });
     const lines = (await events(runId)).map((e) => e.summary);
-    expect(lines).toContain("The coach couldn't finish the review: the review grew too long to finish.");
+    expect(lines).toContain("The coach couldn't finish the review: the review was too long to finish.");
     expect(lines.some((l) => l.startsWith("This design grew too long"))).toBe(false);
     expect((await proposalOf(runId))!.status).toBe("unreviewed");
   });
 
   it("unavailableWhy names a state cap plainly", () => {
-    expect(unavailableWhy("state_cap")).toBe("the review grew too long to finish");
+    expect(unavailableWhy("state_cap")).toBe("the review was too long to finish");
   });
 });
 

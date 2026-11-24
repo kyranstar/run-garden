@@ -133,7 +133,7 @@ async function proposal(
     by: { runId: `${runId}-d${i}`, role: "designer" },
     toolUseId: `toolu_${i}`,
     at: stamp(),
-    ...(o === null ? {} : { outcome: o === "refused" ? { status: "refused", at: stamp(), error: "past_date", why: "Fri 16 Oct has passed." } : { status: o, at: stamp() } }),
+    ...(o === null ? {} : { outcome: o === "refused" ? { status: "refused", at: stamp(), error: "past_date", why: "Fri 16 Oct is past." } : { status: o, at: stamp() } }),
   }));
   await db.insert(schema.coachProposals).values({
     id,

@@ -146,7 +146,7 @@ describe("GET /api/plans", () => {
     const today = todayInZone("America/Los_Angeles");
     const ahead = (n: number) => addDays(today, n);
     const promptOf = async (id: string) => (await listed()).find((p) => p.id === id)!.prompt;
-    const WORDS = (days: number) => ({ kind: "whats_next", label: "Plan what comes after my running plan", request: `Plan what comes after my running plan — it ends in ${days} days.` });
+    const WORDS = (days: number) => ({ kind: "whats_next", label: "Plan what comes after my running plan", request: `Plan what comes after my running plan — its last day is in ${days} days.` });
 
     it("a coach plan that asks, its last block ending in 12 days: the chip's own words", async () => {
       await plan("plan-a", "coach", { disciplines: ["run"], onEnd: "ask" });
@@ -236,13 +236,13 @@ describe("GET /api/plans", () => {
       await plan("ran", "coach", { disciplines: ["run"], onEnd: "ask" });
       await phase("ran-b", "ran", ahead(-40), ahead(-3));
       await db.update(schema.coachPlans).set({ status: "completed" }).where(eq(schema.coachPlans.id, "ran-b"));
-      expect(await promptOf("ran")).toEqual({ kind: "whats_next", label: "Plan what comes after my running plan", request: "Plan what comes after my running plan — it ended 3 days ago." });
+      expect(await promptOf("ran")).toEqual({ kind: "whats_next", label: "Plan what comes after my running plan", request: "Plan what comes after my running plan — its last day was 3 days ago." });
       await db.update(schema.coachPlans).set({ endDate: ahead(-22) }).where(eq(schema.coachPlans.id, "ran-b"));
       expect(await promptOf("ran")).toBeNull();
       // A block ended yesterday, not yet swept, with this week's outline: it ended yesterday, not "in 2 days".
       await db.update(schema.coachPlans).set({ status: "active", endDate: ahead(-1) }).where(eq(schema.coachPlans.id, "ran-b"));
       await db.insert(schema.coachPlanWeeks).values({ id: "ran-w", planId: "ran-b", weekStart: ahead(-3), state: "shape", shape: null });
-      expect(await promptOf("ran")).toMatchObject({ request: "Plan what comes after my running plan — it ended yesterday." });
+      expect(await promptOf("ran")).toMatchObject({ request: "Plan what comes after my running plan — its last day was yesterday." });
     });
 
     it("a new phase after a plan ran out ends the asking", async () => {
@@ -280,9 +280,9 @@ describe("GET /api/plans", () => {
       await session("h1", "held", ahead(20));
       const chips = (await readNudges(db, userId, await loadPreferences(db, userId), today, new Date())).filter((n) => n.id.startsWith("ending:"));
       const rows = (await listed()).filter((p) => p.prompt).map((p) => (p.prompt as { request: string }).request).sort();
-      expect(rows).toEqual(["Plan what comes after my lifting plan — it ends in 20 days.", "Plan what comes after my running plan — it ends in 9 days."]);
+      expect(rows).toEqual(["Plan what comes after my lifting plan — its last day is in 20 days.", "Plan what comes after my running plan — its last day is in 9 days."]);
       // The chip offers the soonest; the row of the other is its own.
-      expect(chips.map((c) => c.request)).toEqual(["Plan what comes after my running plan — it ends in 9 days."]);
+      expect(chips.map((c) => c.request)).toEqual(["Plan what comes after my running plan — its last day is in 9 days."]);
     });
 
     it("ended means a date already past: a skipped or archived session ahead leaves a run-out plan run out, on the row and the chip", async () => {
@@ -291,8 +291,8 @@ describe("GET /api/plans", () => {
       await phase("done-b", "done", ahead(-40), ahead(-3));
       await db.update(schema.coachPlans).set({ status: "completed" }).where(eq(schema.coachPlans.id, "done-b"));
       await session("done-skip", "done-b", ahead(30), "skipped");
-      expect(await promptOf("done")).toMatchObject({ request: "Plan what comes after my running plan — it ended 3 days ago." });
-      expect(await chipFor()).toEqual(["Plan what comes after my running plan — it ended 3 days ago."]);
+      expect(await promptOf("done")).toMatchObject({ request: "Plan what comes after my running plan — its last day was 3 days ago." });
+      expect(await chipFor()).toEqual(["Plan what comes after my running plan — its last day was 3 days ago."]);
       // A COROS plan done at -4 with one skipped at +5 says it ended, not "ends in 5 days".
       await db.delete(schema.coachPlans);
       await db.delete(schema.plannedWorkouts);
@@ -300,8 +300,8 @@ describe("GET /api/plans", () => {
       await plan("coros", "coros_import", { disciplines: ["run"], onEnd: "ask" });
       await session("c-done", "coros", ahead(-4), "completed");
       await session("c-skip", "coros", ahead(5), "skipped");
-      expect(await promptOf("coros")).toMatchObject({ request: "Plan what comes after my running plan — it ended 4 days ago." });
-      expect(await chipFor()).toEqual(["Plan what comes after my running plan — it ended 4 days ago."]);
+      expect(await promptOf("coros")).toMatchObject({ request: "Plan what comes after my running plan — its last day was 4 days ago." });
+      expect(await chipFor()).toEqual(["Plan what comes after my running plan — its last day was 4 days ago."]);
       // Only an archived session ahead, at +10 or +400: nothing readable, nothing asked.
       await db.delete(schema.plannedWorkouts);
       await session("a10", "coros", ahead(10), "scheduled", NOW);
@@ -314,8 +314,8 @@ describe("GET /api/plans", () => {
       const chipFor = async () => (await readNudges(db, userId, await loadPreferences(db, userId), today, new Date())).filter((n) => n.id.startsWith("ending:")).map((n) => n.request);
       await plan("held", "coach", { disciplines: ["strength"], onEnd: "continue", source: { studioPlanId: "studio-x" } });
       await session("h-ahead", "held", ahead(5));
-      expect(await promptOf("held")).toMatchObject({ request: "Plan what comes after my lifting plan — it ends in 5 days." });
-      expect(await chipFor()).toEqual(["Plan what comes after my lifting plan — it ends in 5 days."]);
+      expect(await promptOf("held")).toMatchObject({ request: "Plan what comes after my lifting plan — its last day is in 5 days." });
+      expect(await chipFor()).toEqual(["Plan what comes after my lifting plan — its last day is in 5 days."]);
       await db.delete(schema.plannedWorkouts);
       await session("h-past", "held", ahead(-3), "completed");
       expect(await promptOf("held")).toBeNull();
@@ -350,8 +350,8 @@ describe("GET /api/plans", () => {
       await plan("newer", "coach", { disciplines: ["run"], onEnd: "ask" });
       await phase("newer-b", "newer", ahead(-30), ahead(-3));
       await db.update(schema.coachPlans).set({ status: "completed" }).where(sql`${schema.coachPlans.id} in ('older-b', 'newer-b')`);
-      expect(await promptOf("older")).toMatchObject({ request: "Plan what comes after my running plan — it ended 10 days ago." });
-      expect(await promptOf("newer")).toMatchObject({ request: "Plan what comes after my running plan — it ended 3 days ago." });
+      expect(await promptOf("older")).toMatchObject({ request: "Plan what comes after my running plan — its last day was 10 days ago." });
+      expect(await promptOf("newer")).toMatchObject({ request: "Plan what comes after my running plan — its last day was 3 days ago." });
       // Plans of several sports have no one sport to follow in.
       await db.delete(schema.coachPlans);
       await db.delete(schema.programs);
@@ -399,13 +399,13 @@ describe("GET /api/plans", () => {
       await plan("mixed", "coach", { disciplines: ["run", "strength"], onEnd: "ask", name: "Zorbex mix" });
       await phase("mixed-1", "mixed", ahead(-20), ahead(4));
       await db.insert(schema.coachPlans).values({ id: "mixed-2", userId, discipline: "lift", name: "Lift block", status: "active", startDate: ahead(-20), endDate: ahead(4), raceDate: null, stampPrefix: "mixed-2", programId: "mixed", createdAt: NOW, updatedAt: NOW });
-      expect(await promptOf("mixed")).toEqual({ kind: "whats_next", label: "Plan what comes after Zorbex mix", request: "Plan what comes after Zorbex mix — it ends in 4 days." });
+      expect(await promptOf("mixed")).toEqual({ kind: "whats_next", label: "Plan what comes after Zorbex mix", request: "Plan what comes after Zorbex mix — its last day is in 4 days." });
     });
 
     it("a plan with no purpose or brief yet still prompts, and the date is never stored on the plan", async () => {
       await plan("bare", "coach", { disciplines: ["run"], onEnd: "ask", purpose: null, brief: null });
       await phase("bare-1", "bare", ahead(-20), ahead(3));
-      expect(await promptOf("bare")).toMatchObject({ kind: "whats_next", request: "Plan what comes after my running plan — it ends in 3 days." });
+      expect(await promptOf("bare")).toMatchObject({ kind: "whats_next", request: "Plan what comes after my running plan — its last day is in 3 days." });
       const row = await rowOf("bare");
       expect(row.startDate).toBeNull();
       expect(row.endDate).toBeNull();

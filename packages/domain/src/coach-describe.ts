@@ -288,7 +288,7 @@ export function describeOps(ops: CoachOp[], planned?: ReadonlyMap<string, Planne
           date: op.toDate,
           summary: what,
           was: from?.date && from.date !== op.toDate ? dayLabel(from.date) : null,
-          change: from?.date ? null : "to be moved from its planned day",
+          change: from?.date ? null : "from its planned day",
           detail: [],
           kind: op.kind,
         });
@@ -301,9 +301,9 @@ export function describeOps(ops: CoachOp[], planned?: ReadonlyMap<string, Planne
         ] as const) {
           lines.push({
             date: day,
-            summary: `Swap with ${dayLabel(other)}`,
+            summary: `With ${dayLabel(other)}'s session`,
           was: null,
-            change: `this day's session and ${dayLabel(other)}'s will be swapped`,
+            change: null,
             detail: [],
             kind: op.kind,
           });
@@ -417,12 +417,12 @@ export function describeOps(ops: CoachOp[], planned?: ReadonlyMap<string, Planne
           summary:
             op.keep === "settings"
               ? "Your race day stands"
-              : "Your race day will be moved to the plan's race date",
+              : "Race day set to the plan's race date",
           was: null,
           change:
             op.keep === "settings"
-              ? "the plan's race-labelled session is turned into a hard session"
-              : "the date in your settings is changed to match the plan",
+              ? "the plan's race-labelled session made a hard session"
+              : "the date in your settings matched to the plan",
           detail: [],
           kind: op.kind,
         });

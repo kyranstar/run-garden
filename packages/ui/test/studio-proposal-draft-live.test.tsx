@@ -414,7 +414,7 @@ describe("fix wave 3B: Edit before approve (B-I8) and the goal line (A-M2, LIVE)
     expect(sheet.querySelector<HTMLInputElement>('input[type="radio"][value="later"]')!.checked).toBe(true);
     const time = sheet.querySelector<HTMLInputElement>('input[aria-label="Time today"]')!.value;
     expect(time).toMatch(/^\d{2}:\d{2}$/);
-    expect(text()).not.toContain("Your usual time today has passed");
+    expect(text()).not.toContain("Your usual time today is past");
     const go = button("Approve my version", sheet)!;
     expect(go.disabled).toBe(false);
     await click(go, "Schedule");
@@ -460,7 +460,7 @@ describe("fix wave 3B: Edit before approve (B-I8) and the goal line (A-M2, LIVE)
     await until(() => titleField()?.value === "Coach's hips", "the draft");
     await retype(titleField()!, "My hips");
     await click(button("Approve my version"), "Approve my version");
-    await until(() => text().includes("This workout's time today has passed, so the draft can't be applied now."), "the plain words");
+    await until(() => text().includes("This workout's time today is past, so the draft can't be applied now."), "the plain words");
     expect(titleField()!.value).toBe("My hips");
     expect(button("Schedule it as a new workout")).not.toBeNull();
   });

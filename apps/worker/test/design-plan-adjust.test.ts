@@ -615,7 +615,7 @@ describe("approve: each change through the thread coach's own applier", () => {
     await db.update(plannedWorkouts).set({ archivedAt: NOW.toISOString() }).where(eq(plannedWorkouts.id, prog));
     const res = await approve(id, {}, day(-2));
     expect(res.refused).toEqual([
-      { opId: planAdjustId(run), error: "past_date", why: `${"Thu 14 May"} has passed.` },
+      { opId: planAdjustId(run), error: "past_date", why: `${"Thu 14 May"} is past.` },
       { opId: planAdjustId(prog), error: "not_found", why: "It's no longer in the plan." },
     ]);
     expect(await rowOf(run)).toMatchObject({ effectiveDate: day(-3) });

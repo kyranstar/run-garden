@@ -275,7 +275,7 @@ describe("read_plans", () => {
 
     const done = byId.get("cp-done")!;
     expect(done).toMatchObject({ kind: "coach block", status: "completed", coachMayChange: false });
-    expect(done.why).toMatch(/ended/);
+    expect(done.why).toMatch(/its end is past/);
 
     const watch = byId.get("coros-plan")!;
     expect(watch).toMatchObject({ kind: "watch plan", status: "active", coachMayChange: false, start: day(30), end: "2026-06-20" });
@@ -406,7 +406,7 @@ describe("read_plans", () => {
     // the line's last phase — as propose_plan's refusal does — never at continuing the line past its end.
     const bridge = byId.get("cp-bridge")!;
     expect(bridge.coachMayChange).toBe(false);
-    expect(bridge.why).toBe(`it has ended (on ${day(1)}); its line goes on in cp-base: change that phase instead. To extend or wind down the line, its last phase is cp-build.`);
+    expect(bridge.why).toBe(`its end is past (on ${day(1)}); its line goes on in cp-base: change that phase instead. To extend or wind down the line, its last phase is cp-build.`);
     expect(bridge.why).not.toContain(CONTINUE_LINE);
     expect(JSON.stringify(ok(res))).not.toContain("as a new plan");
     // A block the athlete stopped stays stopped.
@@ -440,10 +440,10 @@ describe("read_plans", () => {
     const data = ok(res).data as { plans: Array<Record<string, any>>; lines: Array<Record<string, any>>; continueLine: string; extendLine: string };
     const byId = new Map(data.plans.map((p) => [p.id, p]));
     expect(byId.get("cp-stopped")).toMatchObject({ coachMayChange: false, why: STOPPED });
-    for (const id of ["cp-spring-1", "cp-spring-2"]) expect(byId.get(id), id).toMatchObject({ coachMayChange: false, why: `it has ended (completed). ${CONTINUE_LINE}` });
+    for (const id of ["cp-spring-1", "cp-spring-2"]) expect(byId.get(id), id).toMatchObject({ coachMayChange: false, why: `its end is past (completed). ${CONTINUE_LINE}` });
     expect(byId.get("cp-first")).toMatchObject({
       coachMayChange: false,
-      why: `it has ended (on ${day(1)}); its line goes on in cp-second, its last phase: change, extend or wind down that phase instead.`,
+      why: `its end is past (on ${day(1)}); its line goes on in cp-second, its last phase: change, extend or wind down that phase instead.`,
     });
     expect(byId.get("cp-second")).toMatchObject({ coachMayChange: true });
     expect(byId.get("cp-draft")).toMatchObject({ coachMayChange: true });

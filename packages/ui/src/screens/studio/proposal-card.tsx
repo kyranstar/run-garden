@@ -205,7 +205,7 @@ export function decisionError(e: unknown, words: { inFlight?: string; unfinished
     const body = e.body as { error?: unknown; status?: unknown } | null;
     const error = body?.error;
     if (e.status === 402) return "The AI account is out of credits.";
-    if (error === "not_pending" && body?.status === "expired") return "Its day passed — ask the coach for it again.";
+    if (error === "not_pending" && body?.status === "expired") return "Its day is past — ask the coach for it again.";
     if (error === "not_pending" || error === "not_yet") return "This suggestion isn't open any more.";
     // Read as an answer wherever it names its ops (`inFlightOf`); this is one that named none.
     if (error === "in_flight") return words.inFlight ?? "One of these is being changed right now — look again in a moment.";

@@ -101,7 +101,7 @@ describe("the block, kind by kind", () => {
   it("day: the plan's rows that day, each with its id and words, the titles marked", async () => {
     const b = block((await header({ kind: "day", id: TODAY })).header);
     expect(b).toContain("The athlete asked from: a day on the plan — Wed 13 May · today.");
-    expect(b).toContain(`- id ${me.outlineToday}: 07:00 strength, programme session (about 35 min) — its time passed, nothing logged, not revisable (programme) — pin_moves, change_programme, or a new workout; titled ${athlete("Strength")}`);
+    expect(b).toContain(`- id ${me.outlineToday}: 07:00 strength, programme session (about 35 min) — its time is past, nothing logged, not revisable (programme) — pin_moves, change_programme, or a new workout; titled ${athlete("Strength")}`);
     expect(b).toContain(`- id ${me.todayDocId}: 18:00 strength, Studio workout (about 40 min) — scheduled, revisable; titled ${athlete("Strong hips, easy back")}`);
     expect(b).toContain(FOCUS_LINES.day);
     // A day with nothing on it says so (day(-1) holds nothing: the fixture plans every second and third day).

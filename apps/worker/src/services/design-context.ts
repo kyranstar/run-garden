@@ -816,7 +816,7 @@ function planItem(w: Reads["plan"][number], clock?: { today: string; time: strin
 /** `planItem` without its revisability marker. */
 function planItemBare(w: Reads["plan"][number], clock?: { today: string; time: string }): string {
   const gone = clock && w.state === "scheduled" && w.category !== "rest" && (w.date < clock.today || (w.date === clock.today && w.time < clock.time));
-  if (gone) return `${planItemWords(w)} — its time passed, nothing logged`;
+  if (gone) return `${planItemWords(w)} — its time is past, nothing logged`;
   return planItemWords(w);
 }
 

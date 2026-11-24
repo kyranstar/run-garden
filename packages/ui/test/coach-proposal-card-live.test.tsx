@@ -251,7 +251,7 @@ describe("a designed suggestion's card", () => {
               outcome: { status: "applied", at: "", workoutId: "w-9", rev: 1, written: { date: THU, time: "18:00", title: "Workout op-a", minutes: 24 } },
               written: { date: THU, time: "18:00", title: "Workout op-a", minutes: 24, summary: "", edited: false, moved: false },
             }),
-            line("op-b", { outcome: { status: "refused", at: "", error: "past_date", why: "Wed 14 Oct has passed." } }),
+            line("op-b", { outcome: { status: "refused", at: "", error: "past_date", why: "Wed 14 Oct is past." } }),
             line("op-c", { outcome: { status: "refused", at: "", error: "invalid_doc", why: "The day now refuses it: tuck jumps are closed today." } }),
           ],
           [change("adj-1", { outcome: { status: "refused", at: "", error: "not_editable", cause: "programme", why: REVISABILITY_WORDS.programme.why as string, instead: REVISABILITY_WORDS.programme.instead } })],
@@ -264,7 +264,7 @@ describe("a designed suggestion's card", () => {
     const link = [...document.querySelectorAll<HTMLAnchorElement>("a")].find((a) => a.textContent === "On your plan for Thu 6 PM");
     expect(link?.getAttribute("href")).toBe("/plan?week=2026-10-12&workout=w-9");
     expect(text()).toContain("Not added: Its day is past.");
-    expect(text()).not.toContain("Wed 14 Oct has passed.");
+    expect(text()).not.toContain("Wed 14 Oct is past.");
     expect(text()).toContain("Not added: The day doesn't allow it now: tuck jumps are closed today.");
     expect(text()).not.toContain("The day now refuses it");
     // A change refused is left as planned, never "not added" (fix round, M7; fix wave 3B, M8).
@@ -567,10 +567,10 @@ describe("fix wave 3B: the workout's line (M1, M2, M3, M7, M8, M10)", () => {
   });
 
   it("a time today that has passed since (past_time): 'That time is past.' — still open, to approve on another time or decline", async () => {
-    serve({ reads: [pending([line("op-a", { outcome: { status: "refused", at: "", error: "past_time", why: "18:00 today has passed." } })], [], "pending")] });
+    serve({ reads: [pending([line("op-a", { outcome: { status: "refused", at: "", error: "past_time", why: "18:00 today is past." } })], [], "pending")] });
     mount();
     await until(() => text().includes("Not added: That time is past."), "the refusal");
-    expect(text()).not.toContain("18:00 today has passed.");
+    expect(text()).not.toContain("18:00 today is past.");
     expect(button("Approve")).not.toBeNull();
   });
 
@@ -586,7 +586,7 @@ describe("fix wave 3B: the workout's line (M1, M2, M3, M7, M8, M10)", () => {
     // A line whose time stands keeps it.
     const other = items.find((li) => li.textContent?.includes("Workout op-b"))!;
     expect(other.querySelector(".coach-pc-facts")!.textContent).toMatch(/^Fri 9 AM · /);
-    expect(other.textContent).not.toContain("That time has passed");
+    expect(other.textContent).not.toContain("That time is past");
   });
 
   it("no time left today (no_time_today): said plainly, the line open", async () => {

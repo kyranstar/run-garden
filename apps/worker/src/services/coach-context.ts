@@ -674,7 +674,7 @@ export async function buildDossier(
         : w.completionState === "completed"
           ? "completed (details unknown)"
           : w.completionState === "scheduled" || w.completionState === "planned"
-            ? "never resolved — the day went by without it being marked either way"
+            ? "never resolved — its day is past and it was never marked either way"
             : w.completionState;
       // NO HANDLE, deliberately. This is the fix for `fatal:touch_resolved`:
       // every id printed here was one the coach could copy into an ease or a

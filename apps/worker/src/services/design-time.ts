@@ -82,7 +82,7 @@ export function slotAtOrAfter(minutes: number, step: number): string | null {
 const passed = (time: string, at: { date: string; minutes: number }, date: string): boolean => date === at.date && minutesFromLocalTime(time) < Math.floor(at.minutes);
 
 /** The words of a past-time refusal, for the coach and the athlete alike. */
-export const pastTimeWhy = (time: string): string => `${time} today has passed.`;
+export const pastTimeWhy = (time: string): string => `${time} today is past.`;
 export const NO_TIME_LEFT = "There's no time left today.";
 
 /** A new workout for today at a time already past: why, or null. */

@@ -253,7 +253,7 @@ export function cardOutcome(card: Pick<CoachConversationCardDto, "kind" | "statu
     case "superseded":
       return "Replaced";
     case "expired":
-      return "Its day passed";
+      return "Its day is past";
     case "rejected":
       return "Couldn't be made";
     default:
@@ -279,7 +279,7 @@ export function turnStopLine(status: CoachRunStatus, error: string | null = null
     case "failed":
     case "stopped_cap": {
       const f = error ? failureOf({ status, error }) : null;
-      return f ? [f.what, f.next].filter(Boolean).join(" ") : "The coach stopped before it finished.";
+      return f ? [f.what, f.next].filter(Boolean).join(" ") : "The coach stopped before finishing.";
     }
     default:
       return String(status).replace(/[_-]+/g, " ").trim() || null;

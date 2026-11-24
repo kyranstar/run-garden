@@ -362,7 +362,7 @@ async function seedProgram(id: string, over: Partial<typeof schema.programs.$inf
 }
 
 describe("one rule for when a plan asks what's next (plans with a purpose §4): the chip reads the plan's own ending", () => {
-  const WORDS = (days: number) => ({ id: "ending:cp1", label: "Plan what comes after my running plan", request: `Plan what comes after my running plan — it ends in ${days} days.` });
+  const WORDS = (days: number) => ({ id: "ending:cp1", label: "Plan what comes after my running plan", request: `Plan what comes after my running plan — its last day is in ${days} days.` });
 
   it("a plan that asks, a plan that continues: the chip; a plan that finishes, a paused one and a stopped one: none", async () => {
     for (const [onEnd, expected] of [["ask", [WORDS(12)]], ["continue", [WORDS(12)]], ["finish", []]] as const) {
@@ -416,7 +416,7 @@ describe("one rule for when a plan asks what's next (plans with a purpose §4): 
   it("a plan that ran out (its blocks completed, the plan still running) stays on the chip for 21 days, plainly, and sent once it stays away", async () => {
     await seedProgram("pr1");
     await seedPlan({ id: "cp1", name: "block", endDate: addDays(today, -3), programId: "pr1", status: "completed" });
-    const ran = { id: "ending:cp1", label: "Plan what comes after my running plan", request: "Plan what comes after my running plan — it ended 3 days ago." };
+    const ran = { id: "ending:cp1", label: "Plan what comes after my running plan", request: "Plan what comes after my running plan — its last day was 3 days ago." };
     expect(await nudges()).toEqual([ran]);
     await seedRun(ran.request, new Date().toISOString());
     expect(await nudges()).toEqual([]);
@@ -459,7 +459,7 @@ describe("one rule for when a plan asks what's next (plans with a purpose §4): 
       id: "pw-c", userId, planId: "coros", sourceWorkoutId: "s", title: "T", category: "easy", sport: "run", originalPlanDate: addDays(today, 9), lastVerifiedCorosDate: addDays(today, 9),
       effectiveDate: addDays(today, 9), effectiveTime: "07:00", completionState: "scheduled", sourceContentFingerprint: "fp", calendarBlockDurationSeconds: 3600, createdAt: nowInstant(), updatedAt: nowInstant(),
     });
-    expect(await nudges()).toEqual([{ id: "ending:coros", label: "Plan what comes after my running plan", request: "Plan what comes after my running plan — it ends in 9 days." }]);
+    expect(await nudges()).toEqual([{ id: "ending:coros", label: "Plan what comes after my running plan", request: "Plan what comes after my running plan — its last day is in 9 days." }]);
     await db.delete(schema.plannedWorkouts);
     await seedProgram("held", { disciplines: ["strength"], onEnd: "continue", source: { studioPlanId: "studio-x" } });
     await db.insert(schema.plannedWorkouts).values({
@@ -487,7 +487,7 @@ describe("one rule for when a plan asks what's next (plans with a purpose §4): 
     await seedProgram("pr1", { name: "Zorbex duo" });
     await seedPlan({ id: "cp1", name: "a", endDate: addDays(today, 12), programId: "pr1" });
     await seedPlan({ id: "cp2", name: "b", discipline: "lift", endDate: addDays(today, 12), programId: "pr1" });
-    expect(await nudges()).toEqual([{ id: "ending:cp2", label: "Plan what comes after Zorbex duo", request: "Plan what comes after Zorbex duo — it ends in 12 days." }]);
+    expect(await nudges()).toEqual([{ id: "ending:cp2", label: "Plan what comes after Zorbex duo", request: "Plan what comes after Zorbex duo — its last day is in 12 days." }]);
   });
 
   it("the soonest of two plans that ask comes first, the other's chip waits for it to be answered", async () => {
@@ -506,7 +506,7 @@ describe("a line's last phase ending within 21 days", () => {
       {
         id: "ending:cp1",
         label: "Plan what comes after my running plan",
-        request: "Plan what comes after my running plan — it ends in 21 days.",
+        request: "Plan what comes after my running plan — its last day is in 21 days.",
       },
     ]);
   });
@@ -521,7 +521,7 @@ describe("a line's last phase ending within 21 days", () => {
     await db.update(schema.coachPlans).set({ endDate: addDays(today, 17) }).where(eq(schema.coachPlans.id, "cp-base"));
     await db.update(schema.coachPlans).set({ startDate: addDays(today, 18), endDate: addDays(today, 21) }).where(eq(schema.coachPlans.id, "cp-build"));
     expect(await nudges()).toEqual([
-      { id: "ending:cp-build", label: "Plan what comes after my running plan", request: "Plan what comes after my running plan — it ends in 21 days." },
+      { id: "ending:cp-build", label: "Plan what comes after my running plan", request: "Plan what comes after my running plan — its last day is in 21 days." },
     ]);
   });
 
@@ -530,7 +530,7 @@ describe("a line's last phase ending within 21 days", () => {
     await seedPlan({ id: "cp-run", name: "10K", startDate: addDays(today, -40), endDate: addDays(today, 15) });
     await seedPlan({ id: "cp-lift", name: "Strength", discipline: "lift", endDate: today });
     expect(await nudges()).toEqual([
-      { id: "ending:cp-lift", label: "Plan what comes after my lifting plan", request: "Plan what comes after my lifting plan — it ends today." },
+      { id: "ending:cp-lift", label: "Plan what comes after my lifting plan", request: "Plan what comes after my lifting plan — its last day is today." },
     ]);
   });
 

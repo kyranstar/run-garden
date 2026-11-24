@@ -358,7 +358,7 @@ export const changePlan: DesignTool = {
       wrong.push(
         kind === "adaptive"
           ? `${scheduleGiven.join(", ")}: ${plan.name} is a programme — ${PROGRAMME_EVERY_WEEK} Its days are change_programme's (programmeId ${JSON.stringify(plan.id)})`
-          : `${scheduleGiven.join(", ")}: only a course's days, time and rhythm change here; ${KIND_WORDS[kind] ?? "this plan"}'s sessions move with adjust_plan`,
+          : `${scheduleGiven.join(", ")}: only a course's days, time and rhythm change here; ${KIND_WORDS[kind] ?? "this plan"}'s sessions are moved with adjust_plan`,
       );
       if (kind === "adaptive") fix = "Change its days with change_programme, and leave days, time, everyWeeks and from out here.";
     }

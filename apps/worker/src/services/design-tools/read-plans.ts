@@ -208,7 +208,7 @@ function whyNot(r: Row, today: string, lineOf: ReadonlyMap<string, TrainingLine>
   const running = r.status === "active" || r.status === "draft";
   const ended = r.end !== null && planEnded(r.end, today);
   if (running && !ended) return null;
-  const when = `it has ended (${running ? `on ${r.end}` : r.status})`;
+  const when = `its end is past (${running ? `on ${r.end}` : r.status})`;
   // Its line goes on: the phase running now (or next) is the one to change, and the line's end is its last phase.
   const line = lineOf.get(r.id);
   const goesOn = line && !line.ended ? line.phases.find((p) => p.id === line.currentPhaseId && p.id !== r.id) : undefined;

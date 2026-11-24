@@ -121,9 +121,9 @@ export function eventSentence(e: GardenEvent): string | null {
     case "region_unlocked":
       return GROUND_CEREMONY_COPY[e.detail ?? ""] ?? "The garden has new ground.";
     case "rest_mode_started":
-      return "Garden rest mode is on.";
+      return "You turned on garden rest mode.";
     case "rest_mode_ended":
-      return "Garden rest mode is off.";
+      return "Garden rest mode was turned off.";
     case "missed_run":
       return "A missed run left the soil a little drier.";
     case "rest_observed":

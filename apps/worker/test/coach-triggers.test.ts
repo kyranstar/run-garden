@@ -165,7 +165,7 @@ describe("coach triggers", () => {
       const [row] = (await pendingTriggers(db, userId)).filter((t) => t.kind === "plan_ending");
       expect(row!.evidence).toMatchObject({ planId: "cp-x", endDate: addDays(today, 9) });
       const chip = (await readNudges(db, userId, prefs, today, new Date())).find((n) => n.id === "ending:cp-x");
-      expect(chip?.request).toContain("it ends in 9 days");
+      expect(chip?.request).toContain("its last day is in 9 days");
 
       const db2 = makeTestDb();
       const u2 = await makeTestUser(db2);
@@ -231,7 +231,7 @@ describe("coach triggers", () => {
       expect(endingPlan([], linesOf([b("far", "run", "2026-09-01", "2026-11-11")], today), today, trigger)).toBeUndefined();
       expect(endingPlan([], linesOf([b("edge", "run", "2026-09-01", "2026-11-10")], today), today, trigger)?.keyId).toBe("edge");
       expect(endingPlan([], linesOf([b("ended", "run", "2026-09-01", "2026-10-19")], today), today, trigger)).toBeUndefined();
-      expect(endingPlan([], linesOf([b("ended", "run", "2026-09-01", "2026-10-19")], today), today)?.prompt.request).toBe("Plan what comes after my running plan — it ended yesterday.");
+      expect(endingPlan([], linesOf([b("ended", "run", "2026-09-01", "2026-10-19")], today), today)?.prompt.request).toBe("Plan what comes after my running plan — its last day was yesterday.");
       expect(endingPlan([], linesOf([b("today", "run", "2026-09-01", today)], today), today, trigger)?.keyId).toBe("today");
     });
   });

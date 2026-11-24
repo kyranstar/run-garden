@@ -450,7 +450,7 @@ describe("applyStructuralChunk: what it writes", () => {
       if (last.status === "more") progress = last.progress;
     }
     const passed = 13 - added;
-    expect(last).toMatchObject({ status: "done", summary: `Added “10K block” with ${14 - passed} sessions — ${passed} days had passed and were left out` });
+    expect(last).toMatchObject({ status: "done", summary: `Added “10K block” with ${14 - passed} sessions — ${passed} past days were left out` });
     const state = await planState(w);
     const ids = state.workouts.map((x) => x.id);
     const expected = [...Array.from({ length: added }, (_, n) => `cw-p1-0-${n}`), "cw-p1-0-13"];
@@ -471,7 +471,7 @@ describe("applyStructuralChunk: what it writes", () => {
       last = await applyStructuralChunk(w.db, { userId: w.userId, proposalId: "p1", opIndex: 0, op, progress, budget: 45, now: later, prefs: w.prefs });
       if (last.status === "more") progress = last.progress;
     }
-    expect(last).toMatchObject({ status: "done", summary: "Added 1 session to “Base block” — 1 day had passed and was left out" });
+    expect(last).toMatchObject({ status: "done", summary: "Added 1 session to “Base block” — 1 past day was left out" });
   });
 
   it("an archive slice that dies leaves nothing queued for a row still on the plan: the unpush is in the archive's batch (review-1)", async () => {

@@ -2450,8 +2450,8 @@ export const NO_TOOL_NUDGE = NO_TOOL_LINE;
 /** An answer cut off at the output limit (fix wave 3A, A4): the thinking used the room, and the document is not the
  * problem — never a hint to make it smaller. */
 export const CUT_OFF_NOTE =
-  "Your answer was cut off before it finished. Your thinking used most of the room: think less before you write, and keep the document whole.";
-const CUT_OFF_WHY = "Your answer was cut off before it finished.";
+  "Your answer was cut off before its end. Your thinking used most of the room: think less before you write, and keep the document whole.";
+const CUT_OFF_WHY = "Your answer was cut off before its end.";
 /** The reviewer's last-turn note: it has no finish; its review is its end. */
 export const REVIEWER_LAST_TURN_NOTE = "This is your last turn in this run. Submit your review now with submit_review, from what you have read.";
 
@@ -3626,7 +3626,7 @@ const SET_FIRST: ToolErr = {
 /** The reviewer's finish is its review: a call to finish is answered with what to call instead. */
 const REVIEWER_HAS_NO_FINISH: ToolErr = {
   error: "not_for_role",
-  why: "The reviewer has no finish: its run ends when its review is in.",
+  why: "The reviewer has no finish: submit_review ends its run.",
   fix: "Call submit_review with a whole score from 1 to 5 and a one-line note for every dimension, the must-fix items and the improvements.",
 };
 

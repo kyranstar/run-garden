@@ -1791,7 +1791,7 @@ function GardenSection() {
         <div className="stack">
           <Banner kind="info">
             Rest mode is active — your garden is peacefully dormant and won't decline.
-            {rest.until ? ` Ends ${formatDayShort(rest.until)}.` : ""}
+            {rest.until ? ` Until ${formatDayShort(rest.until)}.` : ""}
           </Banner>
           <button className="btn" disabled={toggle.isPending} onClick={() => toggle.mutate(false)}>
             End rest mode

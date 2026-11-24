@@ -442,7 +442,7 @@ describe("draftEndingPlans", () => {
     await db.insert(schema.coachProposals).values({ id: "dp-other", userId, title: "t", evidence: "", rationale: "r", flags: [], ops: [op], status: "pending", createdAt: at, expiresAt: "2026-06-30" });
     expect(await pass()).toEqual({ started: 0 });
     // Held back: the question as drafts off asks it (nothing goes quiet), and no chip for a stretch the draft never made.
-    expect(await rowPrompt()).toStrictEqual({ kind: "whats_next", label: "Plan what comes after my lifting plan", request: "Plan what comes after my lifting plan — it ends in 11 days." });
+    expect(await rowPrompt()).toStrictEqual({ kind: "whats_next", label: "Plan what comes after my lifting plan", request: "Plan what comes after my lifting plan — its last day is in 11 days." });
     expect((await readCoachOpening(db, userId, prefs, TODAY, NOW, new Set(), { drafts: true })).ready).toBeUndefined();
     await db.update(schema.coachProposals).set({ status: "declined" }).where(eq(schema.coachProposals.id, "dp-other"));
     expect(await pass(), "declined: nothing waits").toEqual({ started: 1 });
@@ -548,7 +548,7 @@ describe("draftEndingPlans", () => {
     const [run] = await runs();
     expect(await drive(run!.id, finishingEmpty())).toBe("finished");
     // Over with no proposal: the question comes back, saying so, on the row and in the chip's request; the label is the chip's.
-    const words = `Plan what comes after my lifting plan — it ends in 11 days.`;
+    const words = `Plan what comes after my lifting plan — its last day is in 11 days.`;
     expect(await rowPrompt()).toStrictEqual({ kind: "whats_next", label: "Plan what comes after my lifting plan", request: `${words} ${PLAN_DRAFT_NOTES.no_proposal}`, note: PLAN_DRAFT_NOTES.no_proposal });
     expect(await readNudges(db, userId, prefs, TODAY, NOW, { drafts: true })).toEqual([
       { id: "ending:lift1", label: "Plan what comes after my lifting plan", request: `${words} ${PLAN_DRAFT_NOTES.no_proposal}` },
@@ -567,7 +567,7 @@ describe("draftEndingPlans", () => {
   it("a declined draft asks again plainly, with nothing to explain", async () => {
     const { run } = await draftAndDrive(proposing());
     await db.update(schema.coachProposals).set({ status: "declined", resolvedAt: NOW.toISOString() }).where(eq(schema.coachProposals.id, designProposalId(run.id)));
-    expect(await rowPrompt()).toStrictEqual({ kind: "whats_next", label: "Plan what comes after my lifting plan", request: "Plan what comes after my lifting plan — it ends in 11 days." });
+    expect(await rowPrompt()).toStrictEqual({ kind: "whats_next", label: "Plan what comes after my lifting plan", request: "Plan what comes after my lifting plan — its last day is in 11 days." });
     expect(await pass()).toEqual({ started: 0 });
   });
 
@@ -616,7 +616,7 @@ describe("draftEndingPlans", () => {
     expect(await rowPrompt()).toStrictEqual({
       kind: "whats_next",
       label: "Plan what comes after my lifting plan",
-      request: `Plan what comes after my lifting plan — it ends in 14 days. ${PLAN_DRAFT_NOTES.no_proposal}`,
+      request: `Plan what comes after my lifting plan — its last day is in 14 days. ${PLAN_DRAFT_NOTES.no_proposal}`,
       note: PLAN_DRAFT_NOTES.no_proposal,
     });
     // At the week's cap too: its key stands for the stretch, run or none.
@@ -638,7 +638,7 @@ describe("draftEndingPlans", () => {
     await lastDayTo("2026-05-27");
     expect(await pass()).toEqual({ started: 0 });
     expect(await runs()).toHaveLength(1);
-    expect(await rowPrompt()).toStrictEqual({ kind: "whats_next", label: "Plan what comes after my lifting plan", request: "Plan what comes after my lifting plan — it ends in 14 days." });
+    expect(await rowPrompt()).toStrictEqual({ kind: "whats_next", label: "Plan what comes after my lifting plan", request: "Plan what comes after my lifting plan — its last day is in 14 days." });
     // An approval of something else naming the plan, since the draft ended, does: the next stretch may be drafted.
     await approvedElsewhere(LATER);
     expect(await pass()).toEqual({ started: 1 });
@@ -685,7 +685,7 @@ describe("draftEndingPlans", () => {
     expect(await rowPrompt()).toStrictEqual({
       kind: "whats_next",
       label: "Plan what comes after my lifting plan",
-      request: `Plan what comes after my lifting plan — it ends in 11 days. ${PLAN_DRAFT_NOTES.start_failed}`,
+      request: `Plan what comes after my lifting plan — its last day is in 11 days. ${PLAN_DRAFT_NOTES.start_failed}`,
       note: PLAN_DRAFT_NOTES.start_failed,
     });
     // The next hour tries nothing: it never reaches the create.
@@ -772,7 +772,7 @@ describe("a draft's request is the app's, never the athlete's own words (each gu
   }
 
   it("a draft's words never count as the athlete having asked a chip", async () => {
-    const chip = { id: "ending:lift1", label: "Plan what comes after my lifting plan", request: "Plan what comes after my lifting plan — it ends in 11 days." };
+    const chip = { id: "ending:lift1", label: "Plan what comes after my lifting plan", request: "Plan what comes after my lifting plan — its last day is in 11 days." };
     // Its words holding the chip's, from the app: the chip is still theirs to tap.
     await finishedRun("Plan what comes after my lifting plan, as the app asks it.", "plan_draft");
     expect(await readNudges(db, userId, prefs, TODAY, NOW)).toEqual([chip]);
@@ -840,8 +840,8 @@ describe("the prompt rule with drafts off is today's, byte for byte", () => {
   it("a coach plan that continues and is ending: the same prompt, the same chip, and no read of a draft", async () => {
     statements.length = 0;
     const off = await rowPrompt({ drafts: false });
-    expect(JSON.stringify(off)).toBe(JSON.stringify({ kind: "whats_next", label: "Plan what comes after my lifting plan", request: "Plan what comes after my lifting plan — it ends in 11 days." }));
-    expect(await readNudges(db, userId, prefs, TODAY, NOW)).toEqual([{ id: "ending:lift1", label: "Plan what comes after my lifting plan", request: "Plan what comes after my lifting plan — it ends in 11 days." }]);
+    expect(JSON.stringify(off)).toBe(JSON.stringify({ kind: "whats_next", label: "Plan what comes after my lifting plan", request: "Plan what comes after my lifting plan — its last day is in 11 days." }));
+    expect(await readNudges(db, userId, prefs, TODAY, NOW)).toEqual([{ id: "ending:lift1", label: "Plan what comes after my lifting plan", request: "Plan what comes after my lifting plan — its last day is in 11 days." }]);
     expect(statements.some((s) => /audit_events|plan-draft/.test(s))).toBe(false);
     // With drafts on and a draft over that came to nothing, the off read still says what it always did.
     expect(await pass()).toEqual({ started: 1 });

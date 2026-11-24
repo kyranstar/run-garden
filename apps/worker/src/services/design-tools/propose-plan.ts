@@ -229,8 +229,8 @@ function badDates(op: PlanStructureChange): string | null {
     ...(op.kind === "firmUp" || op.kind === "reshapeWeek" ? [op.weekStart] : []),
   ];
   const notMonday = weeks.find((w) => isoWeekday(w) !== 1);
-  if (notMonday) return `${notMonday} is a ${dayLabel(notMonday).slice(0, 3)}: a week starts on its Monday (${mondayOf(notMonday)}).`;
-  if (op.kind === "createPlan" && op.endDate < op.startDate) return `The plan ends (${op.endDate}) before it starts (${op.startDate}).`;
+  if (notMonday) return `${notMonday} is a ${dayLabel(notMonday).slice(0, 3)}: a week's first day is its Monday (${mondayOf(notMonday)}).`;
+  if (op.kind === "createPlan" && op.endDate < op.startDate) return `The plan's end (${op.endDate}) is before its start (${op.startDate}).`;
   if (op.kind === "firmUp" || op.kind === "reshapeWeek") {
     const out = op.sessions.find((s) => s.date < op.weekStart || s.date > addDays(op.weekStart, 6));
     if (out) return `${out.date} is outside the week of ${op.weekStart}.`;
@@ -296,24 +296,24 @@ function endedRefusal(plan: PlanRow, kind: PlanStructureChange["kind"], phases: 
   if (plan.status === "retired") {
     return refuse("not_running", STOPPED.why, STOPPED.fix);
   }
-  const when = plan.status === "active" || plan.status === "draft" ? `ended on ${plan.end}` : `has ended (${plan.status})`;
+  const when = plan.status === "active" || plan.status === "draft" ? `'s last day was ${plan.end}` : ` is over (${plan.status})`;
   const line = linesOf(phases, today).find((l) => l.phases.some((p) => p.id === plan.id));
-  if (!line) return refuse("not_running", `That block ${when}.`, `${CONTINUE_LINE} read_plans lists the lines.`);
+  if (!line) return refuse("not_running", `That block${when}.`, `${CONTINUE_LINE} read_plans lists the lines.`);
   const after = addDays(line.endDate, 1);
   const start = after < today ? today : after;
   const continueIt = `to continue the line past its end, propose its next phase (createPlan) starting ${start}; name its plan (continuesPlanId) and it joins the line.`;
   if (!line.ended && (kind === "extendPlan" || kind === "windDown")) {
     const last = lastPhaseOf(line);
-    return refuse("not_running", `That block ${when}; its line ends with ${JSON.stringify(last.name)} (${last.id}).`, `Extend or wind down that phase instead — or, ${continueIt}`);
+    return refuse("not_running", `That block${when}; its line's last phase is ${JSON.stringify(last.name)} (${last.id}).`, `Extend or wind down that phase instead — or, ${continueIt}`);
   }
   const goesOn = line.ended ? undefined : line.phases.find((p) => p.id === line.currentPhaseId && p.id !== plan.id);
   if (goesOn) {
-    return refuse("not_running", `That block ${when}; its line goes on in ${JSON.stringify(goesOn.name)} (${goesOn.id}).`, `Change that phase instead — or, ${continueIt}`);
+    return refuse("not_running", `That block${when}; its line goes on in ${JSON.stringify(goesOn.name)} (${goesOn.id}).`, `Change that phase instead — or, ${continueIt}`);
   }
   if (start > addDays(line.endDate, LINE_GAP_DAYS)) {
-    return refuse("not_running", `That block ${when}, and its line ended on ${line.endDate}.`, `Propose what comes next with createPlan, starting ${today} or later: a new plan (newPlan), or the plan it continues, named (continuesPlanId).`);
+    return refuse("not_running", `That block${when}, and its line's last day was ${line.endDate}.`, `Propose what comes next with createPlan, starting ${today} or later: a new plan (newPlan), or the plan it continues, named (continuesPlanId).`);
   }
-  return refuse("not_running", `That block ${when}.`, `To continue its line, propose its next phase (createPlan) starting ${start}; name its plan (continuesPlanId) and it joins the line.`);
+  return refuse("not_running", `That block${when}.`, `To continue its line, propose its next phase (createPlan) starting ${start}; name its plan (continuesPlanId) and it joins the line.`);
 }
 
 export const proposePlan: DesignTool = {

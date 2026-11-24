@@ -446,7 +446,7 @@ describe("propose_plan: refused in words, nothing written", () => {
     const r = await propose(run, { change: extend, why: "More base." });
     const err = refused(r.res);
     expect(err.error).toBe("not_running");
-    expect(err.why).toContain("ended");
+    expect(err.why).toContain("'s last day was");
     expect(err.why).toContain('"Base block" (cp-base)');
     // Its line ends with the base block: the next phase starts the day after.
     expect(err.fix).toContain(`propose its next phase (createPlan) starting ${day(-26)}`);
@@ -481,7 +481,7 @@ describe("propose_plan: refused in words, nothing written", () => {
       const err = refused((await propose(run, { change, why: "x" })).res);
       const kind = (change as { kind: string }).kind;
       expect(err.error, kind).toBe("not_running");
-      expect(err.why, kind).toContain(`ended on ${day(1)}`);
+      expect(err.why, kind).toContain(`'s last day was ${day(1)}`);
       expect(err.why, kind).toContain(named);
       expect(err.fix, kind).toContain(fix);
       expect(err.fix, kind).toContain(`propose its next phase (createPlan) starting ${day(-54)}; name its plan (continuesPlanId) and it joins the line.`);
@@ -506,7 +506,7 @@ describe("propose_plan: refused in words, nothing written", () => {
         const run = await mainRun();
         const err = refused((await propose(run, { change: { kind: "extendPlan", planId: "cp-only", shapeWeeks: [{ weekStart: "2026-05-18", volumeTarget: "30 km", keySessions: [] }] }, why: "x" })).res);
         expect(err.error).toBe("not_running");
-        expect(err.why).toContain(`ended on ${day(c.endedDaysAgo)}`);
+        expect(err.why).toContain(`'s last day was ${day(c.endedDaysAgo)}`);
         expect(err.why).not.toContain("goes on");
         expect(err.fix).toBe(c.fix);
       });
@@ -522,7 +522,7 @@ describe("propose_plan: refused in words, nothing written", () => {
       const run = await mainRun();
       const err = refused((await propose(run, { change: { kind: "retirePlan", planId: "cp-bridge" }, why: "x" })).res);
       expect(err.error).toBe("not_running");
-      expect(err.why).toBe("That block has ended (completed).");
+      expect(err.why).toBe("That block is over (completed).");
       expect(err.fix).toBe(`To continue its line, propose its next phase (createPlan) starting ${TODAY}; name its plan (continuesPlanId) and it joins the line.`);
     });
 

@@ -1238,9 +1238,9 @@ function planVerdict(
             ? "missed"
             : null;
     if (state) return { refusal: notEditable("resolved", state) };
-    return { refusal: why === NOT_ACTIONABLE.past ? { error: "past_date", why: `${dayLabel(row.dto.date)} has passed.` } : notEditable("unknown") };
+    return { refusal: why === NOT_ACTIONABLE.past ? { error: "past_date", why: `${dayLabel(row.dto.date)} is past.` } : notEditable("unknown") };
   }
-  if (c.kind === "move" && c.toDate < today) return { refusal: { error: "past_date", why: `${dayLabel(c.toDate)} has passed.` } };
+  if (c.kind === "move" && c.toDate < today) return { refusal: { error: "past_date", why: `${dayLabel(c.toDate)} is past.` } };
   if (c.kind !== "adjust" && c.kind !== "restore" && row.dto.category === "race") return { refusal: { error: "race", why: "It's the athlete's race: it stays where it is." } };
   // A session its build decides is never re-timed (ruling 3-R13), eased or removed (the new shape §5): a programme's
   // session (`programme`), or a document workout (`studio`: revisable — it is changed by revising it).
@@ -1529,7 +1529,7 @@ export async function approveDesignOps(
     }
     // Not started, and its first day gone: its sessions would start in the past (its expiry usually comes first).
     if (!claim && s.date < ctx.today) {
-      const refusal: Omit<Refused, "opId"> = { error: "past_date", why: `${dayLabel(s.date)} has passed: ask the coach for the plan again.` };
+      const refusal: Omit<Refused, "opId"> = { error: "past_date", why: `${dayLabel(s.date)} is past: ask the coach for the plan again.` };
       refused.push({ opId: s.id, ...refusal });
       outcomes.set(s.id, { status: "refused", at: ctx.now, ...refusal });
       continue;
@@ -2229,7 +2229,7 @@ async function applyOp(
  */
 function refusalOf(e: unknown, date: string): { refusal: Omit<Refused, "opId">; error: Error } {
   const r = ((): Omit<Refused, "opId"> | null => {
-    if (e instanceof PastDateError) return { error: "past_date", why: e.why ?? `${dayLabel(date)} has passed.`, instead: e.instead ?? REVISABILITY_WORDS.past.instead };
+    if (e instanceof PastDateError) return { error: "past_date", why: e.why ?? `${dayLabel(date)} is past.`, instead: e.instead ?? REVISABILITY_WORDS.past.instead };
     if (e instanceof StaleRevisionError) return { error: "stale_revision", why: "It was changed after the coach read it." };
     // (A day gone and a run are never thrown as this: `notRevisable`.)
     if (e instanceof NotEditableError) return { error: "not_editable", cause: e.reason === "past" || e.reason === "run" ? "unknown" : e.reason, why: e.why, instead: e.instead };

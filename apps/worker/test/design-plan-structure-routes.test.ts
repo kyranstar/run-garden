@@ -340,7 +340,7 @@ describe("approving a whole plan", () => {
     const p = await proposalOf(id);
     const later = addDays(monday, 1);
     const answer = await approveDesignOps(db, userId, { id: p.id, title: p.title, status: p.status, ops: p.ops, resolvedAt: p.resolvedAt }, { opIds: ["plan"] }, { today: later, now: nowInstant(), prefs });
-    expect(answer.refused).toEqual([{ opId: "plan", error: "past_date", why: expect.stringMatching(/has passed/) }]);
+    expect(answer.refused).toEqual([{ opId: "plan", error: "past_date", why: expect.stringMatching(/ is past: ask the coach/) }]);
     expect(await db.select().from(coachPlans).where(eq(coachPlans.id, `cp-${id}-0`))).toEqual([]);
   });
 

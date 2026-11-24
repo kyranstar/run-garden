@@ -112,12 +112,13 @@ describe("with no race near", () => {
 });
 
 /** A session of the course on `date`: placed (scheduled), or done. */
-async function sessionOn(date: string, completionState: "scheduled" | "completed" = "scheduled", moved = false) {
+async function sessionOn(date: string, completionState: "scheduled" | "completed" = "scheduled", moved = false, archived = false) {
   const id = newId();
   await db.insert(schema.plannedWorkouts).values({
     id, userId, planId: ID, sourceWorkoutId: id, title: "TRE", category: "yoga", sport: "yoga", originalPlanDate: moved ? addDays(date, -1) : date,
     lastVerifiedCorosDate: date, effectiveDate: date, effectiveTime: "19:30", sourceContentFingerprint: "fp", sourceEstimatedDurationSeconds: 1800,
     calendarBlockDurationSeconds: 2400, completionState, origin: "program", createdAt: at(day(1)), updatedAt: at(day(1)),
+    ...(archived ? { archivedAt: at(day(1)) } : {}),
   });
 }
 
@@ -142,6 +143,16 @@ describe("R1.7's review: a date a session sits on is never named as held back", 
     const dates = (entry.heldBack as Array<{ date: string }>).map((h) => h.date);
     expect(dates).not.toContain("2026-06-15");
     expect(dates[0]).toBe("2026-06-16");
+  });
+});
+
+describe("R1.8's review: a session taken off is no session that sits on its date (MINOR 5, the reviewer's mutant A)", () => {
+  it("the owner's TRE case: every 2 weeks on Mondays, its race-quiet Monday's outline taken off by the rule, still named", async () => {
+    // As R1.6 took TRE's 7 Dec off: the outline on the quiet Monday is archived, not live — read_plans says why it is off.
+    await course(INTRO_COURSE.id, { everyWeeks: 2, cadenceFrom: "2026-05-18" });
+    await sessionOn("2026-06-15", "scheduled", false, true);
+    const { entry } = await readTre();
+    expect(entry.heldBack).toEqual([{ date: "2026-06-15", reason: "race_quiet", line: marked("Not Mon 15 Jun: the week before your Spring half is kept quiet") }]);
   });
 });
 

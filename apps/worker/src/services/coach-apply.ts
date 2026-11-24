@@ -2813,7 +2813,7 @@ const sessionsPassed = (p: StructuralProgress): number => (typeof p.passed === "
 function passedNote(p: StructuralProgress): string {
   const days = daysPassed(p).length;
   if (days === 0) return "";
-  return ` — ${countOf(days, "day")} had passed and ${days === 1 ? "was" : "were"} left out`;
+  return ` — ${countOf(days, "past day")} ${days === 1 ? "was" : "were"} left out`;
 }
 
 /** What a finished structural op did, in one plain line. */

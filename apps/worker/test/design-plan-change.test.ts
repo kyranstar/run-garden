@@ -231,6 +231,8 @@ describe("change_plan: one change to a plan's purpose, brief, ending or pause", 
     const objectives = await refusal({ planId: coach, objectiveIds: ["no-such-objective"] });
     expect(objectives.why).toContain(`objectiveIds: "no-such-objective" is none of the athlete's objectives`);
     expect((await refusal({ planId: coach })).why).toMatch(/^No field to change/);
+    // The copy rule (R1.7 review, MINOR 3): the fix names what to change, never a thing that changes.
+    expect((await refusal({ planId: coach })).fix).toMatch(/^Name what to change: purpose, brief, onEnd, objectiveIds, pausedUntil, easeNext/);
     // Today is allowed: the last day of a pause.
     ok((await change({ ...ctx, toolUseId: "toolu_ok" }, { planId: coach, pausedUntil: TODAY })).res);
     expect((await proposalOf(designProposalId(ctx.run.id))).ops).toHaveLength(1);

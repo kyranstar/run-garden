@@ -244,7 +244,7 @@ describe("a card: open, or one line of what came of it", () => {
     expect(cardOutcome(card("workout", "declined"))).toBe("Not added");
     expect(cardOutcome(card("plan_changes", "declined"))).toBe("Left as planned");
     expect(cardOutcome(card("workout", "superseded"))).toBe("Replaced");
-    expect(cardOutcome(card("workout", "expired"))).toBe("Its day passed");
+    expect(cardOutcome(card("workout", "expired"))).toBe("Its day is past");
     expect(cardOutcome(card("workout", "rejected"))).toBe("Couldn't be made");
     expect(cardOutcome(card("workout", "something_newer"))).toBe("something newer");
   });
@@ -261,7 +261,7 @@ describe("a turn's stop line, when the server said none", () => {
     expect(turnStopLine("finished")).toBe("Done.");
     expect(turnStopLine("cancelled")).toBe("Cancelled.");
     expect(turnStopLine("expired")).toBe("The coach ran out of time.");
-    expect(turnStopLine("failed")).toBe("The coach stopped before it finished.");
+    expect(turnStopLine("failed")).toBe("The coach stopped before finishing.");
     expect(turnStopLine("failed", "gateway_402")).toBe("The AI account is out of credits. The coach can design again once credits are added.");
     expect(turnStopLine("stopped_cap", "weekly_cap")).toBe("This week's AI budget is used up. The coach can design again next week.");
   });

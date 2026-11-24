@@ -95,7 +95,7 @@ function evaluatePlacement(
   let separatedFrom: ReschedulerWorkout | undefined;
 
   if (date < req.today) blockReasons.push("in the past");
-  if (block.startInstant <= req.now) blockReasons.push("start time already passed");
+  if (block.startInstant <= req.now) blockReasons.push("start time already past");
 
   // Never two running workouts on one day; never land on a race day.
   const sameDay = others.filter((o) => o.effectiveDate === date);

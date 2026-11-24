@@ -112,6 +112,6 @@ export function planPrompt(plan: PlanPromptInput, today: string): PlanPrompt | n
   const label = `Plan what comes after ${it}`;
   const days = daysBetween(today, last);
   // A plan that has run out stays available, quietly: nothing is marked missed and nothing scolds (spec §4.1).
-  const request = `${label} — it ${days < 0 ? `ended ${ago(-days)}` : `ends ${inDays(days)}`}.`;
+  const request = `${label} — its last day ${days < 0 ? `was ${ago(-days)}` : `is ${inDays(days)}`}.`;
   return { kind: "whats_next", label, request: note ? `${request} ${note}` : request, note };
 }

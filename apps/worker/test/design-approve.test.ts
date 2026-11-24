@@ -398,7 +398,7 @@ describe("approve: judged again for its day, by the server's rules", () => {
       [opIds[0], "past_date"],
       [opIds[1], "past_date"],
     ]);
-    expect(res.refused.map((r) => r.why)).toEqual(["Thu 14 May has passed.", "Wed 13 May has passed."]);
+    expect(res.refused.map((r) => r.why)).toEqual(["Thu 14 May is past.", "Wed 13 May is past."]);
     expect(res.refused.map((r) => r.instead)).toEqual(["Propose for today or later.", "Propose for today or later."]);
     expect(res.applied.map((a) => a.opId)).toEqual([opIds[2]]);
     expect((await rowOf(rich.todayDocId)).workoutDocRev).toBe(2);

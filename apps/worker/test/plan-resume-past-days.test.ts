@@ -92,7 +92,7 @@ describe("a whole plan from the conversation, finished days later", () => {
     let answer = await approveOnce(id);
     for (let i = 0; i < 20 && answer.remaining.length > 0; i++) answer = await approveOnce(id);
     const passed = 13 - added;
-    expect(answer.planned).toEqual([{ opId: "plan", summary: `Added “Base block” with ${14 - passed} sessions and 2 weeks sketched out — ${passed} days had passed and were left out` }]);
+    expect(answer.planned).toEqual([{ opId: "plan", summary: `Added “Base block” with ${14 - passed} sessions and 2 weeks sketched out — ${passed} past days were left out` }]);
     const rows = await db.select({ id: plannedWorkouts.id, date: plannedWorkouts.effectiveDate }).from(plannedWorkouts).where(and(eq(plannedWorkouts.userId, userId), like(plannedWorkouts.id, `${own}%`)));
     expect(rows.filter((r) => r.date < addDays(monday, 13))).toHaveLength(added);
     expect(rows.map((r) => r.id)).toContain(`${own}13`);

@@ -810,9 +810,9 @@ describe("fix wave 13 — what the opening context gives, so the coach needn't f
   it("A1: today's plan says a session gone by with nothing logged", async () => {
     await planned({ date: TODAY, time: "13:00", category: "easy" });
     const line = (await build()).header.split("\n").find((l) => l.startsWith("Today's plan:"))!;
-    expect(line).toContain("13:00 run, easy (about 45 min) — its time passed, nothing logged");
+    expect(line).toContain("13:00 run, easy (about 45 min) — its time is past, nothing logged");
     expect(line).toContain("18:00 run, easy (about 45 min)");
-    expect(line).not.toMatch(/18:00[^;]*time passed/);
+    expect(line).not.toMatch(/18:00[^;]*time is past/);
   });
 
   it("D10: the conditions section says the app asks the check itself, so the coach doesn't remind", async () => {

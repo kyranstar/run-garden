@@ -553,9 +553,9 @@ function standing(status: string, outcome?: string | null, reason?: string | nul
 
 const ENDED_WORDS: Record<string, string> = {
   cancelled: "The athlete cancelled it.",
-  expired: "The coach ran out of time before it finished.",
-  stopped_cap: "The coach stopped before it finished (a limit).",
-  failed: "The coach stopped before it finished.",
+  expired: "The coach ran out of time before finishing.",
+  stopped_cap: "The coach stopped before finishing (a limit).",
+  failed: "The coach stopped before finishing.",
 };
 
 /** When a turn was asked, in the athlete's zone: "Wed 13 May, 09:30" — one formatter for the whole block (CPU). */

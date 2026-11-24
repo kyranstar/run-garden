@@ -359,7 +359,7 @@ export async function buildEffortPackage(
     "VO2max est and COROS stamina: watch estimates — directionally useful over weeks, noisy day to day; never diagnose from one reading",
     "HRV/RHR vs baseline: HRV is measured overnight during sleep; lower HRV or higher RHR than baseline suggests incomplete recovery; a single odd morning is weather, not fate",
     "feel (1–5, 5 = strongest): the athlete's own report — when it disagrees with the watch numbers, say so and weigh the athlete first",
-    "RealFeel: humidity/wind-adjusted temperature — pace drifts upward in heat; judge effort by HR, not pace, on hot or humid days",
+    "RealFeel: humidity/wind-adjusted temperature — heat pushes pace upward; judge effort by HR, not pace, on hot or humid days",
     "watch thermometer: wrist-warmed, reads a few degrees above the air — trust the weather line over it outdoors",
     "zones: each line already carries its own bounds and time in band — 'zone' means those printed numbers, nothing generic",
     "splits: workout laps are the session's structure; per-km paces (when listed) are the same effort re-cut by distance",

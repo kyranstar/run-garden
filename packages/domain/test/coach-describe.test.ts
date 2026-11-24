@@ -295,8 +295,10 @@ describe("describeOps — every op kind is described", () => {
   it("describes both sides of a swap and both ends of a move", () => {
     const swap = describeOps([coachOpSchema.parse(SAMPLES.swap)]);
     expect(swap.map((l) => l.date)).toEqual(["2026-08-19", "2026-08-21"]);
-    expect(swap[0]!.summary).toBe("Swap with Fri 21 Aug");
-    expect(swap[1]!.summary).toBe("Swap with Wed 19 Aug");
+    // Under the row's "Swapped" badge, before Approve and after it alike (R1.8 review, MINOR 3): no "will be", no repeat.
+    expect(swap[0]!.summary).toBe("With Fri 21 Aug's session");
+    expect(swap[1]!.summary).toBe("With Wed 19 Aug's session");
+    expect(swap.map((l) => l.change)).toEqual([null, null]);
 
     const planned = new Map<string, PlannedRef>([["w1", { date: "2026-08-18", summary: "Threshold 4×8" }]]);
     const move = describeOps([coachOpSchema.parse(SAMPLES.move)], planned);

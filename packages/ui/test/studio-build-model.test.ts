@@ -497,7 +497,7 @@ describe("a planned workout that can't change", () => {
     expect(judgeDayOf(undefined, TODAY, TODAY)).toBe(TODAY);
     // Under way today: today's reading still holds for it.
     expect(judgeDayOf(w({ contentState: "started" }), TODAY, TODAY)).toBe(TODAY);
-    // Its day passed, or done with: today's reading says nothing of it.
+    // Its day is past, or done with: today's reading says nothing of it.
     expect(judgeDayOf(w({ effectiveDate: "2026-10-09" }), TODAY, TODAY)).toBeNull();
     expect(judgeDayOf(w({ effectiveDate: "2026-10-09", contentState: "started" }), TODAY, TODAY)).toBeNull();
     expect(judgeDayOf(w({ completionState: "completed" }), TODAY, TODAY)).toBeNull();

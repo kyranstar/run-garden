@@ -691,7 +691,7 @@ describe("the dossier says which sessions can still be changed", () => {
     }
     // The day that went by unmarked is named for what it is, not silently
     // rendered as if it were still on the calendar.
-    expect(d.text).toContain("never resolved — the day went by without it being marked either way");
+    expect(d.text).toContain("never resolved — its day is past and it was never marked either way");
     // And the document states the convention once, in a section truncation
     // cannot drop, so the rule is readable from the text alone.
     expect(d.text).toContain("the [wo:...] handle IS the permission");

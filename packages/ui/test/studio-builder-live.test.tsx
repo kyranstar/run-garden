@@ -1092,12 +1092,12 @@ describe("Schedule, another day set to today", () => {
       expect(sheet.textContent).toContain("Your usual time today is past. Pick a time later today.");
       expect(scheduleBtn().disabled).toBe(true);
       await type(sheet.querySelector('input[aria-label="Time (optional)"]'), "17:00", "the time");
-      expect(sheet.textContent).not.toContain("Your usual time today has passed.");
+      expect(sheet.textContent).not.toContain("Your usual time today is past.");
       expect(scheduleBtn().disabled).toBe(false);
       // Another day, no time: the usual time is that day's, and nothing is asked.
       await type(sheet.querySelector('input[aria-label="Time (optional)"]'), "", "no time");
       await type(sheet.querySelector('input[aria-label="Day"]'), "2026-10-13", "the day");
-      expect(sheet.textContent).not.toContain("Your usual time today has passed.");
+      expect(sheet.textContent).not.toContain("Your usual time today is past.");
       expect(scheduleBtn().disabled).toBe(false);
     } finally {
       vi.useRealTimers();
@@ -1143,7 +1143,7 @@ describe("Schedule, another day set to today", () => {
       await click(button("Schedule…"), "Schedule…");
       const sheet = dialog("Schedule")!;
       await type(sheet.querySelector('input[aria-label="Day"]'), TODAY, "the day");
-      expect(sheet.textContent).not.toContain("Your usual time today has passed.");
+      expect(sheet.textContent).not.toContain("Your usual time today is past.");
       expect(buttons(sheet).find((b) => b.textContent === "Schedule")!.disabled).toBe(false);
     } finally {
       vi.useRealTimers();

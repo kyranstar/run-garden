@@ -21,7 +21,7 @@ const INSTANT = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3}
 const windowSchema = z
   .object({ from: CLOCK, to: CLOCK })
   .strict()
-  .refine((w) => w.from < w.to, "a window ends after it starts");
+  .refine((w) => w.from < w.to, "a window's end is after its start");
 
 /** A day's coverage: when the plan and the calendar it was computed from were read, and whether the day is still a draft. */
 const coverageSchema = z.object({ planAsOf: INSTANT, calendarAsOf: INSTANT.nullable(), drafted: z.boolean() }).strict();

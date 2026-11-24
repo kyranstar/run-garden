@@ -146,7 +146,7 @@ describe("any design: a time today already past is refused at propose", () => {
   it("a set's designer, and the main coach for now", async () => {
     const designer = await propose({ kind: "week" }, { kind: "new", date: TODAY, time: "08:00" }, la("09:32"), "designer");
     expect((designer.result as ToolErr).error).toBe("past_time");
-    expect((designer.result as ToolErr).why).toMatch(/08:00.*passed/);
+    expect((designer.result as ToolErr).why).toMatch(/08:00 today is past/);
     // A later day's morning is no past time; nor is this minute.
     expect(isToolErr((await propose({ kind: "week" }, { kind: "new", date: addDays(TODAY, 1), time: "08:00" }, la("09:32"), "designer")).result)).toBe(false);
     expect(isToolErr((await propose({ kind: "now" }, { kind: "new", date: TODAY, time: "09:32" }, la("09:32", 20))).result)).toBe(false);
@@ -259,7 +259,7 @@ describe("approve: never a time already past", () => {
     expect(await lineAt(op, la("10:00"))).toMatchObject({ time: "09:45", timePassed: true });
     const late = await approveAt(id, la("10:00"));
     expect(late.applied).toEqual([]);
-    expect(late.refused).toEqual([expect.objectContaining({ error: "past_time", why: "09:45 today has passed." })]);
+    expect(late.refused).toEqual([expect.objectContaining({ error: "past_time", why: "09:45 today is past." })]);
     expect(late.status).toBe("pending");
     const untimed = await designed({ kind: "week" }, { kind: "new", date: TODAY }, la("09:20"));
     expect(await lineAt(untimed.op, la("23:50"))).toMatchObject({ timePassed: true });
@@ -273,8 +273,8 @@ describe("approve: never a time already past", () => {
     const [p] = await db.select().from(coachProposals).where(eq(coachProposals.id, id));
     const editAt = (edit: Record<string, unknown>, now: Date) =>
       approveDesignOps(db, userId, { ...p!, ops: p!.ops as DesignedOp[] }, { edit: { opId: op.by.runId, doc: op.doc as unknown as Record<string, unknown>, ...edit } }, { today: TODAY, now: now.toISOString(), prefs }, Number.POSITIVE_INFINITY);
-    await expect(editAt({ time: "08:00" }, la("09:32"))).rejects.toMatchObject({ code: "past_time", why: "08:00 today has passed." });
-    await expect(editAt({}, la("11:30"))).rejects.toMatchObject({ code: "past_time", why: "11:00 today has passed." });
+    await expect(editAt({ time: "08:00" }, la("09:32"))).rejects.toMatchObject({ code: "past_time", why: "08:00 today is past." });
+    await expect(editAt({}, la("11:30"))).rejects.toMatchObject({ code: "past_time", why: "11:00 today is past." });
     // A later day, or a time still ahead, is approved as before.
     expect((await editAt({ time: "10:30" }, la("09:32"))).applied).toHaveLength(1);
   });
@@ -433,7 +433,7 @@ describe("the card's time, every rule the approve's writes follow (design-placem
       { APP_URL: "https://app.test", FIXTURE_MODE: "0", COACH_DESIGNER: "1" } as Env,
     );
     expect(res.status).toBe(422);
-    expect(await res.json()).toEqual({ error: "past_time", why: "08:00 today has passed." });
+    expect(await res.json()).toEqual({ error: "past_time", why: "08:00 today is past." });
   });
 
   it("a move to today never lands at a past time: the tool refuses it, teaching the fix, and so does the approve", async () => {

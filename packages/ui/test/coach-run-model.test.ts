@@ -339,9 +339,9 @@ describe("the plan's refusals, in plain words", () => {
   });
 
   it("the server's why joins the words only where it adds to them", () => {
-    expect(refusedLine({ error: "past_date", why: "Wed 13 May has passed." })).toEqual({ lead: "Its day is past.", detail: null });
-    // The words say it all: the server's own ("09:45 today has passed.") isn't said again.
-    expect(refusedLine({ error: "past_time", why: "09:45 today has passed." })).toEqual({ lead: "That time is past.", detail: null });
+    expect(refusedLine({ error: "past_date", why: "Wed 13 May is past." })).toEqual({ lead: "Its day is past.", detail: null });
+    // The words say it all: the server's own ("09:45 today is past.") isn't said again.
+    expect(refusedLine({ error: "past_time", why: "09:45 today is past." })).toEqual({ lead: "That time is past.", detail: null });
     // Said once: the day's words, then what it refuses — never "The day doesn't allow it now. The day now refuses it: …".
     expect(refusedLine({ error: "invalid_doc", why: "The day now refuses it: tuck jumps are closed today." })).toEqual({
       lead: "The day doesn't allow it now: tuck jumps are closed today.",

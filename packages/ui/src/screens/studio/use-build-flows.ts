@@ -104,7 +104,7 @@ export function draftRefusal(e: unknown, revises: boolean): Status | null {
   // A revision keeps its workout's time, which has gone by today (Part S's 422 past_time / no_time_today): no time to
   // pick here, so its version can go in as a new workout (fix wave 3B, the re-review's polish).
   if ((body.error === "past_time" || body.error === "no_time_today") && revises) {
-    return { text: "This workout's time today has passed, so the draft can't be applied now.", asNew: true };
+    return { text: "This workout's time today is past, so the draft can't be applied now.", asNew: true };
   }
   if (body.error === "not_pending" || body.error === "not_yet") return { text: "This draft isn't open any more, so it can't be approved.", asNew: true };
   // A revision's draft was loaded, so what is gone is the workout it revises.

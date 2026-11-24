@@ -231,7 +231,7 @@ describe("a structural thread approve, a chunk a request", () => {
       let last = await approve(id);
       for (let i = 0; i < 20 && last.json.remaining; i++) last = await approve(id);
       const passed = 13 - added;
-      expect(last.json).toMatchObject({ summaries: [`Added “Base block” with ${40 - passed} sessions — ${passed} days had passed and were left out`] });
+      expect(last.json).toMatchObject({ summaries: [`Added “Base block” with ${40 - passed} sessions — ${passed} past days were left out`] });
     } finally {
       vi.useRealTimers();
     }

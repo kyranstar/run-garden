@@ -926,7 +926,7 @@ async function runFullPlanAttempt(
         kind: "validation_failure",
         reason: "output_truncated",
         feedback:
-          "output was truncated before it finished (hit the token limit) and could not be parsed as JSON. " +
+          "output was truncated at the token limit and could not be parsed as JSON. " +
           "Reply with the same plan but more compactly — shorter titles/notes, no extra fields — so it fits.",
         rawContent: chat.content,
       };
@@ -982,7 +982,7 @@ async function runOpsEditAttempt(
         kind: "validation_failure",
         reason: "output_truncated",
         feedback:
-          "output was truncated before it finished (hit the token limit) and could not be parsed as JSON. " +
+          "output was truncated at the token limit and could not be parsed as JSON. " +
           'Reply with a shorter ops list — fewer operations, or a more compact "value" — so it fits.',
         rawContent: chat.content,
       };

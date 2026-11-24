@@ -53,18 +53,18 @@ describe("planPrompt", () => {
 
   it("the chip's words for a running plan are unchanged, and the request says when it ends", () => {
     const at = (days: number) => planPrompt(plan({ lastSessionDate: addDays(today, days) }), today);
-    expect(at(12)).toStrictEqual({ kind: "whats_next", label: "Plan what comes after my running plan", request: "Plan what comes after my running plan — it ends in 12 days.", note: null });
-    expect(at(0)?.request).toBe("Plan what comes after my running plan — it ends today.");
-    expect(at(1)?.request).toBe("Plan what comes after my running plan — it ends tomorrow.");
+    expect(at(12)).toStrictEqual({ kind: "whats_next", label: "Plan what comes after my running plan", request: "Plan what comes after my running plan — its last day is in 12 days.", note: null });
+    expect(at(0)?.request).toBe("Plan what comes after my running plan — its last day is today.");
+    expect(at(1)?.request).toBe("Plan what comes after my running plan — its last day is tomorrow.");
     expect(planPrompt(plan({ discipline: "lift" }), today)?.label).toBe("Plan what comes after my lifting plan");
     expect(planPrompt(plan({ discipline: "mobility" }), today)?.label).toBe("Plan what comes after my mobility plan");
   });
 
   it("a plan that has run out stays available for 21 days, plainly: it ended, and nothing is marked missed", () => {
     const ended = (days: number) => planPrompt(plan({ lastSessionDate: addDays(today, -days) }), today);
-    expect(ended(1)).toStrictEqual({ kind: "whats_next", label: "Plan what comes after my running plan", request: "Plan what comes after my running plan — it ended yesterday.", note: null });
-    expect(ended(3)?.request).toBe("Plan what comes after my running plan — it ended 3 days ago.");
-    expect(ended(21)?.request).toBe("Plan what comes after my running plan — it ended 21 days ago.");
+    expect(ended(1)).toStrictEqual({ kind: "whats_next", label: "Plan what comes after my running plan", request: "Plan what comes after my running plan — its last day was yesterday.", note: null });
+    expect(ended(3)?.request).toBe("Plan what comes after my running plan — its last day was 3 days ago.");
+    expect(ended(21)?.request).toBe("Plan what comes after my running plan — its last day was 21 days ago.");
     expect(ended(22)).toBeNull();
     // Stopped, paused, finishing: still nothing, run out or not.
     expect(planPrompt(plan({ lastSessionDate: addDays(today, -3), status: "retired" }), today)).toBeNull();
@@ -74,7 +74,7 @@ describe("planPrompt", () => {
   it("a plan that something follows stops asking: its last session is the later one's", () => {
     // Run out 3 days ago, then a new phase placed to 40 days: no prompt now; a phase to 10 days: it ends in 10 days.
     expect(planPrompt(plan({ lastSessionDate: addDays(today, 40) }), today)).toBeNull();
-    expect(planPrompt(plan({ lastSessionDate: addDays(today, 10) }), today)?.request).toBe("Plan what comes after my running plan — it ends in 10 days.");
+    expect(planPrompt(plan({ lastSessionDate: addDays(today, 10) }), today)?.request).toBe("Plan what comes after my running plan — its last day is in 10 days.");
   });
 
   it("every kind of plan is decided: those that prompt are listed once, and a new kind fails here until it is placed", () => {
@@ -131,7 +131,7 @@ describe("planPrompt", () => {
 
 describe("planPrompt with drafts on (plans with a purpose §4.2)", () => {
   const lifting = (over: Partial<PlanPromptInput> = {}) => plan({ onEnd: "continue", discipline: "lift", ...over });
-  const WORDS = "Plan what comes after my lifting plan — it ends in 12 days.";
+  const WORDS = "Plan what comes after my lifting plan — its last day is in 12 days.";
 
   it("a coach plan that continues asks nothing while its draft is due or at work: the hourly pass is drafting it", () => {
     expect(planPrompt(lifting({ draft: { kind: "due" } }), today)).toBeNull();

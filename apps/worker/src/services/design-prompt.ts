@@ -107,7 +107,7 @@ export function markUntrusted(from: UntrustedSource, text: string): string {
  * here, so the prompt and the nudge can't disagree (fix wave 3A round 2, A-M5 and B-M1).
  */
 export const NO_TOOL_LINE =
-  "A turn without a tool call does nothing for the athlete. If your next turn calls no tool either, your run ends there, and only what was already reviewed is proposed. To ask, call ask_athlete. To end, call finish (a reviewer ends with submit_review).";
+  "A turn without a tool call does nothing for the athlete. If your next turn calls no tool either, the app ends your run there, and only what was already reviewed is proposed. To ask, call ask_athlete. To end, call finish (a reviewer ends with submit_review).";
 
 /**
  * A drift chip's run (where you stand, spec §7.2): diagnose with the athlete first, then decide and propose, then
@@ -206,7 +206,7 @@ Reading:
 - search_library and get_exercise: search by words and filters (purpose, pattern, region, equipment, fit today and more), then the full record with the athlete's history. Choose from what the search shows you, not from memory.
 - read_saves: a fit-in run's own batch, else the athlete's newest saved batch not yet fitted in — its moves, their posts and evidence, a page at a time (each says the offset of the next; insights on the first); a quote, the why and a case show their heads. full: true reads one move's every word: worth a call before you quote a post at length, or when a cut head decides in or out.
 - list_workouts and get_workout: past and planned document workouts with their intent; one workout's document, revision, actuals and feedback. When a design starts from one the athlete has — "like last week's", "more of Tuesday's" — set the document's basedOn: { kind, id, rev } — kind workout (with get_workout's rev), template, performed for a logged session, or proposal for a suggestion, read back with get_workout({ proposalId, opId }).
-- list_templates: the athlete's saved workouts. read_proposals: suggestions still open and past ones, with how they ended — approved, edited or declined, and why; learn from them. recall_memory: memory beyond the pinned core.
+- list_templates: the athlete's saved workouts. read_proposals: suggestions still open and past ones, with their outcomes — approved, edited or declined, and why; learn from them. recall_memory: memory beyond the pinned core.
 Acting:
 - validate_workout: no AI cost; use it while you are still shaping a draft. It returns errors and advisory notes with the document's derived fields (minutes, balance). Fix every error. An advisory note is a cost you may accept: say why in that item's why or the document's notes — the reviewer and the athlete see only the document, never your reasoning.
 - ask_athlete: the main coach's — one or two questions that would change the design, or today's condition check (above). The run waits for the answer.
@@ -370,7 +370,7 @@ export function roleBlock(role: "main" | "designer" | "reviewer", maxCalls?: num
  */
 export const FOCUS_LINES: Readonly<Record<FocusKind, string>> = {
   workout:
-    "They asked from a planned workout: they most likely want it changed, swapped or explained. A workout whose revisable is true is revised with propose_workout (target revise, from get_workout's rev); one whose revisable says no: take its instead — a programme session or a watch-plan run is skipped or moved with adjust_plan, and yours designed beside it. If its day has passed, design what comes next. Say how yours relates to it.",
+    "They asked from a planned workout: they most likely want it changed, swapped or explained. A workout whose revisable is true is revised with propose_workout (target revise, from get_workout's rev); one whose revisable says no: take its instead — a programme session or a watch-plan run is skipped or moved with adjust_plan, and yours designed beside it. If its day is past, design what comes next. Say how yours relates to it.",
   day: "They asked from a day on the plan: they most likely want that day planned or changed. Design for that date, around what it already holds — and say how yours fits with it. If the day is past, design what comes next.",
   session:
     "They asked from a session they did: they most likely want what comes next to answer to it — easier, harder or different, by how it went. Read its sets with read_history before you dose from it.",

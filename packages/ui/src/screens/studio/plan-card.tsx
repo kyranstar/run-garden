@@ -275,7 +275,7 @@ export function planOutcomeLine(status: string, plan: CardLine | null, w: PlanCa
   if (o?.status === "refused") return o.why || w.refused;
   if (o?.status === "declined" || status === "declined") return w.declined;
   if (o?.status === "superseded" || status === "superseded") return w.superseded;
-  if (status === "expired") return "Its day passed";
+  if (status === "expired") return "Its day is past";
   if (status === "pending" || status === "partially_approved") return null;
   return status.replace(/[_-]+/g, " ").trim() || null;
 }

@@ -186,7 +186,7 @@ describe("the loop's own lines, a stop's notes and a review's", () => {
 
   it("a day gone before it could be suggested names its day as the app does", () => {
     const op = { kind: "doc_workout", doc: calmDoc({ title: "Saturday" }), date: day(-3) } as never;
-    expect(pastDayLine([op])).toBe("Its day passed before it could be suggested, so left out: “Saturday” (Sat 16 May).");
+    expect(pastDayLine([op])).toBe("Its day was past before it could be suggested, so it was left out: “Saturday” (Sat 16 May).");
   });
 });
 

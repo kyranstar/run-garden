@@ -201,7 +201,7 @@ describe("the plan card's own words for what went wrong (review-3), and its focu
 
   it("a suggestion gone (409 not_pending, its day passed): what came of it, never 'Couldn't reach the coach'", async () => {
     await failing("approve", json({ error: "not_pending", status: "expired" }, 409), read("expired"));
-    await until(() => text().includes("Its day passed"), "its day passed");
+    await until(() => text().includes("Its day is past"), "its day passed");
     // What came of it says it: no error line beside it.
     expect(document.querySelector(".coach-pc-error")).toBeNull();
     expect(text()).not.toContain("Couldn't reach the coach");
@@ -210,7 +210,7 @@ describe("the plan card's own words for what went wrong (review-3), and its focu
   it("the cards' shared words for what went wrong, case by case (one function, every card's)", async () => {
     const { decisionError } = await import("../src/screens/studio/proposal-card.js");
     const { ApiError } = await import("@rg/api-client");
-    expect(decisionError(new ApiError(409, { error: "not_pending", status: "expired" }))).toBe("Its day passed — ask the coach for it again.");
+    expect(decisionError(new ApiError(409, { error: "not_pending", status: "expired" }))).toBe("Its day is past — ask the coach for it again.");
     expect(decisionError(new ApiError(409, { error: "not_pending", status: "declined" }))).toBe("This suggestion isn't open any more.");
     expect(decisionError(new ApiError(402, { error: "out_of_credits" }))).toBe("The AI account is out of credits.");
     expect(decisionError(new ApiError(409, { error: "in_flight" }))).toBe("One of these is being changed right now — look again in a moment.");
@@ -337,6 +337,6 @@ describe("approvePlanUntilDone", () => {
     expect(planOutcomeLine("pending", planLine({ status: "refused", at: "x", error: "plan_refused", why: "That plan isn't there any more, so it wasn't extended." }))).toBe("That plan isn't there any more, so it wasn't extended.");
     expect(planOutcomeLine("declined", planLine({ status: "declined", at: "x" }))).toBe("Not added");
     expect(planOutcomeLine("superseded", planLine())).toBe("Replaced by a newer plan");
-    expect(planOutcomeLine("expired", planLine())).toBe("Its day passed");
+    expect(planOutcomeLine("expired", planLine())).toBe("Its day is past");
   });
 });

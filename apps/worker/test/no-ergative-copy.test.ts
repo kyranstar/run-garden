@@ -42,44 +42,77 @@ const SKIPPED_FILES: Readonly<Record<string, string>> = {
   "apps/worker/src/services/change-voice.ts": "the rule's own banned examples",
 };
 
-/** A past or third-person change verb a data value can be the subject of. */
+/**
+ * What may follow a verb to make it transitive, with an agent and an object ("It moved your long run to Sunday", "This
+ * changed how you train", "`${coach}` started a new design"): never ergative.
+ */
+const OBJECT_NEXT = String.raw`(?!\s+(?:it|its|the|this|that|these|those|your|my|our|their|them|him|her|a|an|how|what|when|where|why|any|anything|everything|some|one|all|every|each|both)\b)`;
+
+/** A verb a value from data can't do by itself in the app's words. */
 const CHANGE_VERB =
-  "(?:moved|changed|opened|closed|started|ended|goes|went|comes|came|grew|lands|landed|leaves|joins|joined|arrives|arrived|appears|appeared|stopped|stalled|expired|finished|began|resumes|slipped|syncs)";
+  "(?:moved|changed|shifted|opened|closed|started|ended|goes|went|comes|came|grew|lands|landed|leaves|joins|joined|arrives|arrived|appears|appeared|stopped|stalled|expired|expires|finished|began|resumes|slipped|syncs|passed)";
+
+/** Things that can't pass, expire, end or stop by themselves in the app's words. */
+const TIMED_THING =
+  "(?:day|days|week|weeks|time|moment|check|code|sign-in|pairing|connection|restore|design|draft|plan|block|phase|suggestion|proposal|question|note|window|timer|stream|tab|race|session|run|review|it|this|that)";
+
+/** A base form at the head of a sentence is an imperative ("Come back tomorrow…", "Go to Settings"): the athlete's to do. */
+const imperative = (m: RegExpMatchArray, text: string): boolean =>
+  /^(?:come|go|leave|move)\b/i.test(m[0]) && /(?:^|["'`>.!?:—–]\s*)$/.test(text.slice(0, m.index).replace(/\s+$/, ""));
 
 /** The families, each written to be near-certain on its own. */
-export const ERGATIVE_FAMILIES: ReadonlyArray<{ name: string; rx: RegExp }> = [
-  // 1. A value from data, then a change verb: `${title} moved to ${day}`, `${n} came in`.
-  { name: "a value changing itself", rx: new RegExp(String.raw`\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}[”"']?\s+(?:just\s+)?` + CHANGE_VERB + String.raw`\b`) },
-  // 2. A name, then moved: "Walk moved to 4:00", "Sessions moved to Tue".
-  { name: "a name moved", rx: /\b[A-Z][\w'’-]*(?:\s+(?!(?:was|were|is|are|been|be|being|had|has)\b)[a-z]+)?\s+moved\s+(?:to|from|up|back|here|away|later|earlier|over)\b/ },
-  { name: "moves to a day", rx: /\bmoves\s+(?:to|from)\s+(?:\d|mon|tue|wed|thu|fri|sat|sun|today|tomorrow|next|completed)/i },
-  // 3. Coming off, back, in or across; going to the watch; leaving the calendar; making room; by itself.
-  { name: "comes off / back / in", rx: /\b(?:comes?|came|coming)\s+(?:off|back|up|forward|in|across|out)\b/i },
-  { name: "goes to the watch", rx: /\b(?:go|goes|going|went)\s+(?:to (?:your|the) (?:watch|AI|coach|app|athlete)|on (?:nearer|once|after)|across|back on|back to the coach|in here|in this)\b/i },
-  { name: "leaves your calendar", rx: /\b(?:leaves?|left)\s+your\s+(?:calendar|plan|watch)\b/i },
+export const ERGATIVE_FAMILIES: ReadonlyArray<{ name: string; rx: RegExp; skip?: (m: RegExpMatchArray, text: string) => boolean }> = [
+  // 1. A value from data, then a change verb, with no object: `${title} moved to ${day}`, `${day} has passed`, `${n} came in`.
+  {
+    name: "a value changing itself",
+    rx: new RegExp(String.raw`\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}[”"']?\s+(?:today\s+|now\s+)?(?:just\s+|already\s+|(?:has|had|have)\s+(?:already\s+)?)?` + CHANGE_VERB + String.raw`\b` + OBJECT_NEXT),
+  },
+  // 2. A name, then moved or shifted: "Walk moved to 4:00", "The session shifted to 6:00", "Reading moves to 4:00".
+  { name: "a name moved", rx: /\b[A-Z][\w'’-]*(?:\s+(?!(?:was|were|is|are|been|be|being|had|has|have)\b)[a-z]+)?\s+(?:moved|shifted|slid)\s+(?:to|from|up|back|here|away|later|earlier|over)\b/ },
+  { name: "moves to a day", rx: /\b(?:moves|shifts)\s+(?:to|from)\s+(?:\d|mon|tue|wed|thu|fri|sat|sun|today|tomorrow|next|completed)/i },
+  // 3. Coming off, back, in or across (an imperative is the athlete's to do); going to the watch; leaving the calendar;
+  //    making room; by itself.
+  { name: "comes off / back / in", rx: /\b(?:come|comes|came|coming)\s+(?:off|back|up|forward|in|across|out)\b/i, skip: imperative },
+  { name: "goes to the watch", rx: /\b(?:go|goes|going|went)\s+(?:to (?:your|the) (?:watch|AI|coach|app|athlete)|on (?:nearer|once|after)|across|back on|back to the coach|in here|in this)\b/i, skip: imperative },
+  { name: "leaves your calendar", rx: /\b(?:leaves?|left|leaving)\s+your\s+(?:calendar|plan|watch)\b/i, skip: imperative },
   { name: "makes room", rx: /\bmakes?\s+room\b/i },
-  { name: "by itself", rx: /\b(?:updates?|changes?|moves?|comes?|goes|continues?|ends?|stops?|syncs?|resumes?)\s+(?:off\s+|across\s+|in the cloud\s+)?(?:by itself|on its own|on their own|itself)\b/i },
-  // 4. A thing that changed, and nothing that changes.
-  { name: "a thing changed", rx: /\b(?:it|this|that|nothing(?: else)?|session|workout|template|row|suggestion|plan|file|access|settings|proposal|design|draft|copy|answer|shares)\s+(?:has\s+|had\s+)?(?:changed|moved|grew)\b/i },
+  { name: "by itself", rx: /\b(?:updates?|changes?|moves?|comes?|goes|continues?|ends?|stops?|syncs?|resumes?)\b[^.;:"'`]{0,30}?\b(?:by itself|on its own|on their own)\b/i },
+  { name: "by itself", rx: /\b(?:updates|changes|moves|continues|ends|stops|syncs|resumes)\s+itself\b/i },
+  // 4. A thing that changed, and nothing that changes; a thing still changing.
+  {
+    name: "a thing changed",
+    rx: new RegExp(String.raw`\b(?:it|this|that|nothing(?: else)?|session|workout|template|row|suggestion|plan|file|access|settings|proposal|design|draft|copy|answer|shares|card)\s+(?:has\s+|had\s+)?(?:changed|moved|shifted|grew)\b` + OBJECT_NEXT, "i"),
+  },
   { name: "nothing changes", rx: /\bnothing(?: else)?\s+changes\b/i },
   { name: "can't change", rx: /\b(?:can|can't|cannot|won't|couldn't|could)\s+(?:still\s+)?(?:change|go to|go on|go in)\b(?!\s+(?:it|its|the|this|that|these|those|what|your|them|a|an|their|how|any|anything)\b)/i },
-  // 5. Time and events as the subject: "Its day has gone", "The check expired", "when the timer ends".
-  { name: "time passing", rx: /\b(?:day|days|week|check|code|sign-in|pairing|connection|restore|design|draft|window|timer|stream|question|note|tab|it|this|time)\s+(?:has\s+|had\s+)?(?:expired|ran out|has gone|hasn't come|has passed|stalled|never started|did not finish|didn't finish|did not start|began|grew)\b/i },
-  { name: "when it ends", rx: /\b(?:when|once|after|until|before)\s+(?:it|the timer|a timer|the stream|the restore|the run|the week)\s+(?:ends|finishes|syncs|clears|expires)\b/i },
-  // 6. Things that appear, show or land by themselves.
+  { name: "still changing", rx: /\b(?:is|are)\s+(?:moving|shifting|expiring|ending|updating)\b(?!\s+(?:it|its|the|this|that|your|them|a|an)\b)/i },
+  // 5. Time and events as the subject: "That day passed", "Its day has gone", "The suggestion expired", "The plan ended on
+  //    Sunday", "The draft finished without a suggestion", "when the timer ends".
+  {
+    name: "time passing",
+    rx: new RegExp(String.raw`\b` + TIMED_THING + String.raw`\s+(?:today\s+|now\s+)?(?:has\s+|had\s+|have\s+)?(?:already\s+)?(?:passed|expired|ended|finished|gone by|went by|ran out|run out|stalled|began|grew|has gone|hasn't come|never started|did not finish|didn't finish|did not start|didn't start)\b` + OBJECT_NEXT, "i"),
+  },
+  { name: "when it ends", rx: /\b(?:when|once|after|until|before)\s+(?:it|the timer|a timer|the stream|the restore|the run|the week|the day)\s+(?:ends|finishes|syncs|clears|expires|passes)\b/i },
+  // 6. Things that appear, show or land by themselves ("Too long to show here" is the app's own showing).
   { name: "shows up here", rx: /\b(?<!to\s)(?:appears?|shows?|lands?|land|come in|comes in|came in|syncs in|flow)\s+(?:here|directly|in from|on your calendar)\b/i },
   { name: "sessions slipped", rx: /\b(?:sessions?|runs?|workouts?)\s+(?:slipped|have been landing|are landing)\b/i },
   { name: "went wrong", rx: /\bsomething went wrong\b/i },
-  // 7. A literal that opens with a thing's verb: "Goes to your watch when you approve", "Comes off: …", "Came back".
-  { name: "opens with a thing's verb", rx: /["'`>]\s*(?:Comes|Came|Goes|Lands|Leaves|Arrives|Joins|Joined|Expires|Expired)\b/ },
+  // 7. A literal that opens with a thing's verb: "Goes to your watch when you approve", "Comes off: …", "Expired — …", "Ends
+  //    Mon 7 Dec." ("Goes well with …" is a tip; "Leaves" is too often a noun to read alone).
+  { name: "opens with a thing's verb", rx: /["'`>]\s*(?:Comes|Came|Goes(?!\s+well)|Lands|Arrives|Joins|Joined|Expires|Expired|Ends|Ended|Passed)\b/ },
 ];
 
-/** An agent, a passive or a state just before the match: "you came back", "Run Garden comes in", "is moved". */
-const AGENT_BEFORE = /(?:^|\W)(?:i|i've|i'll|you|you've|you'll|we|garden|coach|coros|google|spotify|app|extension|reviewer|is|are|was|were|be|been|being|get|gets|got|had)\b\W*(?:\w+\W+)?$/i;
+/**
+ * An agent just before the match, within two words: "you came back", "Run Garden comes in", "The timer shows here". Never a
+ * possessive ("the coach's draft ended" is still the draft ending). A passive needs no exemption: the families match only
+ * the intransitive forms ("was moved to" isn't "moved to" after a name).
+ */
+const AGENT_BEFORE = /(?:^|\W)(?:i|i've|i'll|you|you've|you'll|you're|we|garden|coach|coros|google|spotify|app|extension|reviewer|timer|screen)\b(?!['’]s\b)\W*(?:\w+\W+)?$/i;
 
-/** Phrases a line may hold, each with its reason (a match on such a line is not ergative copy). */
+/** Phrases a match may sit inside, each with its reason (only a match the phrase overlaps is let through). */
 export const ALLOWED: ReadonlyArray<{ phrase: string; why: string }> = [
-  { phrase: "Never write a session, plan, day, move or the watch as changing by itself", why: "the saves reading's copy of the rule, quoting what it bans" },
+  { phrase: "(\"Tuesday\\'s run moves to Wednesday\", \"Fridays come off\", \"it goes to your watch\")", why: "the saves reading's copy of the rule, quoting what it bans" },
+  { phrase: "move or the watch as changing by itself", why: "the rule's own words, in the saves reading's copy" },
   { phrase: "(Not |Comes off: |Taken off: )", why: "R1.7's recheck of a card stored before R1.7 (design-approve's isDateLine), reading its old words" },
   { phrase: "arrived in the garden", why: "wildlife: an animal is the agent" },
   { phrase: "moved on for now", why: "wildlife: an animal is the agent" },
@@ -89,6 +122,14 @@ export const ALLOWED: ReadonlyArray<{ phrase: string; why: string }> = [
   { phrase: "want it changed", why: "a passive complement: the athlete wants it changed" },
   { phrase: "what comes next", why: "the order of things, not a change" },
 ];
+
+/** Whether an allowed phrase covers the match itself (not merely the line it is on). */
+function allowed(text: string, from: number, to: number): boolean {
+  return ALLOWED.some(({ phrase }) => {
+    for (let k = text.indexOf(phrase); k >= 0; k = text.indexOf(phrase, k + 1)) if (k < to && k + phrase.length > from) return true;
+    return false;
+  });
+}
 
 interface Hit { file: string; line: number; family: string; text: string }
 
@@ -126,11 +167,12 @@ function codeLines(source: string): string[] {
 export function ergativeHits(file: string, source: string): Hit[] {
   const out: Hit[] = [];
   codeLines(source).forEach((text, i) => {
-    if (!text.trim() || text.includes("✗") || ALLOWED.some((a) => text.includes(a.phrase))) return;
+    if (!text.trim() || text.includes("✗")) return;
     for (const f of ERGATIVE_FAMILIES) {
       const rx = new RegExp(f.rx.source, f.rx.flags.includes("g") ? f.rx.flags : f.rx.flags + "g");
       for (const m of text.matchAll(rx)) {
         if (AGENT_BEFORE.test(text.slice(Math.max(0, m.index - 40), m.index))) continue;
+        if (f.skip?.(m, text) || allowed(text, m.index, m.index + m[0].length)) continue;
         out.push({ file, line: i + 1, family: f.name, text: text.trim().slice(0, 160) });
       }
     }
@@ -174,6 +216,60 @@ describe("the checker", () => {
     ].join("\n");
     const hits = ergativeHits("sample.ts", sample);
     expect([...new Set(hits.map((h) => h.line))]).toEqual([1, 3, 5, 7, 9, 11, 13, 15, 17]);
+  });
+
+  // The R1.8 review's 21 sample lines (r1-8/REVIEW.md, MINOR 1): every ergative one flagged, every legitimate one passed.
+  const REVIEW_ERGATIVE = [
+    '"That day passed — pick another."',
+    "`${dayLabel(date)} has passed.`",
+    '"Its old copy is coming off."',
+    '"1 session is leaving your calendar."',
+    "`${name} had already ended, so it was left as it was`",
+    '"The plan ended on Sunday."',
+    '"Your run moved to Thursday."',
+    '"The session shifted to 6:00."',
+    '"Your workout updates on the watch by itself."',
+    '"The suggestion expired."',
+    '"The draft finished without a suggestion."',
+    '"Reading moves to 4:00"',
+  ];
+  const REVIEW_LEGIT = [
+    '"Come back tomorrow to see how it went."', // an imperative
+    '"Leaves turn gold on the oak as autumn sets in."', // ecology, and a noun
+    "`${coachName} started a new design for you.`", // a transitive with an object
+    '"This changed how you train last month."', // a transitive with an object
+    '"It moved your long run to Sunday."', // a transitive with an object
+    '"Tap a session to show it here."', // an imperative
+    '"You can go to Settings to turn it on."', // an agent
+    '"Goes well with a short warm-up."', // a tip
+    '"The timer shows here while you hold."', // a device showing
+  ];
+  // The fix round's own (r1-8/REVIEW.md, MAJOR): the "(has) passed" family, a word between, and its rewrites.
+  REVIEW_ERGATIVE.push(
+    '"Its day passed — ask the coach for it again."',
+    '"This workout\'s time today has passed, so the draft can\'t be applied now."',
+    "`${time} today has passed.`",
+    '"the design finished without a workout"',
+    '" — 3 days had passed and were left out"',
+  );
+  REVIEW_LEGIT.push(
+    '"Its day is past — ask the coach for it again."',
+    "`${dayLabel(s.date)} is past: ask the coach for the plan again.`",
+    '" — 3 past days were left out"',
+    '"the coach finished the design without a workout"',
+    '"You turned on garden rest mode."',
+  );
+  it.each(REVIEW_ERGATIVE)("flags %s", (line) => {
+    expect(ergativeHits("s.ts", line).length).toBeGreaterThan(0);
+  });
+  it.each(REVIEW_LEGIT)("passes %s", (line) => {
+    expect(ergativeHits("s.ts", line)).toEqual([]);
+  });
+
+  it("lets through only the match an allowed phrase covers, not the rest of its line", () => {
+    // "what comes next" is allowed; "If its day has passed" on the same line is not (the review's hidden hit).
+    expect(ergativeHits("s.ts", '"If its day has passed, design what comes next."').map((h) => h.family)).toEqual(["time passing"]);
+    expect(ergativeHits("s.ts", '"If its day is past, design what comes next."')).toEqual([]);
   });
 });
 
