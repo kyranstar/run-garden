@@ -212,7 +212,7 @@ const SAVE_FAILED = "Couldn't save — try again.";
 function refusalText(err: unknown, action: "answer" | "undo"): string {
   const code = err instanceof ApiError ? (err.body as { error?: string } | null)?.error : undefined;
   if (code !== "watch_updating") return SAVE_FAILED;
-  return action === "undo" ? "Your watch is updating — try Undo in a moment." : "Your watch is updating — try again in a moment.";
+  return action === "undo" ? "Your watch is being updated — try Undo in a moment." : "Your watch is being updated — try again in a moment.";
 }
 
 /** The body check of one of today's sessions, as the Today card places it. */

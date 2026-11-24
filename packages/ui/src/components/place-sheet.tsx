@@ -184,7 +184,7 @@ export function PlaceSheet({
           busy={remove.isPending}
           onConfirm={() => remove.mutate()}
         >
-          {`“${place.name}” and its weights go. Sessions you did there stay.`}
+          {`“${place.name}” and its weights will be deleted. Sessions you did there are kept.`}
         </ConfirmDialog>
       ) : null}
     </Sheet>

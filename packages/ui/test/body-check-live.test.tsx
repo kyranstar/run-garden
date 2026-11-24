@@ -109,7 +109,7 @@ describe("tapping the body check", () => {
     mount(createElement(BodyCheck, { workout }));
     await until(() => !!button("Undo"), "the eased line");
     await tap("Undo");
-    await until(() => text().includes("Your watch is updating — try Undo in a moment."), "the refusal");
+    await until(() => text().includes("Your watch is being updated — try Undo in a moment."), "the refusal");
     expect(text()).toContain("Eased to 35 min for heavy legs");
     expect(button("Undo")).toBeDefined();
   });
