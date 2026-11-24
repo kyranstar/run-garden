@@ -2,7 +2,7 @@
 /**
  * The coach's changes to the athlete's objectives, as a card (audit fixes, 2026-11-06, E6): each change before → after
  * with the coach's why beneath it (and "your word" when it is the athlete's), Approve and Not now for its own changes
- * only; done, "Objectives updated" and a link to the board. Nothing changes until Approve. The server is a stubbed
+ * only; done, "Updated your objectives" and a link to the board. Nothing changes until Approve. The server is a stubbed
  * fetch. Synthetic data only.
  */
 import "fake-indexeddb/auto";
@@ -78,9 +78,9 @@ describe("the objectives card (E6)", () => {
   });
 
   it("a stale change says why; Not now declines its own", async () => {
-    serve({ "GET /api/coach/proposals/dp-run-9": () => read({ objectives: [{ ...RETARGET, outcome: { status: "refused", at: "x", error: "stale", why: "It changed since the coach suggested this — ask again." } }] }) });
+    serve({ "GET /api/coach/proposals/dp-run-9": () => read({ objectives: [{ ...RETARGET, outcome: { status: "refused", at: "x", error: "stale", why: "It was changed since the coach suggested this — ask again." } }] }) });
     await mount(card({ lines: [RETARGET.line], summary: "1 change", title: "A change to your objectives" }));
-    await until(() => text().includes("It changed since the coach suggested this"), "the stale line");
+    await until(() => text().includes("It was changed since the coach suggested this"), "the stale line");
     act(() => root?.unmount());
     root = null;
     const calls = serve({

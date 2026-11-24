@@ -436,12 +436,12 @@ describe("Save", () => {
     await click([...document.querySelectorAll<HTMLInputElement>('.stu-seg input[type="radio"]')].find((r) => r.value === "develop"), "Develop");
     expect(saveChanges()!.disabled).toBe(false);
     await click(saveChanges(), "Save changes");
-    await until(() => text().includes("This workout changed elsewhere."), "the stale line");
+    await until(() => text().includes("This workout was changed elsewhere."), "the stale line");
     const put = calls.find((c) => c.method === "PUT" && c.path === "/api/workouts/w1/doc")!;
     expect((put.body as { baseRev: number }).baseRev).toBe(3);
     await click(button("Reload"), "Reload");
     await until(() => document.querySelector<HTMLInputElement>(".stu-build-title")!.value === "Thursday lift, changed", "the new version");
-    expect(text()).not.toContain("This workout changed elsewhere.");
+    expect(text()).not.toContain("This workout was changed elsewhere.");
     expect(saveChanges()!.disabled).toBe(true);
   });
 });
@@ -473,14 +473,14 @@ describe("a template's changes (Task 9 fix round 1)", () => {
     await until(() => document.querySelector<HTMLInputElement>(".stu-build-title")?.value === "Thursday lift", "the template");
     await click(effort("develop"), "Develop");
     await saveTemplate();
-    await until(() => text().includes("This template changed elsewhere."), "the stale line");
+    await until(() => text().includes("This template was changed elsewhere."), "the stale line");
     const puts = () => calls.filter((c) => c.method === "PUT" && c.path === "/api/templates/t1").map((c) => c.body as { baseUpdatedAt?: string });
     expect(puts().map((b) => b.baseUpdatedAt)).toEqual(["2026-10-01T00:00:00Z"]);
     expect(text()).not.toContain("Saved.");
 
     await click(button("Reload"), "Reload");
     await until(() => titleField().value === "Thursday lift, changed", "the new version");
-    expect(text()).not.toContain("This template changed elsewhere.");
+    expect(text()).not.toContain("This template was changed elsewhere.");
     // The next save is on the version Reload brought.
     await click(effort("develop"), "Develop");
     await saveTemplate();
@@ -501,7 +501,7 @@ describe("a template's changes (Task 9 fix round 1)", () => {
     await click(effort("develop"), "Develop");
     await saveTemplate();
     await until(() => text().includes("Saved."), "Saved.");
-    expect(text()).not.toContain("This template changed elsewhere.");
+    expect(text()).not.toContain("This template was changed elsewhere.");
     const puts = calls.filter((c) => c.method === "PUT" && c.path === "/api/templates/t1").map((c) => c.body as Record<string, unknown>);
     expect(puts.map((b) => b.baseUpdatedAt)).toEqual(["2026-10-01T00:00:00Z", "2026-10-11T09:00:00Z"]);
     // Only the document is sent: the name and pin made elsewhere stay.
@@ -712,10 +712,10 @@ describe("Schedule", () => {
       await click(button("Schedule…"), "Schedule…");
       const sheet = dialog("Schedule")!;
       await type(sheet.querySelector('input[aria-label="Time today"]'), "13:00", "the time");
-      expect(sheet.textContent).toContain("That time has passed.");
+      expect(sheet.textContent).toContain("That time is past.");
       expect(buttons(sheet).find((b) => b.textContent === "Schedule")!.disabled).toBe(true);
       await type(sheet.querySelector('input[aria-label="Time today"]'), "15:00", "the time");
-      expect(sheet.textContent).not.toContain("That time has passed.");
+      expect(sheet.textContent).not.toContain("That time is past.");
       expect(buttons(sheet).find((b) => b.textContent === "Schedule")!.disabled).toBe(false);
     } finally {
       vi.useRealTimers();
@@ -732,11 +732,11 @@ describe("the footer", () => {
     await until(() => titleField()?.value === "Thursday lift" && !!startButton(), "the workout");
     await click(effort("develop"), "Develop");
     await click(startButton(), "Start now");
-    await until(() => text().includes("This workout changed elsewhere."), "the stale line");
+    await until(() => text().includes("This workout was changed elsewhere."), "the stale line");
     expect(document.querySelector(".stu-build-error")).toBeNull();
     await click(button("Reload"), "Reload");
     await until(() => titleField().value === "Thursday lift, changed", "the new version");
-    expect(text()).not.toContain("This workout changed elsewhere.");
+    expect(text()).not.toContain("This workout was changed elsewhere.");
     expect(document.querySelector(".stu-build-error")).toBeNull();
   });
 
@@ -989,7 +989,7 @@ describe("a planned workout that can't change, judged by today", () => {
     serve({ docs: [{ doc: pressDoc("Thursday press"), rev: 2 }], planned: [plannedRow("w1", "2026-10-08")] });
     // Today's jaw reading is high, and this place has no kettlebell or dumbbells.
     mount("/studio/build/workout/w1", { library: libraryDto({ tmj: true }), today: todayDto({ value: 3 }), places: placesDto(["mat"]) });
-    await until(() => text().includes("This workout's day has passed, so it can't be changed."), "the line");
+    await until(() => text().includes("This workout's day is past, so it can't be changed."), "the line");
     await until(() => text().includes("Half-kneeling one-arm press needs kettlebell or dumbbells, which this place doesn't have."), "the gear note");
     expect(text()).not.toContain("today's Jaw / head check");
     expect(text()).not.toContain("calm jaw");
@@ -1089,7 +1089,7 @@ describe("Schedule, another day set to today", () => {
       const sheet = dialog("Schedule")!;
       const scheduleBtn = () => buttons(sheet).find((b) => b.textContent === "Schedule")!;
       await type(sheet.querySelector('input[aria-label="Day"]'), TODAY, "the day");
-      expect(sheet.textContent).toContain("Your usual time today has passed. Pick a time later today.");
+      expect(sheet.textContent).toContain("Your usual time today is past. Pick a time later today.");
       expect(scheduleBtn().disabled).toBe(true);
       await type(sheet.querySelector('input[aria-label="Time (optional)"]'), "17:00", "the time");
       expect(sheet.textContent).not.toContain("Your usual time today has passed.");
@@ -1124,7 +1124,7 @@ describe("Schedule, another day set to today", () => {
       await type(sheet.querySelector('input[aria-label="Time today"]'), "13:00", "the time");
       // The same node speaks: it was in the page all along.
       expect(statuses()[0]).toBe(timeLine);
-      expect(timeLine!.textContent).toBe("That time has passed.");
+      expect(timeLine!.textContent).toBe("That time is past.");
       expect(timeLine!.classList.contains("visually-hidden")).toBe(false);
       expect(statuses()[1]).toBe(dayLine);
       expect(dayLine!.textContent).toBe("");
@@ -1530,7 +1530,7 @@ describe("the account's now (CUJ R14)", () => {
       await click(button("Schedule…"), "Schedule…");
       expect(dialog("Schedule")!.querySelector<HTMLInputElement>('input[aria-label="Time today"]')!.value).toBe("12:00");
       // …and it is ahead on the account's clock, whatever the device's says: Schedule is on.
-      expect(text()).not.toContain("That time has passed.");
+      expect(text()).not.toContain("That time is past.");
       expect(buttons(dialog("Schedule")!).find((b) => b.textContent === "Schedule")!.disabled).toBe(false);
     } finally {
       vi.useRealTimers();

@@ -34,7 +34,7 @@ const SAID = { id: "q1.1", kind: "quote" as const, label: "said 1:12", postId: "
 const HISTORY = { id: "history", kind: "history" as const, label: "your history" };
 const LIFT = {
   moveId: "myZorbexHipLiftAbc123", name: "Zorbex hip lift", text: "She says it's for stiff hips after easy runs.", decision: "in" as const,
-  where: "joins your rotation", dose: "2 × 6 each side", cites: [SAID, HISTORY], post: { id: "post-1", position: 0 },
+  where: "will be added to your rotation", dose: "2 × 6 each side", cites: [SAID, HISTORY], post: { id: "post-1", position: 0 },
 };
 const NOD = { moveId: "myZorbexNeckNodAbc123", name: "Zorbex neck nod", text: "Your neck care already covers it.", decision: "out" as const, cites: [HISTORY], post: { id: "post-1", position: 2 } };
 const HEADLINE = "Add the hip lift after your easy runs: your plan has had no hip work for three weeks. Leave the neck nod — your care covers it.";
@@ -85,15 +85,15 @@ describe("a decided card, once the conversation moved on (E3)", () => {
     serve({ "GET /api/coach/proposals/dp-run-8": () => decided() });
     const challenge = vi.fn();
     await mount(card({ status: "approved" }), { closed: true, wrap: (n) => createElement(CoachReplyContext.Provider, { value: { challenge } }, n) });
-    await until(() => text().includes("Programme's pool updated"), "what came of it");
+    await until(() => text().includes("Updated the programme's pool"), "what came of it");
     // Its closed line: the title and the count — never the whole headline.
-    expect(document.querySelector(".coach-card-closed-line")!.textContent).toContain("Hip work back in · 1 in · 1 left out — Programme's pool updated");
+    expect(document.querySelector(".coach-card-closed-line")!.textContent).toContain("Hip work back in · 1 in · 1 left out — Updated the programme's pool");
     expect(document.querySelectorAll(".coach-review-line")).toHaveLength(0);
     await click(button("Show"), "Show");
     expect([...document.querySelectorAll(".coach-review-group")].map((h) => h.textContent)).toEqual(["In", "Left out"]);
     const [lift] = [...document.querySelectorAll(".coach-review-line")];
     expect([...lift!.querySelectorAll(".coach-cite")].map((c) => c.textContent)).toEqual(["said 1:12", "your history"]);
-    expect(lift!.querySelector(".coach-review-where")!.textContent).toBe("joins your rotation · 2 × 6 each side");
+    expect(lift!.querySelector(".coach-review-where")!.textContent).toBe("will be added to your rotation · 2 × 6 each side");
     expect(button("Approve")).toBeFalsy();
     await click(document.querySelectorAll(".coach-challenge")[0] as HTMLButtonElement, "Challenge the lift");
     expect(challenge).toHaveBeenCalledWith("About Zorbex hip lift: ");

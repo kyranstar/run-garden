@@ -142,7 +142,7 @@ const WORDS = {
   },
   rest: { why: "It's a rest day.", instead: "Propose a new workout for that day." },
   race: { why: "It's race day.", instead: "Leave it; design around it." },
-  past: { why: "Its day has passed.", instead: "Propose for today or later." },
+  past: { why: "Its day is past.", instead: "Propose for today or later." },
 } as const;
 /** The route's own line for a run, kept beside the why and instead. */
 const RUN_MESSAGE = "Runs can't be planned in the Studio yet.";

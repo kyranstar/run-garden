@@ -533,7 +533,7 @@ export function describeChange(p: Pick<PlanAdjustOp, "op" | "row"> & { retime?: 
     summary: line?.summary ?? p.row.title,
     was: line?.was ?? null,
     effect: line?.change ?? null,
-    title: p.op.kind === "move" ? `${p.row.title} — moved to ${dayLabel(p.op.toDate)}` : (line?.summary ?? p.row.title),
+    title: p.op.kind === "move" ? `Move ${p.row.title} to ${dayLabel(p.op.toDate)}` : (line?.summary ?? p.row.title),
   };
 }
 

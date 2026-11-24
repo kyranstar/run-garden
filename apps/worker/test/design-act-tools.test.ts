@@ -733,7 +733,7 @@ describe("propose_workout", () => {
       });
       const gone = await refused(r, { doc: studioDoc(), target: { kind: "revise", workoutId: missed, baseRev: 1 } });
       expect(gone.error).toBe("past_date");
-      expect(gone.why).toBe(`Its day has passed: ${day(2)} is before today (${TODAY}).`);
+      expect(gone.why).toBe(`Its day is past: ${day(2)} is before today (${TODAY}).`);
       expect(gone.fix).toBe("Propose for today or later.");
     });
 
@@ -938,7 +938,7 @@ describe("propose_workout", () => {
     ok((await call("propose_workout", c2, { doc: calmDoc(), target: { kind: "new", date: TODAY } })).result);
     const crashed: ReviewHooks = { start: async () => false, ended: () => ({ status: "failed", error: "internal" }) };
     const lost = ok((await call("propose_workout", { ...c2, review: crashed }, { doc: calmDoc(), target: { kind: "new", date: TODAY } })).result);
-    expect(lost.data).toMatchObject({ review: null, unavailable: true, roundsLeft: 3, note: expect.stringContaining("something went wrong in the review") });
+    expect(lost.data).toMatchObject({ review: null, unavailable: true, roundsLeft: 3, note: expect.stringContaining("an error stopped it") });
     const op2 = (await proposal(r2.id))!.ops[0]!;
     expect(op2.review).toBeNull();
     expect(op2.reviewLog!.map((x) => x.status)).toEqual(["dropped"]);

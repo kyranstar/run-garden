@@ -36,7 +36,7 @@ export async function setCoachPlanRace(db: Db, userId: string, planId: string, r
   // A bucket of one-offs is no plan: it has no span, and no race of its own.
   if (!plan || isLoosePlan(plan)) return { kind: "not_found" };
   if (raceDate !== null && raceDate < plan.startDate) {
-    return { kind: "bad_date", why: `Race day can't be before the plan starts, ${dayLabel(plan.startDate)}.` };
+    return { kind: "bad_date", why: `Race day can't be before the plan's first day, ${dayLabel(plan.startDate)}.` };
   }
   if (plan.raceDate === raceDate) return { kind: "ok", raceDate, demoted: 0 };
 

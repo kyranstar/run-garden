@@ -10,6 +10,7 @@ import { isOutOfCredits, loadOutOfCredits, noteGatewayOutcome } from "./ai-credi
 import { llmBudgetStatus } from "./llm.js";
 import { chatCompletion, DEFAULT_MODEL_STRONG, extractJson, recordUsage } from "./studio-llm.js";
 import { buildEffortPackage } from "./coach-effort.js";
+import { SAY_WHO_CHANGES, SAY_WHO_CHANGES_LOOKING_BACK } from "./change-voice.js";
 
 /**
  * The perception layer (rework spec §1): every activity gets exactly one
@@ -31,14 +32,16 @@ const MAX_OUTPUT_TOKENS_READ = 8_000;
 
 export const READ_SYSTEM_PROMPT = `You are the athlete's coach, reading ONE completed effort. Reply with ONE JSON object, nothing else:
 {"glance": string, "body": string, "flags": string[]}
-- glance: ≤90 characters, one observation a tired athlete absorbs at a glance. An observation, not a grade ("HR drifted 6% late — fueling, not fitness").
+- glance: ≤90 characters, one observation a tired athlete absorbs at a glance. An observation, not a grade ("6% HR drift late — fueling, not fitness").
 - body: the full read, ≤180 words, plain prose. Same honesty rules as always: never invent data; conditions before conclusions; a rough day gets context, never judgment; close with one earned, specific encouragement.
+- glance and body: ${SAY_WHO_CHANGES} ${SAY_WHO_CHANGES_LOOKING_BACK}
 - flags: zero or more of "hr_drift","strain_high","breakthrough","pace_regression","fueling","comeback". Empty array when nothing stands out. A flag means "the coach should mention this at the next briefing" — be sparing.`;
 
 export const DIGEST_SYSTEM_PROMPT = `You are the athlete's coach, reading a SUMMARY of their imported training history (a backfill just landed). Reply with ONE JSON object, nothing else:
 {"glance": string, "body": string, "flags": []}
 - glance: ≤90 characters — the one thing this history says about them.
 - body: ≤180 words on what their history shows: consistency patterns, range, anything worth carrying into coaching. Never invent data; observations, not grades.
+- glance and body: ${SAY_WHO_CHANGES} ${SAY_WHO_CHANGES_LOOKING_BACK}
 - flags: always [] for a digest.`;
 
 const readOutputSchema = z.object({

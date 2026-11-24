@@ -245,7 +245,7 @@ function noWorkoutLine(date: string, why: string | null): string {
 const namesNoWorkout = (line: string, date: string): boolean => line === noWorkoutLine(date, null) || line.startsWith(`No workout on ${dayLabel(date)}:`);
 
 /** The change line of a draft still under review when its design ended. */
-const NOT_REVIEWED = "not reviewed: its design stopped before the review was in.";
+const NOT_REVIEWED = "not reviewed: the coach stopped its design before the review was in.";
 
 const usd = (micros: number): string => `$${(micros / 1_000_000).toFixed(2)}`;
 const dollars = (micros: number): number => Math.round(micros / 10_000) / 100;
@@ -256,30 +256,30 @@ function leftOutWhy(d: DesignerEnd | undefined, op: DocWorkoutOp | undefined): s
   if (!d || d.status === "missing") return "its design couldn't be found";
   if (d.status === "finished") return op ? "its review couldn't be done, and a workout is never shown unreviewed" : null;
   if (d.status === "stopped_cap") return `${stoppedWhy(d)} before a workout was reviewed`;
-  if (d.status === "expired") return "it ran out of time";
+  if (d.status === "expired") return "the coach ran out of time";
   if (d.status === "cancelled") return "it was cancelled";
-  return `its design couldn't finish: ${designerWhy(d.error)}`;
+  return `the coach couldn't finish its design: ${designerWhy(d.error)}`;
 }
 
 /** How a designer that stopped at a limit stopped, in plain words. */
 function stoppedWhy(d: DesignerEnd): string {
   switch (d.error) {
     case "run_ceiling":
-      return `its design reached its spending limit${typeof d.ceilingMicros === "number" ? ` (${usd(d.ceilingMicros)})` : ""}`;
+      return `the coach stopped its design at its spending limit${typeof d.ceilingMicros === "number" ? ` (${usd(d.ceilingMicros)})` : ""}`;
     case "step_cap":
-      return "its design reached its step limit";
+      return "the coach stopped its design at its step limit";
     case "state_cap":
-      return "the design grew too long";
+      return "the design was too long";
     case "weekly_cap":
-      return "the week's AI budget ran out";
+      return "the week's AI budget was used up";
     default:
-      return "its design stopped";
+      return "the coach stopped its design";
   }
 }
 
 /** A designer that stopped after its draft was reviewed: how, for the note beside the version it keeps. */
 function keptWhy(d: DesignerEnd): string {
-  return d.status === "stopped_cap" ? stoppedWhy(d) : `its design couldn't finish: ${designerWhy(d.error)}`;
+  return d.status === "stopped_cap" ? stoppedWhy(d) : `the coach couldn't finish its design: ${designerWhy(d.error)}`;
 }
 
 /** Why a designer failed, in plain words, from its error code. */
@@ -291,14 +291,14 @@ function designerWhy(error: string | null): string {
       return "the AI declined to design it";
     case "internal":
     case "bad_state":
-      return "something went wrong in the coach";
+      return "the coach hit an error";
     case "no_key":
     case "gateway_402":
       return "the AI account can't be reached";
     case "kept_stopping":
-      return "it kept stopping partway through";
+      return "the coach kept stopping partway through";
     case null:
-      return "it ended without a workout";
+      return "the coach finished without a workout";
     default:
       return "the AI service refused the request";
   }
@@ -311,11 +311,11 @@ function designerWhy(error: string | null): string {
 export function designerStopLine(error: string | null): string {
   switch (error) {
     case "step_cap":
-      return "This workout's design reached its step limit — the rest of the set goes on.";
+      return "The coach stopped this workout's design at its step limit; the rest of the set is still being designed.";
     case "state_cap":
-      return "This workout's design grew too long to continue — the rest of the set goes on.";
+      return "This workout's design was too long to continue; the rest of the set is still being designed.";
     default:
-      return `This workout's design stopped: ${designerWhy(error)} — the rest of the set goes on.`;
+      return `The coach stopped this workout's design: ${designerWhy(error)}. The rest of the set is still being designed.`;
   }
 }
 
@@ -485,13 +485,13 @@ export async function settleSet(
       workoutsInProposal: stored ? next.length : ops.length,
       ...(stored
         ? {}
-        : { proposalNote: "The proposal changed while the set's outcome was being written: nothing was taken out of it or added to its lines. Read it with read_set before finishing." }),
+        : { proposalNote: "The proposal was changed while the set's outcome was being written: nothing was taken out of it or added to its lines. Read it with read_set before finishing." }),
       // What is left, rounded down: never more than there is.
       budget: { leftUsd: Math.floor(left / 10_000) / 100, ceilingUsd: dollars(o.budget.ceilingMicros) },
       redoLeft: o.redoLeft,
       next: o.redoLeft > 0 ? NEXT_WITH_REDO : NEXT_NO_REDO,
     },
-    line: `${o.round.redo ? "The redo is in" : "The set is designed"}: ${parts.join(", ")}.${chosen.length > 0 ? ` ${chosen.join("; ")}.` : ""}${stored ? "" : " The suggestion changed meanwhile, so nothing was written to it."}`,
+    line: `${o.round.redo ? "The redo is in" : "The set is designed"}: ${parts.join(", ")}.${chosen.length > 0 ? ` ${chosen.join("; ")}.` : ""}${stored ? "" : " The suggestion was changed meanwhile, so nothing was written to it."}`,
     keyLines: stored ? keyLinesNext : o.keyLines,
   };
 }

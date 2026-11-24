@@ -753,7 +753,7 @@ export function validateWorkoutDoc(input: unknown, ctx: ValidateCtx): DocIssue[]
       const it = x.item as RunItem;
       const t = it.target;
       if (t.durationSec === undefined && t.distanceM === undefined) {
-        add({ path: `${x.at}.target`, code: "run_open", message: "An open segment can't go to the watch: give it a time or a distance.", severity: "error" });
+        add({ path: `${x.at}.target`, code: "run_open", message: "An open segment can't be sent to the watch: give it a time or a distance.", severity: "error" });
       }
       // What the step's own target would silently lose (2026-10-18, decision guidance): with both, time wins
       // (`runWatchStepOf`); race pace is a distance's (`paceBandFor`), so a race step by time has none unless one is written.
@@ -849,7 +849,7 @@ export function validateWorkoutDoc(input: unknown, ctx: ValidateCtx): DocIssue[]
           if (jumpsPart !== null && jumpsPart !== pi) {
             add({ path, code: "jump_placement", message: `${rec.name} is in a second jumps part: keep the session's jumps together in one part.`, severity: "warning" });
           } else if (lifted) {
-            add({ path, code: "jump_placement", message: `${rec.name} comes after lifting: jumps go first, while you're fresh.`, severity: "warning" });
+            add({ path, code: "jump_placement", message: `${rec.name} is after lifting: put jumps first, while you're fresh.`, severity: "warning" });
           }
         } else if (LIFTING_PARTS.has(part.purpose) && isLift(rec)) {
           lifted = true;

@@ -143,7 +143,7 @@ describe("the plan's race, in its sheet", () => {
   });
 
   it("a refusal is said in its words and the field stays open; anything else in plain words", async () => {
-    const why = "Race day can't be before the plan starts, Mon 5 Oct.";
+    const why = "Race day can't be before the plan's first day, Mon 5 Oct.";
     const asked = vi.spyOn(api, "coachPlanRace").mockRejectedValueOnce(new ApiError(400, { error: "bad_date", why }));
     mount(plan());
     act(() => button("Change").click());

@@ -220,7 +220,7 @@ describe("POST /api/coach/plans/:id/race", () => {
     const early = await setRace("cp1", { raceDate: addDays(start, -1) });
     expect(early.status).toBe(400);
     // "Mon 26 Oct": the plan's first day, as the coach's lines name a day.
-    expect(await early.json()).toEqual({ error: "bad_date", why: `Race day can't be before the plan starts, ${dayLabel(start)}.` });
+    expect(await early.json()).toEqual({ error: "bad_date", why: `Race day can't be before the plan's first day, ${dayLabel(start)}.` });
     expect((await planRow("cp1")).raceDate).toBe(addDays(start, 27));
     // Its first day, any day of it, and any day after it are fine.
     for (const raceDate of [start, addDays(start, 10), addDays(start, 60)]) {

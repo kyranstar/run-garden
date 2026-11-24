@@ -2,7 +2,7 @@
 /**
  * The outbox in the app (Phase 2 spec §2b "Client storage"; plan 2b Task 7):
  *  - it drains from app start (and on `online`, on visible) — `OutboxSync`, mounted once by the app;
- *  - a session saved here and waiting reads "Done · 31 min · saved, will sync" on the Today card;
+ *  - a session saved here and waiting reads "Done · 31 min · saved, will be synced" on the Today card;
  *  - a refused one (409 conflict, or a refusal retrying cannot fix) is a quiet "Couldn't sync one session" row in
  *    Settings → Data with Retry and Discard; with none, nothing renders (an account with no program sees no change).
  */
@@ -265,12 +265,12 @@ describe("the Today card after Save", () => {
   const html = (el: React.ReactElement) =>
     renderToStaticMarkup(createElement(MemoryRouter, null, el)).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
-  it("saved here and waiting: Done · 31 min · saved, will sync — no Continue", () => {
+  it("saved here and waiting: Done · 31 min · saved, will be synced — no Continue", () => {
     const out = html(createElement(TodayProgramLead, { session: session(), today: "2026-10-08", pending: { minutes: 31 } }));
-    expect(out).toContain("Done · 31 min · saved, will sync");
+    expect(out).toContain("Done · 31 min · saved, will be synced");
     expect(out).not.toMatch(/Continue|Start/);
     const line = html(createElement(TodayProgramLine, { session: session(), today: "2026-10-08", pending: { minutes: 31 } }));
-    expect(line).toContain("Done · will sync");
+    expect(line).toContain("Done · will be synced");
     expect(line).not.toMatch(/Continue|Start/);
   });
 

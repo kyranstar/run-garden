@@ -216,7 +216,7 @@ const isCooldown = (s: RetimeSegment) => s.rounds === 1 && !s.repeat && s.steps.
 const words = {
   tooShort: (minutes: number, what: string) =>
     `At ${minutes} min the session is too short to keep its warm-up, cool-down and ${what}: use ease to redesign it.`,
-  nothing: "Only its warm-up and cool-down could change: there's no main set or block to re-time. Use ease to redesign it.",
+  nothing: "Only its warm-up and cool-down could be changed: there's no main set or block to re-time. Use ease to redesign it.",
 };
 
 /**

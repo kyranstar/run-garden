@@ -120,7 +120,7 @@ describe("the account (level 1)", () => {
     const old = trail({ rebuilt: true, events: [ev("screen", { rebuilt: true, summary: "Kept: a hip routine" })] });
     // REBASED 2026-11-06 (phase 5 backfill; the controller's addition 4): a short label on the page, the words one tap down.
     expect(trailAccount(old).at(-1)).toMatchObject({
-      kind: "rebuilt", text: "Rebuilt from what was kept", more: "This post came in before the trail, so its steps are rebuilt from what was kept. The raw replies weren't kept then.",
+      kind: "rebuilt", text: "Rebuilt from what was kept", more: "This post was saved before the trail existed, so its steps are rebuilt from what was kept. The raw replies weren't kept then.",
     });
   });
 });
@@ -223,7 +223,7 @@ describe("the stages (level 2)", () => {
     const details = trailSections(dto)[0]!.steps[0]!.details;
     const move = details.find((d) => d.title === "2. Zorbex knee sways")!;
     expect(move.rows).toEqual(expect.arrayContaining([
-      { key: "Came out", value: "already yours" },
+      { key: "Outcome", value: "already yours" },
       { key: "Matched by", value: "its name" },
       { key: "Confidence", value: "100%" },
       { key: "Candidates", value: "Zorbex knee sway (97%, yours)" },
@@ -263,7 +263,7 @@ describe("the stages (level 2)", () => {
     expect(words).not.toMatch(/[{}[\]]/);
     expect(words).not.toContain('":');
     expect(allRows(dto)).toEqual(expect.arrayContaining([
-      { key: "How it came", value: "your saved list" },
+      { key: "Saved via", value: "your saved list" },
       { key: "Extra", value: "Deep: deeper 3\nNote: fine" },
       { key: "What was sent", value: "Video size: 720 px wide\nBytes: 2.4 MB\nBy link: no\nImages: 0" },
       { key: "Dose from", value: "a default — the post gave none" },
@@ -317,7 +317,7 @@ describe("a move's own section (from its account line)", () => {
     });
     const d = moveDetail(dto, 0);
     expect(d.map((x) => x.title)).toEqual(["Checking the reading", "Matching", "Your choices"]);
-    expect(d[1]!.rows).toContainEqual({ key: "Came out", value: "a new move" });
+    expect(d[1]!.rows).toContainEqual({ key: "Outcome", value: "a new move" });
     expect(d[2]!.rows).toEqual([{ key: "Tue 3 Nov", value: "You edited Zorbex hip lift: name" }]);
   });
 });
@@ -409,14 +409,14 @@ describe("a transcript blob as the trail shows it (final audit G20)", () => {
 
 describe("the coach's word on the trail (the controller's fix pass, E14, E15, E19)", () => {
   const LIFT = "myZorbexHipLift1a2b";
-  const line = (summary: string, at: string) => ev("coach", { source: "coach", moveId: LIFT, summary, at, detail: { verdict: "suggested", decision: "in", where: "joins your rotation", dose: null, text: "For stiff hips.", cites: [] } });
+  const line = (summary: string, at: string) => ev("coach", { source: "coach", moveId: LIFT, summary, at, detail: { verdict: "suggested", decision: "in", where: "will be added to your rotation", dose: null, text: "For stiff hips.", cites: [] } });
   const fix = (summary: string, at: string) => ev("coach", { source: "coach", moveId: LIFT, summary, at, detail: { verdict: "suggested", correction: "fix-move-x-dose" } });
   const read = (at: string) => ev("coach", { source: "coach", moveId: null, summary: "The coach read this post", at, detail: { runId: `run-${at}` } });
 
   it("E14: a correction's row never hides the move's in/out — the move's line is its latest decision; the correction is its own", () => {
-    const lines = trailAccount(trail({ events: [line("The coach suggested it — in · joins your rotation", "2026-11-03T10:00:00.000Z"), fix("The coach suggested a correction — Dose of Zorbex hip lift", "2026-11-03T10:00:00.000Z")] }));
+    const lines = trailAccount(trail({ events: [line("The coach suggested it — in · will be added to your rotation", "2026-11-03T10:00:00.000Z"), fix("The coach suggested a correction — Dose of Zorbex hip lift", "2026-11-03T10:00:00.000Z")] }));
     const coach = lines.filter((l) => l.kind === "coach").map((l) => l.text);
-    expect(coach).toContain("The coach suggested it — in · joins your rotation");
+    expect(coach).toContain("The coach suggested it — in · will be added to your rotation");
     expect(coach).toContain("The coach suggested a correction — Dose of Zorbex hip lift");
   });
 
@@ -465,9 +465,9 @@ describe("an old post's rebuilt trail reads in words (phase 5a, §6.6)", () => {
           { position: 1, name: "Zorbex knee sways", outcome: "personal", moveId: "myZorbexKneeSway3c4d", check: false, mergedInto: { id: "myZorbexKneeSwing03", name: "Zorbex knee swing" }, now: "removed", confidence: 0.6 },
         ],
       }, "2026-10-24T12:01:00.000Z"),
-      r("batch", "Joined a batch — saved and fitted in", { batchId: "batch-old", batch: "saved and fitted in", theme: "Hips" }, "2026-10-25T12:00:00.000Z", { status: "info" }),
+      r("batch", "Put in a batch — saved and fitted in", { batchId: "batch-old", batch: "saved and fitted in", theme: "Hips" }, "2026-10-25T12:00:00.000Z", { status: "info" }),
       r("choice", "You had it read anyway; your choices: 1 in, 1 edited", { post: "read anyway", choices: { myZorbexHipLift1a2b: "include" }, edited: ["Zorbex hip lift"] }, SAVED, { source: "owner", status: "info" }),
-      r("save", "Saved: 1 move joined your library", { moves: [{ position: 0, name: "Zorbex hip lift", note: "Opens the hips after a run" }] }, SAVED),
+      r("save", "Saved: added 1 move to your library", { moves: [{ position: 0, name: "Zorbex hip lift", note: "Opens the hips after a run" }] }, SAVED),
     ],
   });
   const sectionRows = (dto: ImportTrailDto, stage: string) =>
@@ -504,7 +504,7 @@ describe("an old post's rebuilt trail reads in words (phase 5a, §6.6)", () => {
 
   it("links and their flags: check this, looks like, merged into, saved or left out", () => {
     expect(sectionRows(OLD, "match")).toEqual(expect.arrayContaining([
-      ["1. Zorbex hip lift", "Came out", "already yours"],
+      ["1. Zorbex hip lift", "Outcome", "already yours"],
       ["1. Zorbex hip lift", "Check this", "yes"],
       ["1. Zorbex hip lift", "Looks like", "Zorbex hip raise"],
       ["1. Zorbex hip lift", "Now", "saved to your library"],
@@ -581,7 +581,7 @@ describe("Read it again on an old post's trail (phase 5a)", () => {
   it("a re-read's steps say what they did, in words: lined up, kept as linked, or the earlier reading kept and why", () => {
     const dto = trail({
       events: [
-        ev("extract", { summary: "Read 3 moves (a routine) — read again, lined up with the 2 moves it had", detail: { kind: "routine", moves: 3, reread: { kept: 2, added: [2] } } }),
+        ev("extract", { summary: "Read 3 moves (a routine) — read again, matched to the 2 moves it had", detail: { kind: "routine", moves: 3, reread: { kept: 2, added: [2] } } }),
         ev("match", { detail: { moves: [{ position: 0, name: "Zorbex hip lift", outcome: "personal", moveId: "myZorbexHipLift1a2b", by: "kept", check: false }] } }),
       ],
     });

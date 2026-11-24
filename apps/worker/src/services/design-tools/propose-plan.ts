@@ -108,7 +108,7 @@ const DATED = {
       session: {
         type: "object",
         description:
-          "{ category: easy|long|quality|recovery|race|rest|strength|yoga (mobility), title, durationMinutes, and one body at most: run { blocks: [{ kind: duration|distance, value: minutes|metres, intensity?: easy|steady|threshold|interval|rest }] }, or lift / mobility { rounds?, exercises: [{ name, sets, reps? or holdSeconds?, perSide?, note? }] } }. A block's intensity is one of those five: tempo is threshold, recovery is easy; strides, hills and race pace have none (a block without one runs by feel). Only a session of duration blocks goes to the watch.",
+          "{ category: easy|long|quality|recovery|race|rest|strength|yoga (mobility), title, durationMinutes, and one body at most: run { blocks: [{ kind: duration|distance, value: minutes|metres, intensity?: easy|steady|threshold|interval|rest }] }, or lift / mobility { rounds?, exercises: [{ name, sets, reps? or holdSeconds?, perSide?, note? }] } }. A block's intensity is one of those five: tempo is threshold, recovery is easy; strides, hills and race pace have none (a block without one is run by feel). Only a session of duration blocks is sent to the watch.",
       },
     },
     required: ["date", "session"],
@@ -264,7 +264,7 @@ function storedAnswer(proposalId: string, op: PlanStructureOp, o: { replaced?: b
         : {}),
       why: untrusted(op.why),
       issues: op.issues,
-      next: "It goes to the athlete as one card — Approve plan or Not now — never reviewed. A second propose_plan replaces it. Call finish when the rest is done.",
+      next: "It is sent to the athlete as one card — Approve plan or Not now — never reviewed. A second propose_plan replaces it. Call finish when the rest is done.",
     },
     summary: `Plan: ${op.title}`,
     receipt: { proposalId, opId: op.id, change: op.op.kind },
@@ -549,7 +549,7 @@ export const proposePlan: DesignTool = {
     };
     const ops = held ? all.map((o) => (o === held ? next : o)) : [...all, next];
     if (!(await upsertProposal(ctx, proposalId, ops, opsText, at))) {
-      return refuse("proposal_changed", "The proposal changed while the plan was being stored.", "Call propose_plan again with the same change.");
+      return refuse("proposal_changed", "The proposal was changed while the plan was being stored.", "Call propose_plan again with the same change.");
     }
     // An auto run that plans a whole plan may spend a set's ceiling (once; the loop records it).
     ctx.set?.raisePlan?.();

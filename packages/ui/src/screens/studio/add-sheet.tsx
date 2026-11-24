@@ -15,7 +15,7 @@
  * for those the sheet's answer is Pin, which the engine prefers); the templates, those whose document reads; a new
  * workout is always there. The rows never move under a finger: the list is drawn once the draft has been read (until
  * then nothing in it can be tapped, and Add waits too), and the planned-workout and template rows hold their place
- * while their reads answer — saying "None coming up" / "None yet" when there are none.
+ * while their reads answer — saying "None planned" / "None yet" when there are none.
  *
  * The move lands in the part its purpose belongs to (`addMove`), and only an edit the editor accepts is made: a full
  * part, or a document the move would break, says why in the sheet and changes nothing. After Add the sheet closes and
@@ -99,12 +99,12 @@ export function writeErrorText(e: unknown, undoing = false): string {
   if (e instanceof Refused) return e.message;
   if (e instanceof ApiError) {
     const body = (e.body ?? {}) as { error?: string; issues?: DocIssueDto[]; why?: string; instead?: string };
-    if (e.status === 409 && body.error === "stale_revision") return undoing ? "It changed since, so it can't be undone here." : "This workout changed elsewhere. Try again.";
+    if (e.status === 409 && body.error === "stale_revision") return undoing ? "It was changed since, so it can't be undone here." : "This workout was changed elsewhere. Try again.";
     // The server's words for why, and what to do instead (revisability), when the refusal carries them.
     if (e.status === 409 && body.error === "not_editable" && body.why?.trim()) return [body.why.trim(), body.instead?.trim()].filter(Boolean).join(" ");
     if (e.status === 409) return "This workout can't be changed now.";
     if (e.status === 422 && body.error === "invalid_doc") {
-      return body.issues?.find((i) => i.severity === "error")?.message ?? "That move can't go in this workout.";
+      return body.issues?.find((i) => i.severity === "error")?.message ?? "That move can't be added to this workout.";
     }
     if (e.status === 404) return "That's gone now.";
     return undoing ? "Couldn't undo it. Try again." : "Couldn't add it. Try again.";
@@ -236,7 +236,7 @@ export async function addTo(target: AddTarget, rec: ExerciseRecord, deps: AddDep
         try {
           done = await write(t);
         } catch (again) {
-          if (isStale(again)) throw new Refused("That template changed elsewhere. Try again.");
+          if (isStale(again)) throw new Refused("That template was changed elsewhere. Try again.");
           throw again;
         }
       }
@@ -251,7 +251,7 @@ export async function addTo(target: AddTarget, rec: ExerciseRecord, deps: AddDep
           // Only the template as this Add left it: an edit made since is not undone from here.
           const now = (await fresh()).find((x) => x.id === t.id);
           if (!now) throw new Refused("That template is gone.");
-          if (now.updatedAt !== saved.template.updatedAt) throw new Refused("That template changed since, so it can't be undone here.");
+          if (now.updatedAt !== saved.template.updatedAt) throw new Refused("That template was changed since, so it can't be undone here.");
           await api.updateTemplate(t.id, { doc: original, baseUpdatedAt: saved.template.updatedAt });
           void deps.qc.invalidateQueries({ queryKey: TEMPLATES_QUERY });
         },
@@ -444,7 +444,7 @@ export function AddSheet({ rec, ctx, today, onClose, onAdded, drafts, onLeaveWhi
                   ))}
                 </select>
               ) : (
-                held(waiting(planned) ?? (planned.isPending ? "…" : "None coming up"))
+                held(waiting(planned) ?? (planned.isPending ? "…" : "None planned"))
               ),
               workouts.length > 0,
             )}

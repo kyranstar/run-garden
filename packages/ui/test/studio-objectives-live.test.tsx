@@ -448,7 +448,7 @@ describe("pause and complete", () => {
     await click(cardOf("Legs")!.querySelector(".obj-more"), "the card's ⋯");
     await click(button("Mark complete…", dialog("Legs")!), "Mark complete…");
     const ask = dialog("Mark it complete?")!;
-    expect(ask.textContent).toContain("“Legs” moves to Completed. You can reopen it.");
+    expect(ask.textContent).toContain("“Legs” will be moved to Completed. You can reopen it.");
     // Not destructive: never the danger button.
     expect(ask.querySelector(".btn-danger")).toBeNull();
     await click(button("Not yet", ask), "Not yet");

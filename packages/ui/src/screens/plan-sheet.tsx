@@ -410,8 +410,8 @@ export function PlanSheet({
             if (why) setRetireError(why);
           }}
         >
-          “{title}” stops here and every session still ahead of it is archived. Sessions you have
-          already done are kept.
+          “{title}” will be stopped here, and every session still ahead of it will be archived. Sessions you
+          have already done are kept.
         </ConfirmDialog>
       )}
     </Sheet>
@@ -584,16 +584,16 @@ export async function stopLine(
   return { stopped };
 }
 
-/** The confirm's count: "14 sessions leave your calendar." */
+/** The confirm's count: "14 sessions will be taken off your calendar." */
 function sessionsLeave(n: number): string {
-  if (n === 0) return "No sessions leave your calendar.";
-  return n === 1 ? "1 session leaves your calendar." : `${n} sessions leave your calendar.`;
+  if (n === 0) return "No sessions will be taken off your calendar.";
+  return n === 1 ? "1 session will be taken off your calendar." : `${n} sessions will be taken off your calendar.`;
 }
 
-/** The result line once it stopped: "Stopped. 14 sessions left your calendar." */
+/** The result line once it was stopped: "Stopped. 14 sessions were taken off your calendar." */
 function stoppedWords(n: number): string {
   if (n === 0) return "Stopped.";
-  return `Stopped. ${n === 1 ? "1 session" : `${n} sessions`} left your calendar.`;
+  return `Stopped. ${n === 1 ? "1 session was" : `${n} sessions were`} taken off your calendar.`;
 }
 
 /** What a stop that failed for no reason it was given says, in its confirm, which stays open to try again. */
@@ -712,7 +712,7 @@ function useStopLine(today: string | null, refresh?: StopRefresh) {
         </p>
       ) : partWay ? (
         <div className="line-stop-partial" role="alert">
-          <p>Only part of this plan stopped. {error}</p>
+          <p>Only part of this plan was stopped. {error}</p>
           <button type="button" className="btn" disabled={busy} onClick={() => void confirm()}>
             Finish stopping
           </button>
@@ -828,7 +828,7 @@ export function CourseSheet({ plan, onClose }: { plan: PlanSummaryDto; onClose: 
         error={error}
         onConfirm={() => void confirm()}
       >
-        Its sessions ahead leave your plan, your calendar and your watch. What you've done stays.
+        Its sessions ahead will be taken off your plan, your calendar and your watch. What you've done stays.
       </ConfirmDialog>
     </Sheet>
   );
@@ -1000,7 +1000,7 @@ function LinePhases({
                 </span>
                 <span className="line-phase-dates faint num">
                   {ahead
-                    ? `Starts ${formatShortDate(p.startDate)} · ends ${formatShortDate(p.endDate)}`
+                    ? `From ${formatShortDate(p.startDate)} to ${formatShortDate(p.endDate)}`
                     : `${formatShortDate(p.startDate)} → ${formatShortDate(p.endDate)}${where}`}
                 </span>
               </>

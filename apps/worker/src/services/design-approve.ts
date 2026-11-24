@@ -961,7 +961,7 @@ const NOT_EDITABLE_WORDS: Record<NotEditableCause, { why: string | ((state: stri
   race: REVISABILITY_WORDS.race,
   // Revisable: a document workout is changed by revising it — its document sets its length.
   studio: { why: "It's a Studio workout: its document sets its length.", instead: "Revise it with propose_workout's revise target." },
-  unknown: { why: "It can't change now.", instead: "Read the plan again and propose what still fits." },
+  unknown: { why: "It can't be changed now.", instead: "Read the plan again and propose what still fits." },
 };
 
 /** A `not_editable` refusal for `cause`, in its words (a resolved one's why by its completion state, `state`). */
@@ -1177,7 +1177,7 @@ const beforeOf = (row: RowState): PlanBefore => ({
 });
 
 /** Why a change is refused when its session is no longer the one its card drew. */
-export const CHANGED_SINCE_CARD = "This session changed after the coach suggested this, so it was left as it is. Ask the coach again.";
+export const CHANGED_SINCE_CARD = "This session was changed after the coach suggested this, so it was left as it is. Ask the coach again.";
 
 /**
  * The session is not the one the card drew (`op.row`, what its "was" says): another day, length, name or kind — or another
@@ -1776,8 +1776,8 @@ export async function approveDesignOps(
         outcomes.set(g.id, { status: "applied", at: ctx.now, ...(verdict.lines.length ? { lines: verdict.lines } : {}) });
         corrected.push({ opId: g.id, summary: g.line });
       } else {
-        refused.push({ opId: g.id, error: "stale", why: "It changed since the coach suggested this — ask again." });
-        outcomes.set(g.id, { status: "refused", at: ctx.now, error: "stale", why: "It changed since the coach suggested this — ask again." });
+        refused.push({ opId: g.id, error: "stale", why: "It was changed since the coach suggested this — ask again." });
+        outcomes.set(g.id, { status: "refused", at: ctx.now, error: "stale", why: "It was changed since the coach suggested this — ask again." });
       }
     }
     // A corrected move or match is the account's library: a later read in this request reads it again.
@@ -1931,7 +1931,7 @@ async function applyProgrammeChunk(
     const now = adaptiveConfigSchema.parse(row.config);
     const keys = Object.keys(g.change) as (keyof ProgrammeSettings)[];
     const moved = keys.filter((k) => !sameSetting(k, now[k], g.base[k]) && !sameSetting(k, now[k], g.change[k]));
-    if (moved.length > 0) return { status: "refused", reason: "Its settings changed since this was suggested: ask the coach again.", spent: 0 };
+    if (moved.length > 0) return { status: "refused", reason: "Its settings were changed since this was suggested: ask the coach again.", spent: 0 };
     await updateProgram(db, userId, g.programId, { config: g.change }, ctx.now);
   }
   const placed = await placeSlotsWithin(db, userId, g.programId, ctx.today, ctx.prefs, ctx.now, budget);
@@ -1974,7 +1974,7 @@ async function applyPlanChange(
   const keys = Object.keys(g.change) as (keyof PlanChangeFields)[];
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   if (keys.some((k) => !same(now[k], g.base[k]) && !same(now[k], g.change[k]))) {
-    return { status: "refused", error: "stale", why: "Its settings changed since this was suggested: ask the coach again." };
+    return { status: "refused", error: "stale", why: "Its settings were changed since this was suggested: ask the coach again." };
   }
   // R1.7 (m1): the card's dates, built again as the approve would leave them; read otherwise, the card takes them, nothing applied.
   if (o.dated && row.kind === "course") {
@@ -2230,7 +2230,7 @@ async function applyOp(
 function refusalOf(e: unknown, date: string): { refusal: Omit<Refused, "opId">; error: Error } {
   const r = ((): Omit<Refused, "opId"> | null => {
     if (e instanceof PastDateError) return { error: "past_date", why: e.why ?? `${dayLabel(date)} has passed.`, instead: e.instead ?? REVISABILITY_WORDS.past.instead };
-    if (e instanceof StaleRevisionError) return { error: "stale_revision", why: "It changed after the coach read it." };
+    if (e instanceof StaleRevisionError) return { error: "stale_revision", why: "It was changed after the coach read it." };
     // (A day gone and a run are never thrown as this: `notRevisable`.)
     if (e instanceof NotEditableError) return { error: "not_editable", cause: e.reason === "past" || e.reason === "run" ? "unknown" : e.reason, why: e.why, instead: e.instead };
     if (e instanceof DocWorkoutNotFoundError) return { error: "not_found", why: "It's no longer in the plan." };

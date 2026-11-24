@@ -113,7 +113,7 @@ const statusOf = async (id: string) => (await db.select().from(schema.coachPropo
 describe("GET /api/coach/state", () => {
   it("answers, listing only the proposals the thread can act on — a designed workout's waits for its own surface", async () => {
     // A receipt naming the designed proposal: the settled list leaves it out too.
-    await db.insert(schema.coachMessages).values({ id: "m1", userId, role: "receipt", body: "Expired — the moment passed: Calm hips", refs: { proposalId: DESIGNED }, at: nowInstant() });
+    await db.insert(schema.coachMessages).values({ id: "m1", userId, role: "receipt", body: "Out of date — its moment is past: Calm hips", refs: { proposalId: DESIGNED }, at: nowInstant() });
     const res = await client().get("/api/coach/state");
     expect(res.status).toBe(200);
     const body = (await res.json()) as { pendingProposals: Array<{ id: string }>; settledProposals: Array<{ id: string }> };
@@ -195,7 +195,7 @@ describe("the expiry sweep", () => {
       "dp-old-rehearsal": "rehearsal",
     });
     const receipts = await db.select().from(schema.coachMessages).where(and(eq(schema.coachMessages.userId, other.userId), eq(schema.coachMessages.role, "receipt")));
-    expect(receipts.map((m) => m.body)).toEqual(["Expired — the moment passed: dp-old-pending"]);
+    expect(receipts.map((m) => m.body)).toEqual(["Out of date — its moment is past: dp-old-pending"]);
   });
 });
 
@@ -207,7 +207,7 @@ describe("the expiry sweep, raced", () => {
     const counts = await Promise.all([sweepExpiredProposals(db, other.userId, today), sweepExpiredProposals(db, other.userId, today)]);
     expect(counts.reduce((a, b) => a + b, 0)).toBe(1);
     const receipts = await db.select().from(schema.coachMessages).where(and(eq(schema.coachMessages.userId, other.userId), eq(schema.coachMessages.role, "receipt")));
-    expect(receipts.map((m) => m.body)).toEqual(["Expired — the moment passed: Raced"]);
+    expect(receipts.map((m) => m.body)).toEqual(["Out of date — its moment is past: Raced"]);
   });
 });
 

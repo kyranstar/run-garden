@@ -504,7 +504,7 @@ describe("Import: the summary sheet (mocks §7)", () => {
     const rows = await summaryRows({ firstImport: false, added: 4, addedFirstDate: "2026-10-05", addedLastDate: "2026-10-07" });
     expect(rows).toEqual([
       "4 new sessions Oct 5 – Oct 7, 2026",
-      "Nothing else changes Program, places and settings stay as they are",
+      "Nothing else is changed Program, places and settings stay as they are",
       "History stays out of the garden Activity and records show it",
     ]);
   });
@@ -578,7 +578,7 @@ describe("Import: each refusal in its own words (Audit C M-3)", () => {
 
   it("Import while a restore runs says to import after it", async () => {
     await importRefused({ status: 423, body: { error: "restore_in_progress" } });
-    await until(() => text().includes("A restore is running — import after it finishes."), "the refusal");
+    await until(() => text().includes("A restore is running — import once it's done."), "the refusal");
   });
 
   it("Import while another import writes says so", async () => {
@@ -764,7 +764,7 @@ describe("Import: saved-post links", () => {
     await until(() => text().includes("Stays private"), "the summary");
     expect(calls).toEqual([{ path: "/api/import/provenance?dryRun=1", body: LINKS }]);
     expect(document.querySelector('[role="dialog"]')!.textContent).toContain("Import saved-post links");
-    expect(rowsOf(".links-summary .setting-row")).toEqual(["3 links for 2 moves 2 new · 1 changed", "Stays private Only you see where a move came from"]);
+    expect(rowsOf(".links-summary .setting-row")).toEqual(["3 links for 2 moves 2 new · 1 updated", "Stays private Only you see where a move came from"]);
     expect((byName("Import") as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -807,7 +807,7 @@ describe("Import: saved-post links", () => {
       [{ status: 422, body: { error: "invalid_provenance", issues: [] } }, "That file isn't a saved-post links file."],
       [{ status: 422, body: { error: "invalid_provenance", reason: "newer_version", issues: [] } }, "That links file is newer than this app reads."],
       [{ status: 413, body: { error: "too_large" } }, "That file is too large to be a saved-post links file."],
-      [{ status: 423, body: { error: "restore_in_progress" } }, "A restore is running — import after it finishes."],
+      [{ status: 423, body: { error: "restore_in_progress" } }, "A restore is running — import once it's done."],
       [{ status: 500, body: { error: "internal" } }, "Couldn't read that file — try again."],
     ];
     for (const [refusal, words] of cases) {

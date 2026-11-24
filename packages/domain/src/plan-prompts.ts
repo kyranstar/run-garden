@@ -73,7 +73,7 @@ export type PlanDraftOutcome = "week_budget" | "start_failed" | "no_proposal" | 
 export const PLAN_DRAFT_NOTES: Readonly<Record<Exclude<PlanDraftOutcome, "decided">, string>> = {
   week_budget: "The coach didn't draft it: this week's AI budget was spent.",
   start_failed: "The coach couldn't start the draft.",
-  no_proposal: "The coach's draft ended without a suggestion.",
+  no_proposal: "The coach finished the draft without a suggestion.",
 };
 
 export interface PlanPrompt {

@@ -115,7 +115,7 @@ describe("the coach's decisions on each post's trail", () => {
     const { id } = await shown(b);
     // REBASED 2026-11-06 (audit fixes, E4): the words say what was decided — "Coach: put in — where · dose — why",
     // "Coach: leave out — why" — and where is the tool's (E7).
-    const suggestedLift = "Coach: put in — joins your rotation · 6–10 reps — She says it's for stiff hips after easy runs.";
+    const suggestedLift = "Coach: put in — will be added to your rotation · 6–10 reps — She says it's for stiff hips after easy runs.";
     const suggestedNod = "Coach: leave out — Your neck care covers it.";
     expect((await coachEvents(b.p0)).sort((x, y) => x.summary.localeCompare(y.summary))).toEqual([
       { source: "coach", moveId: null, summary: "The coach read this post", at: READ_AT, proposalId: id },
@@ -130,7 +130,7 @@ describe("the coach's decisions on each post's trail", () => {
     const after = await coachEvents(b.p0);
     expect(after.filter((e) => e.source === "owner").map((e) => [e.moveId, e.summary])).toEqual(
       expect.arrayContaining([
-        [b.lift, "You approved: put in — joins your rotation · 6–10 reps"],
+        [b.lift, "You approved: put in — will be added to your rotation · 6–10 reps"],
         [b.nod, "You approved: leave out"],
       ]),
     );
@@ -149,7 +149,7 @@ describe("the coach's decisions on each post's trail", () => {
     expect(res.status).toBe(200);
     expect(res.total).toBeLessThanOrEqual(DECLINE_COST);
     expect((await coachEvents(b.p0)).filter((e) => e.source === "owner").map((e) => e.summary).sort()).toEqual([
-      "You said not now: put in — joins your rotation · 6–10 reps",
+      "You said not now: put in — will be added to your rotation · 6–10 reps",
       "You said not now: leave out",
     ].sort());
   });

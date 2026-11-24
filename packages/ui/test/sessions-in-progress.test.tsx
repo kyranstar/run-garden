@@ -300,7 +300,7 @@ describe("Today: a quick start or template started offline (R11)", () => {
     await db.put("outbox", refused.key, { ...refused, state: "failed", lastError: "http_422 played_offline_refused" });
     render({});
     await until(() => text().includes("Desk reset"), "the line");
-    expect(text()).toContain("Today · Done · 10 min · saved, will sync");
+    expect(text()).toContain("Today · Done · 10 min · saved, will be synced");
     expect(text()).not.toContain("Their reset");
     expect(text()).not.toContain("Hip opener");
     expect(continueLink()).toBeUndefined();

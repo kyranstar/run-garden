@@ -431,8 +431,8 @@ export async function checkRestorePage(
   const session = await verifyToken(input.session, "session", ctx.userId, ctx.secret, now);
   if (!session.ok) {
     return session.error === "check_expired"
-      ? pageError("check_expired", "The check expired. Choose the file again.")
-      : pageError("check_required", "The check did not start. Choose the file again.");
+      ? pageError("check_expired", "The check is out of date. Choose the file again.")
+      : pageError("check_required", "The check couldn't be started. Choose the file again.");
   }
   const found = restorableEntry(input.table);
   if ("error" in found) {

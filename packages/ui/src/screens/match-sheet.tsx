@@ -37,8 +37,8 @@ export function MatchSheet({
         <Spinner />
       ) : (unmatched.data?.activities.length ?? 0) === 0 ? (
         <p className="muted">
-          No unmatched activities yet. Completed runs come in from COROS automatically — connect
-          COROS in Settings if you haven’t.
+          No unmatched activities yet. Run Garden brings in completed runs from COROS automatically —
+          connect COROS in Settings if you haven’t.
         </p>
       ) : (
         <div className="stack">

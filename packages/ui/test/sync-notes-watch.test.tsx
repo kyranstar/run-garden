@@ -28,7 +28,7 @@ describe("the watch notes", () => {
     const html = render([note("watch_copy_changed"), note("watch_copy_removed"), moved()]);
     expect(html).toContain("Changed in COROS — Run Garden kept its version");
     expect(html).toContain("Removed from your watch");
-    expect(html).toContain("Moved to Sat Oct 10 on your watch");
+    expect(html).toContain("It was moved to Sat Oct 10 on your watch");
   });
 
   it("are dismiss-only: no Undo, a dismiss button each", () => {

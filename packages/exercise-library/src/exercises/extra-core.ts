@@ -346,7 +346,7 @@ export const EXTRA_CORE = defineExercises([
         "Walk slowly with short, even steps, or march in place.",
         "Keep the shoulders level and the ribs stacked.",
         "Don't lean away from the weight.",
-        "Switch hands when the timer moves to the other side."
+        "Switch hands when the timer switches to the other side."
       ],
       focus: ["Elbow tucked, wrist straight.", "The loaded shoulder stays down, away from the ear."],
       mistakes: ["Shrugging the racked shoulder.", "Leaning back or away.", "Swinging the weight up into the rack."],

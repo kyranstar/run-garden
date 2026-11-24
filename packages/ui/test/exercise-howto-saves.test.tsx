@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * THE HOW-TO SHEET NAMES WHERE A MOVE CAME FROM (audit 2026-11-06, I10): it said only "From your saves". A move from the
- * saves (a why that says so, or one of the owner's own) reads its links: each creator by name (text), and How it came in,
+ * saves (a why that says so, or one of the owner's own) reads its links: each creator by name (text), and How it was saved,
  * which opens the post's trail at the move. Anything else asks for nothing. Synthetic data only.
  */
 import { act, createElement } from "react";
@@ -56,13 +56,13 @@ afterEach(() => {
 });
 
 describe("the how-to sheet of a move from the saves", () => {
-  it("names the creator and offers How it came in, which opens the post's trail", async () => {
+  it("names the creator and offers How it was saved, which opens the post's trail", async () => {
     mount(["From your saves"]);
     for (let i = 0; i < 4; i++) await settle();
     const from = document.querySelector(".howto-saved")!;
     expect(from).toBeTruthy();
     expect(from.textContent).toContain("Zorbex Coach");
-    const open = [...from.querySelectorAll("button")].find((b) => b.textContent?.startsWith("How it came in"))!;
+    const open = [...from.querySelectorAll("button")].find((b) => b.textContent?.startsWith("How it was saved"))!;
     await act(async () => open.click());
     for (let i = 0; i < 4; i++) await settle();
     expect(asked).toContain("/api/my-saves/posts/post-z1/trail");

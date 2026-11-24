@@ -218,8 +218,8 @@ const isSet = (ctx: ToolContext): boolean => ctx.run.scope.kind === "week" || ct
 /** For a set the main coach briefs the shorter workout; for now or later today it proposes it. */
 const shorterWorkout = (ctx: ToolContext): string =>
   isSet(ctx)
-    ? "Skip it with adjust_plan and brief the shorter workout in plan_set; both go to the athlete together."
-    : "Skip it with adjust_plan and propose the shorter workout with propose_workout; both go to the athlete together.";
+    ? "Skip it with adjust_plan and brief the shorter workout in plan_set; both are sent to the athlete together."
+    : "Skip it with adjust_plan and propose the shorter workout with propose_workout; both are sent to the athlete together.";
 
 /** For a set the main coach briefs a Studio workout's replacement; for now or later today it revises it. */
 const reviseIt = (ctx: ToolContext): string =>
@@ -514,7 +514,7 @@ function storedAnswer(proposalId: string, op: PlanAdjustOp, o: { replaced?: bool
       why: untrusted(op.why),
       issues: op.issues,
       ...(o.sanctionedRest ? { sanctionedRest: o.sanctionedRest } : {}),
-      next: "It goes to the athlete with your proposal, never reviewed: the athlete approves or declines it with the rest.",
+      next: "It is sent to the athlete with your proposal, never reviewed: the athlete approves or declines it with the rest.",
     },
     summary: `Plan change: ${words.title}${op.op.kind === "move" ? "" : ` (${dayLabel(op.date)})`}`,
     receipt: { proposalId, opId: op.id, workoutId: op.op.workoutId, change: op.op.kind },
@@ -533,7 +533,7 @@ export const adjustPlan: DesignTool = {
         anyOf: [
           {
             type: "object",
-            properties: { kind: { const: "skip" }, reason: { type: "string", description: `Why it comes off, for the athlete: ${capInWords(REASON_MAX)}.` } },
+            properties: { kind: { const: "skip" }, reason: { type: "string", description: `Why you're taking it off, for the athlete: ${capInWords(REASON_MAX)}.` } },
             required: ["kind", "reason"],
             additionalProperties: false,
           },
@@ -685,7 +685,7 @@ export const adjustPlan: DesignTool = {
         return refuse(
           "follows_watch_version",
           `${FOLLOWS_WATCH_VERSION.charAt(0).toUpperCase()}${FOLLOWS_WATCH_VERSION.slice(1)}.`,
-          "Leave its length as it is: it can change once the watch's version has come in at the next sync.",
+          "Leave its length as it is: it can be changed once Run Garden has read the watch's version at the next sync.",
         );
       }
     }
@@ -736,7 +736,7 @@ export const adjustPlan: DesignTool = {
     };
     const ops = before ? all.map((o) => (o === before ? next : o)) : [...all, next];
     if (!(await upsertProposal(ctx, proposalId, ops, opsText, at))) {
-      return refuse("proposal_changed", "The proposal changed while the change was being stored.", "Call adjust_plan again with the same change.");
+      return refuse("proposal_changed", "The proposal was changed while the change was being stored.", "Call adjust_plan again with the same change.");
     }
     return storedAnswer(proposalId, next, { replaced: !!before, sanctionedRest });
   },

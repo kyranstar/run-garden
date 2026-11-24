@@ -1238,7 +1238,7 @@ export function validateOps(
         found(
           "event_taper",
           e.fromOp,
-          `hard work on ${humanDate(e.date)} lands inside the last two days before ${ev.label} (${humanDate(ev.date)}) — ` +
+          `hard work on ${humanDate(e.date)} is inside the last two days before ${ev.label} (${humanDate(ev.date)}) — ` +
             `soreness from a bout peaks about then, so you'd arrive stiff`,
         );
       }

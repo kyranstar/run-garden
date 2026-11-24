@@ -337,7 +337,7 @@ describe("too_large (final review I4): a document a Worker cannot afford is refu
     const over = check(steps(41)); // 205 steps
     expect(only(over, "too_large")).toEqual([]);
     expect(only(over, "too_long_for_watch")).toEqual([
-      { path: "parts", code: "too_long_for_watch", severity: "warning", message: "This workout has 205 steps and a watch takes 200, so it can't go to the watch whole." },
+      { path: "parts", code: "too_long_for_watch", severity: "warning", message: "This workout has 205 steps and a watch takes 200, so it can't be sent to the watch whole." },
     ]);
     // Every other rule still reads it (a long document is judged like any other).
     expect(codes(check(steps(41), dayOf(reading(6))))).toContain("warning:mode_above_day@intent.effort");
@@ -356,7 +356,7 @@ describe("too_large (final review I4): a document a Worker cannot afford is refu
     // 6 library moves and a free-text one, 35 rounds: 210 to the watch — warned with the watch's own count.
     const six = ["tempoSquat", "bridge", "deadBug", "catCow", "birdDog", "wallSit"].map((id) => ex(id, { sets: 1, holdSec: 5 }));
     const over = only(check(docOf([part("main", "holds", [...six, free("Wall angels")], { rounds: 35 })])), "too_long_for_watch");
-    expect(over.map((i) => i.message)).toEqual(["This workout has 210 steps and a watch takes 200, so it can't go to the watch whole."]);
+    expect(over.map((i) => i.message)).toEqual(["This workout has 210 steps and a watch takes 200, so it can't be sent to the watch whole."]);
   });
 });
 

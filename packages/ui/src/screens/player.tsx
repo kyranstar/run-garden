@@ -971,7 +971,7 @@ function Playing({
                 setAuto(!auto);
               }}
             >
-              Move on when a timer ends
+              Move on when a timer is done
             </button>
           </div>
         </Sheet>

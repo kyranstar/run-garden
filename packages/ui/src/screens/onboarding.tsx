@@ -41,8 +41,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               You're already set up 🌿
             </h1>
             <p className="muted" style={{ marginTop: "var(--space-5)" }}>
-              COROS is already connected — activities, your plan, and watch updates sync in the
-              cloud on their own. Nothing to configure here.
+              COROS is already connected — Run Garden syncs your activities, your plan and watch updates in
+              the cloud. Nothing to configure here.
             </p>
             <p className="muted">
               On this device you get everything else: your garden, the full plan calendar, and
@@ -146,8 +146,8 @@ function CorosStep({ onNext, onBack }: { onNext: () => void; onBack: () => void 
       <CorosConnectSection />
       <Card>
         <p className="muted">
-          The moment you connect, your activities, plan, and history start syncing — and moves you
-          make here are written back to your watch. Your password is hashed on this device before
+          The moment you connect, Run Garden starts syncing your activities, plan and history — and moves
+          you make here are written back to your watch. Your password is hashed on this device before
           it's sent; only the hash is stored, encrypted.
         </p>
       </Card>
@@ -214,8 +214,8 @@ function PreviewStep({ onNext, onBack }: { onNext: () => void; onBack: () => voi
         <Spinner />
       ) : days.length === 0 ? (
         <p className="muted">
-          No upcoming workouts found yet — once COROS is connected and the plan imports, they'll show
-          here.
+          No upcoming workouts found yet — once COROS is connected and the plan is imported, Run Garden
+          shows them here.
         </p>
       ) : (
         <div className="stack">
@@ -240,8 +240,8 @@ function PreviewStep({ onNext, onBack }: { onNext: () => void; onBack: () => voi
       )}
       {count > 0 ? (
         <p className="faint" style={{ marginTop: "var(--space-4)" }}>
-          These {count} workouts land on your calendar automatically once Google Calendar is
-          connected — nothing else to press.
+          Run Garden adds these {count} workouts to your calendar automatically once Google Calendar
+          is connected — nothing else to press.
         </p>
       ) : null}
       <StepNav onNext={onNext} onBack={onBack} />

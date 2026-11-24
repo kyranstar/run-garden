@@ -487,7 +487,7 @@ describe("a planned workout that can't change", () => {
     expect(readOnlyWhy(w({ completionState: "missed" }), TODAY)).toBe("This workout was missed, so it can't be changed.");
     expect(readOnlyWhy(w({ contentState: "started" }), TODAY)).toBe("This workout is under way, so it can't be changed.");
     expect(readOnlyWhy(w({ archived: true }), TODAY)).toBe("This workout is no longer in the plan, so it can't be changed.");
-    expect(readOnlyWhy(w({ effectiveDate: "2026-10-01" }), TODAY)).toBe("This workout's day has passed, so it can't be changed.");
+    expect(readOnlyWhy(w({ effectiveDate: "2026-10-01" }), TODAY)).toBe("This workout's day is past, so it can't be changed.");
   });
 
   it("is judged by today's reading only while it can still be done today: once done with, by the static rules alone", () => {
@@ -560,11 +560,11 @@ describe("a refusal says what to do next (Stage 2 whole-branch review M8)", () =
     expect(refusalText(err(409, { error: "not_editable", cause: "programme", why: REVISABILITY_WORDS.programme.why, instead: REVISABILITY_WORDS.programme.instead }), "save")).toBe(
       `${REVISABILITY_WORDS.programme.why} ${REVISABILITY_WORDS.programme.instead}`,
     );
-    expect(refusalText(err(422, { error: "past_date", why: REVISABILITY_WORDS.past.why as string, instead: REVISABILITY_WORDS.past.instead }), "save")).toBe("Its day has passed. Propose for today or later.");
+    expect(refusalText(err(422, { error: "past_date", why: REVISABILITY_WORDS.past.why as string, instead: REVISABILITY_WORDS.past.instead }), "save")).toBe("Its day is past. Propose for today or later.");
     // No words in the body: the generic text stays.
     expect(refusalText(err(409, { error: "not_editable" }), "save")).toBe("This workout can't be changed now — it's under way or done. Save it as a template to change a copy.");
-    expect(refusalText(err(422, { error: "past_date" }), "schedule")).toBe("That day has passed — pick today or a later day.");
-    expect(refusalText(err(409, { error: "stale_revision" }), "save")).toBe("This workout changed elsewhere — reload it to see the new version.");
+    expect(refusalText(err(422, { error: "past_date" }), "schedule")).toBe("That day is past — pick today or a later day.");
+    expect(refusalText(err(409, { error: "stale_revision" }), "save")).toBe("This workout was changed elsewhere — reload it to see the new version.");
     expect(refusalText(new TypeError("Failed to fetch"), "start")).toBe("Starting needs a connection — try again once you're online.");
     expect(refusalText(new TypeError("Failed to fetch"), "save")).toBe("Saving needs a connection — try again once you're online.");
   });

@@ -75,7 +75,7 @@ export function ScheduleSheet({
   // Today with no time goes to the usual window: once that has gone by, a time later today is asked for instead.
   const usualPassed = when.date === today && when.time === null && usual !== null && timeHasPassed(usual, new Date(), timeZone);
   const disabled = busy || !valid || passed || usualPassed || !!judged.blocked || asking.length > 0;
-  const timeWhy = passed ? "That time has passed." : usualPassed ? "Your usual time today has passed. Pick a time later today." : null;
+  const timeWhy = passed ? "That time is past." : usualPassed ? "Your usual time today is past. Pick a time later today." : null;
   // A check that could answer it is asked for instead (above); otherwise why the day refuses it.
   const dayWhy = asking.length ? null : judged.blocked;
 

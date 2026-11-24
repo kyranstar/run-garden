@@ -197,8 +197,8 @@ describe("Your plans, one list", () => {
   it("each row says its kind and its state", () => {
     const today = "2026-08-11";
     expect(planRowState({ kind: "program", program }, today)).toEqual({ kind: "Program", state: "Block 2 · week 3 of 5 · 1 of 3 this week" });
-    expect(planRowState({ kind: "plan", plan: runPlan }, today)).toEqual({ kind: "Running plan", state: "Week 5 of 12 · ends Oct 4" });
-    expect(planRowState({ kind: "plan", plan: liftPlan }, today)).toEqual({ kind: "Lifting plan", state: "Starts Sep 21" });
+    expect(planRowState({ kind: "plan", plan: runPlan }, today)).toEqual({ kind: "Running plan", state: "Week 5 of 12 · until Oct 4" });
+    expect(planRowState({ kind: "plan", plan: liftPlan }, today)).toEqual({ kind: "Lifting plan", state: "From Sep 21" });
     expect(planRowState({ kind: "plan", plan: { ...runPlan, status: "draft", source: "studio" } }, today)).toEqual({ kind: "Running plan", state: "Draft — not on your watch" });
     expect(planRowState({ kind: "plan", plan: { ...runPlan, source: "coros" } }, today)).toEqual({ kind: "Running plan", state: "From COROS · week 5 of 12" });
   });
@@ -211,8 +211,8 @@ describe("Your plans, one list", () => {
     const rows = [...html.matchAll(/<button type="button" class="plan-row"[^>]*>([\s\S]*?)<\/button>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
     expect(rows).toEqual([
       "Strength &amp; mobility Program · Block 2 · week 3 of 5 · 1 of 3 this week",
-      "Fall Half Block Running plan · Week 5 of 12 · ends Oct 4",
-      "Strength Block Lifting plan · Starts Sep 21",
+      "Fall Half Block Running plan · Week 5 of 12 · until Oct 4",
+      "Strength Block Lifting plan · From Sep 21",
     ]);
     // No sport sections, no sparklines: the sheet holds the detail.
     expect(html).not.toContain("plan-section");
@@ -335,7 +335,7 @@ describe("a course in Your plans (plans with a purpose): a row of its own, and a
     });
 
     it("a plan row by the id it's listed as, a program by its own", () => {
-      expect(rowsOf(listed([coach({ id: "plan-s", name: "From the Studio", listedAs: runPlan.id })], { plans: [runPlan] }))).toEqual(["From the Studio Running plan · Week 5 of 12 · ends Oct 4"]);
+      expect(rowsOf(listed([coach({ id: "plan-s", name: "From the Studio", listedAs: runPlan.id })], { plans: [runPlan] }))).toEqual(["From the Studio Running plan · Week 5 of 12 · until Oct 4"]);
       expect(rowsOf(listed([summary({ id: program.id, kind: "adaptive", name: "Named plan", listedAs: program.id, course: null })], { programs: { programs: [program], places: [], profiles: [] } }))).toEqual(["Named plan Program · Block 2 · week 3 of 5 · 1 of 3 this week"]);
     });
 
@@ -443,7 +443,7 @@ describe("a course in Your plans (plans with a purpose): a row of its own, and a
       const dialog = document.querySelector("[role=dialog]")!;
       expect(dialog.textContent).toContain("Evening practice");
       expect(dialog.textContent).toContain("A made-up practice.");
-      expect(dialog.textContent).toContain("Continues on its own");
+      expect(dialog.textContent).toContain("Extended at its end");
       expect(dialog.textContent).not.toContain("Keep the order.");
       await press("How it works");
       expect(dialog.textContent).toContain("Keep the order.");
@@ -485,13 +485,13 @@ describe("a course in Your plans (plans with a purpose): a row of its own, and a
 
     it("stopped, there's no Stop to press again and no word of how it would have gone on, though the list hasn't said so yet", async () => {
       await openSheet(summary({ pausedUntil: "2026-12-01" }), () => asJson({ more: false }), summary({ pausedUntil: "2026-12-01" }));
-      expect(text()).toContain("Continues on its own");
+      expect(text()).toContain("Extended at its end");
       expect(text()).toContain("Paused until");
       await press("Stop this plan…");
       await press("Stop the plan");
       await until(() => text().includes("Stopped."), "the line");
       expect(control("Stop this plan…")).toBeUndefined();
-      expect(text()).not.toContain("Continues on its own");
+      expect(text()).not.toContain("Extended at its end");
       expect(text()).not.toContain("Paused until");
     });
 
@@ -500,7 +500,7 @@ describe("a course in Your plans (plans with a purpose): a row of its own, and a
       const dialog = document.querySelector("[role=dialog]")!;
       expect(dialog.textContent).toContain("Stopped");
       expect(dialog.textContent).toContain("A made-up practice.");
-      expect(dialog.textContent).not.toContain("Continues on its own");
+      expect(dialog.textContent).not.toContain("Extended at its end");
       expect(dialog.textContent).not.toContain("Paused until");
       expect(dialog.querySelector(".plan-words-line")).toBeNull();
       await press("How it works");

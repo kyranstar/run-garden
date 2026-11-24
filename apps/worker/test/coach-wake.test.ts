@@ -1567,7 +1567,7 @@ describe("resilience: a wake never loses everything (2026-08-17)", () => {
     const msgs = await coachMessages(db, userId);
     expect(msgs).toHaveLength(1);
     const rs = await receipts(db, userId);
-    expect(rs.some((r) => r.body.includes("didn't make it"))).toBe(true);
+    expect(rs.some((r) => r.body.includes("couldn't be saved"))).toBe(true);
     expect(rs.some((r) => r.body.includes("couldn't think"))).toBe(false);
   });
 });
@@ -1750,7 +1750,7 @@ describe("the wake lock's staleness window", () => {
  *   I asked for ski prep lifting every day and you just gave me one real
  *   session. Perhaps we can do 3 real sessions as a compromise."
  *
- *   Receipt: "One plan change didn't make it … hard days back to back on
+ *   Receipt: "One plan change couldn't be saved … hard days back to back on
  *   Sat 15 Aug and Sun 16 Aug — one of the two needs to be easy. Nothing
  *   was applied."
  *
@@ -1977,7 +1977,7 @@ describe("tonight's five failures reach the athlete as choices", () => {
    * the coach wrote them and reasoned about the cost, and a rule refused on
    * the athlete's behalf over a long run they had already run.
    *
-   * The finding is unchanged and still true. What changed is who decides.
+   * The finding is unchanged and still true. What the coach changed is who decides.
    */
   it("#5 the front-loaded ski block the athlete asked for is approvable, and says what it costs", async () => {
     const db = makeTestDb();
@@ -2512,7 +2512,7 @@ describe("wake · selector ops", () => {
         {
           title: "Clear the yoga week",
           evidence: "you asked",
-          rationale: "Nothing else changes.",
+          rationale: "Nothing else is changed.",
           expiresAt: addDays(today, 1),
           flags: [],
           ops: [

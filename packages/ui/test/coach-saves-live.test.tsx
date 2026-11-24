@@ -52,7 +52,7 @@ afterEach(() => {
   delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
 });
 
-const LINE = "Nine new moves came in from your saves: 5 hip and 4 neck. Want me to fit them into the week, or choose first?";
+const LINE = "Run Garden found nine new moves in your saves: 5 hip and 4 neck. Want me to fit them into the week, or choose first?";
 const OPEN: OpenSavesBatchDto = { id: "b1", counts: { new: 9, linked: 4 }, groups: [{ group: "hip", count: 5 }, { group: "neck", count: 4 }], line: LINE, fitting: false };
 
 const turn = (over: Partial<CoachConversationTurnDto> = {}): CoachConversationTurnDto => ({

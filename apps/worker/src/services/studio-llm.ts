@@ -1,4 +1,5 @@
 import type { ZodError } from "zod";
+import { SAY_WHO_CHANGES, SAY_WHO_CHANGES_EXAMPLE } from "./change-voice.js";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { activities, dailyHealth, llmUsage, userPreferences } from "@rg/database";
 import {
@@ -399,6 +400,7 @@ const PLAN_HARD_RULES = [
   // that carries no bar, dumbbell, or machine load must say so structurally.
   '- weight is a LOAD IN KILOGRAMS, never a rep count or an intensity. Any movement carrying no external load — push-ups, pull-ups, burpees, planks, holds, stretches, mobility, cardio/conditioning — MUST use {"type":"bodyweight"}. Use {"type":"kg"} only when the athlete actually holds or loads that many kilograms.',
   "- Session titles and the plan name must each be 80 characters or fewer.",
+  `- Titles and notes: ${SAY_WHO_CHANGES} ${SAY_WHO_CHANGES_EXAMPLE}`,
 ].join("\n");
 
 export function buildGenerateSystemPrompt(catalog: CatalogEntry[]): string {
@@ -536,6 +538,7 @@ export function buildEditSystemPrompt(catalog: CatalogEntry[]): string {
     "- Ranges: sets 1-10, reps 1-50, restSeconds 0-900, weight.value (kg) 0-500.",
     '- weight is a LOAD IN KILOGRAMS, never a rep count. A movement carrying no external load (push-ups, pull-ups, burpees, planks, holds, stretches, cardio) MUST use {"type":"bodyweight"}.',
     "- A week must never end up with more than 6 sessions. Session titles and the plan name must each be 80 characters or fewer.",
+    `- Titles and notes: ${SAY_WHO_CHANGES} ${SAY_WHO_CHANGES_EXAMPLE}`,
     "",
     "Available exercises (originId|name), one per line:",
     catalogLines(catalog),

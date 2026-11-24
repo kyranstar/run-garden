@@ -158,7 +158,7 @@ describe("a refusal says the server's words (the session guard, 409 `{ error, wh
   });
 
   it("`session_changed` (the row moved under the move, neither done nor under way): its words, the plan read again, and the sheet still offers its days and Skip — a retry moves it", async () => {
-    const CHANGED = "This session changed just now. Try again.";
+    const CHANGED = "This session was changed just now. Try again.";
     mount(row(), { corosSyncState: "calendar_only" }, { path: "move", status: 409, body: { error: "session_changed", why: CHANGED }, once: true });
     for (const key of [["today"], ["plan"], ["workout", "w1"], ["session", "w1"]]) lastQc!.setQueryData(key, {});
     await pressed("Open evening.");
@@ -167,12 +167,12 @@ describe("a refusal says the server's words (the session guard, 409 `{ error, wh
     expect(document.querySelectorAll("button.workout-row")).toHaveLength(1);
     expect([...document.querySelectorAll("button")].map((b) => b.textContent)).toContain("Skip workout");
     await pressed("Open evening.");
-    await until(() => (document.body.textContent ?? "").includes("Moved to"), "the retry's move");
+    await until(() => (document.body.textContent ?? "").includes("Moved Leg day"), "the retry's move");
     expect(document.body.textContent).not.toContain(CHANGED);
   });
 
   it("`session_changed`, then Skip pressed (M-3): while the skip is on its way the sheet says nothing of the move; when it fails, the skip's words alone", async () => {
-    const CHANGED = "This session changed just now. Try again.";
+    const CHANGED = "This session was changed just now. Try again.";
     let releaseSkip: (r: Response) => void = () => undefined;
     vi.stubGlobal(
       "fetch",

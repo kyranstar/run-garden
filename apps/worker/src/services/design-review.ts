@@ -472,7 +472,7 @@ export function unavailableWhy(error: string | null | undefined): string {
       return "the AI declined to review it";
     case "internal":
     case "bad_state":
-      return "something went wrong in the review";
+      return "an error stopped it";
     case "no_key":
     case "gateway_402":
       return "the AI account can't be reached";
@@ -540,7 +540,7 @@ export function designerResult(op: DocWorkoutOp, toolUseId: string, why?: string
     return {
       review: null,
       unavailable: true,
-      note: `The review couldn't be done (${why ?? "no review came back"}): this draft isn't reviewed and doesn't count as a round.`,
+      note: `The review couldn't be done (${why ?? "no review was returned"}): this draft isn't reviewed and doesn't count as a round.`,
       roundsLeft,
       next:
         roundsLeft > 0
@@ -696,7 +696,7 @@ async function readProposal(
 // ── The designer resumed ────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The trail's line when a round is dropped. */
-export const DROPPED_LINE = "The review couldn't be done — the draft goes back to the coach.";
+export const DROPPED_LINE = "The review couldn't be done — the draft was sent back to the coach.";
 
 /**
  * Settle the round of the draft `toolUseId` proposed, whose reviewer is over without a review: the validator's view
@@ -880,7 +880,7 @@ export const submitReview: DesignTool = {
       return { data: { stored: false, note: "This draft's review is no longer needed." }, summary: reviewLine(review), receipt };
     }
     const written = await updateOps(ctx.db, ctx.userId, of.proposalId, ops.map((o) => (o === op ? next : o)), opsText);
-    if (!written) return refuse("proposal_changed", "The proposal changed while the review was being stored.", "Call submit_review again with the same review.");
+    if (!written) return refuse("proposal_changed", "The proposal was changed while the review was being stored.", "Call submit_review again with the same review.");
     return { data: { stored: true }, summary: reviewLine(review), receipt };
   },
 };
@@ -1050,7 +1050,7 @@ export function reviewPacket(o: { round: number; draft: DraftForReview; records:
   const droppedWords = [...counts].map(([tool, n]) => (n > 1 ? `${tool} (${n})` : tool)).join(", ");
   const records = [
     "# The designer's tool results",
-    "What the designer read — the athlete's own record first (answers, readiness, the day, history, profile, memory, balance, objectives), then the plan and proposals, then its other calls, the library searches last (each shortened to its query and the moves' ids and names); newest first within each. Each call's tool, its input, and what came back with where the data came from. Never the designer's reasoning. An earlier draft's review is left out: each review is independent.",
+    "What the designer read — the athlete's own record first (answers, readiness, the day, history, profile, memory, balance, objectives), then the plan and proposals, then its other calls, the library searches last (each shortened to its query and the moves' ids and names); newest first within each. Each call's tool, its input, and what was returned, with where the data came from. Never the designer's reasoning. An earlier draft's review is left out: each review is independent.",
     ...(dropped.length > 0 ? [`${dropped.length} call${dropped.length === 1 ? " was" : "s were"} left out to keep this short, the least telling first: ${noBrackets(droppedWords)}.`] : []),
     ...(lines.length > 0 ? lines : ["(none: the designer read nothing before proposing)"]),
   ];
@@ -1161,14 +1161,14 @@ export const STOPPED_NOTES: Readonly<Record<string, string>> = {
   run_ceiling: "The coach stopped at this design's spending limit; this is what had been reviewed by then.",
   weekly_cap: "The coach stopped at the week's AI spending limit; this is what had been reviewed by then.",
   step_cap: "The coach stopped at its step limit; this is what had been reviewed by then.",
-  state_cap: "The coach stopped when this design grew too long to continue; this is what had been reviewed by then.",
-  gateway_402: "The coach stopped when the AI account ran out of credits; this is what had been reviewed by then.",
+  state_cap: "The coach stopped when this design was too long to continue; this is what had been reviewed by then.",
+  gateway_402: "The coach stopped when the AI account was out of credits; this is what had been reviewed by then.",
   no_key: "The coach stopped: this server has no AI key; this is what had been reviewed by then.",
   retries: "The coach stopped when the AI service stopped answering; this is what had been reviewed by then.",
   refusal: "The coach stopped when the model declined to go on; this is what had been reviewed by then.",
-  internal: "The coach stopped when something went wrong inside it; this is what had been reviewed by then.",
+  internal: "The coach stopped when it hit an error; this is what had been reviewed by then.",
   bad_state: "The coach stopped when its saved work couldn't be read; this is what had been reviewed by then.",
-  expired: "The coach's time for this design ran out; this is what had been reviewed by then.",
+  expired: "The coach ran out of time for this design; this is what had been reviewed by then.",
   kept_stopping: "The coach kept stopping partway through; this is what had been reviewed by then.",
   /** A main run that ended in words with a review still under way, or a workout unreviewed (fix wave 3A, A3). */
   unfinished: "The coach ended before every review was in; this is what had been reviewed by then.",

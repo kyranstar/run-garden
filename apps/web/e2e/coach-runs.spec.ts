@@ -4,7 +4,7 @@ import { test, expect } from "./fixtures.js";
 /**
  * A DESIGNED RUN — END TO END (§8 §3, stream R): the nav's Coach → "A tempo run tomorrow" → the coach designs a run
  * (`designed_run`: efforts named, no pace written) → it is reviewed on the run rubric → the run card: its steps with
- * their paces from the athlete's threshold, a distance's time on the watch, the totals, "Goes to your watch when you
+ * their paces from the athlete's threshold, a distance's time on the watch, the totals, "Sent to your watch when you
  * approve" → Approve → "Added to your plan" → the row in the coach lane with its stages, and its watch create queued as a
  * `run_watch` session whose program — built by the lane's own builder, never sent (the fixture's COROS holds no
  * credentials) — carries each step's role, time and pace bytes (a recovery bare). Then its length (`retime_run`, the
@@ -132,7 +132,7 @@ test("a designed run: asked for → its card with its steps and paces → Approv
     await expect(steps.nth(2)).toHaveText("2 min · Recovery");
     await expect(steps.nth(3)).toContainText("on your watch as 13 min");
     await expect(card.locator(".coach-pc-run-label").nth(1)).toHaveText("3 ×");
-    await expect(card.locator(".coach-pc-run-watch")).toHaveText("Goes to your watch when you approve");
+    await expect(card.locator(".coach-pc-run-watch")).toHaveText("Sent to your watch when you approve");
     // No Edit: the builder plays no runs.
     await expect(card.getByRole("link", { name: "Edit" })).toHaveCount(0);
     await noOverflow(page);

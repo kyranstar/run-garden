@@ -197,7 +197,7 @@ describe("make the next programme session shorter: skipped, and a shorter workou
     const [refusal] = resultsOf(requests, "adjust_plan") as Array<{ error?: string; fix?: string }>;
     expect(refusal).toMatchObject({
       error: "programme_session",
-      fix: "Skip it with adjust_plan and propose the shorter workout with propose_workout; both go to the athlete together.",
+      fix: "Skip it with adjust_plan and propose the shorter workout with propose_workout; both are sent to the athlete together.",
     });
     const p = (await proposalOf(runId))!;
     expect(p.status).toBe("pending");
@@ -221,7 +221,7 @@ describe("a proposal of changes alone", () => {
     expect(await drive(a.userId, runId, deps)).toBe("finished");
     const p = (await proposalOf(runId))!;
     expect(p.status).toBe("pending");
-    expect(p.title).toBe("Strength — moved to Sat 16 May");
+    expect(p.title).toBe("Move Strength to Sat 16 May");
   });
 
   it("the finish tool says so in its receipt: pending, no workouts, one change — and a workout unreviewed still keeps it back", async () => {

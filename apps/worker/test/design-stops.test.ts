@@ -571,7 +571,7 @@ describe("a promote that loses to a late verdict reads again before it gives up 
     expect(p.flags).toEqual([STOPPED_NOTES.expired]);
     // Its window was the day it began on, which has passed; its workout is tomorrow's: one line, no contradiction.
     const trail = await lines(runId);
-    expect(trail.at(-1)).toBe("The day this was designed for has passed. The workouts for later days are suggested.");
+    expect(trail.at(-1)).toBe("The day this was designed for is past. The workouts for later days are suggested.");
     expect(trail).not.toContain(LINES.expiredDay);
     expect(trail).not.toContain(LINES.proposed);
   });

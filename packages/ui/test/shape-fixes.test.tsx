@@ -371,7 +371,7 @@ describe("I6 — what needs the athlete shows whatever leads the card", () => {
 
 describe("minors — the last wake's lost work reaches the Plan", () => {
   const m = (id: string, role: CoachMessageDto["role"], body: string): CoachMessageDto => ({ id, role, body, refs: {}, at: `2026-10-0${id}T08:00:00Z` });
-  const lost = "One plan change didn't make it: “Ease Tuesday” — it edits the past. Nothing was applied. Ask again — naming one day at a time helps — and it will come back as a proposal you can approve.";
+  const lost = "One plan change couldn't be saved: “Ease Tuesday” — it edits the past. Nothing was applied. Ask again — naming one day at a time helps — and the coach will send it as a proposal you can approve.";
 
   it("the newest message, when it is a receipt that applied nothing; else none", () => {
     expect(nothingAppliedOf([m("1", "user", "Ease my week"), m("2", "receipt", lost)])).toBe(lost);

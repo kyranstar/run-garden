@@ -212,7 +212,7 @@ export function SessionsInProgress({
           <div className="today-session-text">
             <span className="today-session-name">{s.title}</span>
             <span className="today-session-meta">
-              {s.date === today ? "Today" : formatDayShort(s.date)} · Done · {s.minutes} min · saved, will sync
+              {s.date === today ? "Today" : formatDayShort(s.date)} · Done · {s.minutes} min · saved, will be synced
             </span>
           </div>
         </div>

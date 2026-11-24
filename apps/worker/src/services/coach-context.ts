@@ -523,7 +523,7 @@ export async function buildDossier(
   // because this section is protected from truncation and is where the coach
   // meets its first handle. It is stated once, for the whole document.
   push("UPCOMING 14 DAYS", [
-    `the [wo:...] handle IS the permission: a line that carries one can still be eased, moved or skipped — unless it is marked "skipped", when restore is the only op that may name it, or marked "programme session", which may be moved, skipped or removed but never eased or adjusted — and a line without one is already resolved, or its day has gone. Read those as evidence and never name one in an op.`,
+    `the [wo:...] handle IS the permission: a line that carries one can still be eased, moved or skipped — unless it is marked "skipped", when restore is the only op that may name it, or marked "programme session", which may be moved, skipped or removed but never eased or adjusted — and a line without one is already resolved, or its day is past. Read those as evidence and never name one in an op.`,
     ...(upcoming.length
       ? upcoming.map(
           (w) =>

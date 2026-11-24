@@ -162,7 +162,7 @@ describe("the loop's own lines, a stop's notes and a review's", () => {
     for (const [k, line] of Object.entries(STOPPED_NOTES)) expectPlain(line, `STOPPED_NOTES.${k}`);
     for (const line of [NOTE_UNREADABLE, NOTE_NOT_DONE, DROPPED_LINE]) expectPlain(line);
     for (const error of ["retries", "refusal", "internal", "no_key", "not_started", "state_cap", "kept_stopping", null, "gateway_500"]) {
-      expectPlain(`The review couldn't finish: ${unavailableWhy(error)}.`, String(error));
+      expectPlain(`The coach couldn't finish the review: ${unavailableWhy(error)}.`, String(error));
     }
     expect(LINES.nothingProposed).toBe("Nothing was suggested.");
     expect(NOTE_UNREADABLE).toBe("The review could not be read; the app's own checks stand.");

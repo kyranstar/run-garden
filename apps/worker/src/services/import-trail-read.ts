@@ -223,7 +223,7 @@ export async function readPostTrail(db: Db, userId: string, postId: string, now:
       // A failed post is failed whatever its steps say (final review, 2026-11-05): never "Read cleanly".
       health:
         p.status === "failed" && worst?.status !== "fail"
-          ? { status: "fail", line: failureWords(p.lastErrorCode ?? "unknown", p.lastError) ?? "Something went wrong" }
+          ? { status: "fail", line: failureWords(p.lastErrorCode ?? "unknown", p.lastError) ?? "Run Garden hit an error" }
           : worst
             ? { status: worst.status, line: worst.summary }
             : events.length === 0
@@ -350,7 +350,7 @@ function rebuiltEvents(p: typeof savedPosts.$inferSelect, batch: KeptBatch | nul
       ...(notes.length ? { notes } : {}),
     }, ""));
   } else if (p.status === "failed") {
-    out.push(base("extract", "fail", failureWords(p.lastErrorCode ?? "unknown", p.lastError) ?? "Something went wrong", { code: p.lastErrorCode }, ""));
+    out.push(base("extract", "fail", failureWords(p.lastErrorCode ?? "unknown", p.lastError) ?? "Run Garden hit an error", { code: p.lastErrorCode }, ""));
   }
 
   // Matching, from the links it left: how each came out, and its flags — check this, looks like, merged, left out.
@@ -379,7 +379,7 @@ function rebuiltEvents(p: typeof savedPosts.$inferSelect, batch: KeptBatch | nul
 
   if (batch) {
     const words = batchWords(batch);
-    out.push(base("batch", "info", `Joined a batch — ${words}`, { batchId: batch.id, batch: words, ...(batch.theme ? { theme: batch.theme } : {}) }, batch.releasedAt ?? batch.createdAt));
+    out.push(base("batch", "info", `Put in a batch — ${words}`, { batchId: batch.id, batch: words, ...(batch.theme ? { theme: batch.theme } : {}) }, batch.releasedAt ?? batch.createdAt));
   }
 
   // The owner's choices: their word on the post, each move in or out, the moves they edited.
@@ -408,7 +408,7 @@ function rebuiltEvents(p: typeof savedPosts.$inferSelect, batch: KeptBatch | nul
   // What was saved: each move with the note its provenance kept.
   const saved = links.filter((l) => l.status === "saved");
   if (saved.length) {
-    out.push(base("save", "ok", `Saved: ${plural(saved.length, "move")} joined your library`, {
+    out.push(base("save", "ok", `Saved: added ${plural(saved.length, "move")} to your library`, {
       moves: saved.map((l) => ({ position: l.position, name: nameOf(l), ...(l.note ? { note: l.note } : {}) })),
     }, earliest(saved.map((l) => l.savedAt)) || (batch?.savedAt ?? "")));
   }

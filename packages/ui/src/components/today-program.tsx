@@ -140,7 +140,7 @@ export function LeadLine({ lead }: { lead: SessionLead }) {
           {m.up ? (
             <>
               {" "}
-              <span className="dose-up" title="Goes up today">
+              <span className="dose-up" title="Raised today">
                 ↑
               </span>
             </>
@@ -249,7 +249,7 @@ export function TodayProgramLead({
       <h3 className="today-title">{programName(session)}</h3>
       <p className="today-meta">
         {pending
-          ? `Done · ${pending.minutes} min · saved, will sync`
+          ? `Done · ${pending.minutes} min · saved, will be synced`
           : b
             ? [buildWord(b), b.theme, `${b.minutes} min`, b.place].filter(Boolean).join(" · ")
             : `${formatTime(w.effectiveTime)} · ${formatMinutes(w.workoutSeconds)}`}
@@ -308,7 +308,7 @@ export function TodayProgramLine({
         {!pending && !sessionDone(w) && !sessionSkipped(w) && session.onWatch ? <OnYourWatch /> : null}
       </div>
       {pending ? (
-        <span className="today-session-done">Done · will sync</span>
+        <span className="today-session-done">Done · will be synced</span>
       ) : offer ? (
         <LogYourSession offer={offer} small />
       ) : sessionDone(w) ? (
@@ -346,7 +346,7 @@ function WatchReviewLine({ offer, today, pending }: { offer: WatchReviewOffer; t
           {day} · {Math.max(1, Math.round(offer.seconds / 60))} min
         </span>
       </div>
-      {pending ? <span className="today-session-done">Done · will sync</span> : <LogYourSession offer={offer} small />}
+      {pending ? <span className="today-session-done">Done · will be synced</span> : <LogYourSession offer={offer} small />}
     </div>
   );
 }

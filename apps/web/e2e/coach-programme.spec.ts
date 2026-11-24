@@ -6,7 +6,7 @@ import { test, expect } from "./fixtures.js";
  * mobility programme to Tuesdays and Thursdays" → the coach reads the plans and changes the programme's days
  * (`programme_change`: read_plans, then change_programme) → ONE card: the programme's name, its new pattern, "Days Mon ·
  * Wed → Tue · Thu" and where its next sessions go, Approve and Not now → Approve: its settings written, its sessions
- * moved a request at a time ("Moving your sessions…"), the card asking again while some remains → "Programme updated"
+ * moved a request at a time ("Moving your sessions…"), the card asking again while some remains → "Updated the programme"
  * → the programme's settings say Tuesday and Thursday, and next week's sessions of it sit on those days. Everything
  * but the model is the real app and the real worker.
  *
@@ -160,7 +160,7 @@ test("a programme's days: asked for → one card → Approve → its settings an
     await noOverflow(page);
     await shot(page, "programme-card", testInfo);
     await card.getByRole("button", { name: "Approve", exact: true }).click();
-    await expect(card.getByText("✓ Programme updated")).toBeVisible({ timeout: 60_000 });
+    await expect(card.getByText("✓ Updated the programme")).toBeVisible({ timeout: 60_000 });
     await expect(card.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
     await noOverflow(page);
     await shot(page, "programme-updated", testInfo);

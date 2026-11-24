@@ -83,7 +83,7 @@ import {
 
 /** The applier's words for a length whose card the session no longer matches (its re-time, run again at the tap, finds
  * other steps): the designer's approve refuses it as `changed_since_suggested` (review-L minor 5). */
-export const RETIME_CHANGED = "a session it re-times has changed since it was suggested, so it is as it was";
+export const RETIME_CHANGED = "a session it re-times was changed since it was suggested, so it was left as it was";
 
 /** The applier's words for a length alone on a session taking the watch's version (review L1): the next read takes the
  * watch's copy whole, its length with it, so a length set now would be undone without a word. The designer's
@@ -1614,7 +1614,7 @@ export async function applyOps(
             // A Start or a save landing after the read above: that session stays, and the trade stops there. Sessions moved
             // before it stay moved (a residual window, named: the trade is not one batch).
             if (e instanceof Error && (e.message === "session_changed" || e.message === "workout_not_found")) {
-              out.missed.push("a session it trades changed meanwhile, so it stayed where it was");
+              out.missed.push("a session it trades was changed meanwhile, so it was left where it was");
               break;
             }
             throw e;
@@ -1647,7 +1647,7 @@ export async function applyOps(
         const { skipped } = await skipWorkout(db, userId, op.workoutId, { now, today, source: "coach", sanctionedBy: "coach", prefs, ...(guard ? { onlyIf: guard } : {}), ...(skipReceipt ? { alsoInBatch: skipReceipt } : {}) });
         // Not skipped: its write found the session resolved, gone or (guarded) no longer as read since the read above.
         if (!skipped) {
-          out.missed.push(guard ? GUARD_LOST : "a session it skips changed meanwhile, so it was left as it was");
+          out.missed.push(guard ? GUARD_LOST : "a session it skips was changed meanwhile, so it was left as it was");
           break;
         }
         noteResim(today);
@@ -2842,7 +2842,7 @@ function structuralSummary(op: StructuralOp, p: StructuralProgress): string {
       return (n > 0 ? `Eased ${name} down with ${countOf(n, "gentler session")}` : `Eased ${name} down`) + passedNote(p);
     }
     case "retirePlan":
-      if (p.ended === true) return `${name} had already ended, so it was left as it was`;
+      if (p.ended === true) return `${name} was already over, so it was left as it was`;
       return archived > 0 ? `Retired ${name} and took ${countOf(archived, "session")} off your plan` : `Retired ${name}`;
     case "extendPlan":
       return `Extended ${name} by ${countOf(op.shapeWeeks.length, "week")}`;

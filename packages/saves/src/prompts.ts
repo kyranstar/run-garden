@@ -8,7 +8,16 @@ import { clock, SCREEN_TRANSCRIPT_WORDS, transcriptHead, transcriptSegments, typ
 // never in the system message, and the instructions say to treat it as data.
 
 export const FILTER_PROMPT_VERSION = "filter-2";
-export const EXTRACT_PROMPT_VERSION = "extract-6";
+export const EXTRACT_PROMPT_VERSION = "extract-7";
+
+/**
+ * The owner's copy rule (2026-11-23), word for word the worker's `change-voice.ts` (a worker test pins them equal; this
+ * package can't import the worker): the words the athlete reads say who makes a change. extract-7 adds it to the reading.
+ */
+export const SAY_WHO_CHANGES =
+  'Say who makes a change. Never write a session, plan, day, move or the watch as changing by itself ("Tuesday\'s run moves to Wednesday", "Fridays come off", "it goes to your watch"). Name who does it ("I\'ll move…", "you skipped…", "Run Garden sends it…"), or use the passive ("Fridays will be taken off").';
+export const SAY_WHO_CHANGES_EXAMPLE =
+  '✗ "Your long run moves to Sunday and Friday\'s strength comes off." ✓ "I\'ll move your long run to Sunday and take Friday\'s strength off."';
 export const MATCH_PROMPT_VERSION = "match-2";
 
 const OPEN = "<post-data>";
@@ -204,6 +213,7 @@ export function extractSystemText(): string {
       "State any lopsided setup outright: which knee, foot or hand, relative to what (the wall, the anchor, the weight). " +
       'Example: "Side-on to a wall, far knee down, near knee up against it; turn the chest both ways." ' +
       'An alternating move says so here, in words like "alternating", "side to side" or "then the other": the app plays it as one exercise and nothing else on screen will.',
+    `summary, steps, cues, mistakes, purpose and why: ${SAY_WHO_CHANGES} A body cue stays an imperative ("lower the knee"). ${SAY_WHO_CHANGES_EXAMPLE}`,
     "steps: start from the setup, say where each limb goes, say what counts as one rep, and for a unilateral move end by doing the other side. " +
       'Never leave a "which": no "the other one" or "the inside arm" without saying which.',
     `patterns: ${PATTERNS.join(", ")}.`,

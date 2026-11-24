@@ -2,7 +2,7 @@
 /**
  * A CHANGE TO A PLAN'S PURPOSE, BRIEF, ENDING OR PAUSE IN THE CONVERSATION (plans with a purpose, Stage 1) — the plan
  * card's shape for the coach's `change_plan`: the plan's name and what changes as its title, its ending in one line, a
- * line a changed field; one Approve and one Not now, each its own op only; done at once, "Plan updated"; refused (the
+ * line a changed field; one Approve and one Not now, each its own op only; done at once, "Updated the plan"; refused (the
  * athlete edited the plan since, or a pause that has gone by), the server's words. A suggestion may hold a plan change
  * beside a whole plan: this card reads its own line, by its op. The server is a stubbed fetch. Synthetic data only.
  */
@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 const OP = "pc-plan-1";
-const LINES = ["Purpose: Run a first 10K", "When it ends: Ask me → Continue"];
+const LINES = ["Purpose: Run a first 10K", "At its end: Ask me → Continue"];
 const SUMMARY = "Ending: Continue";
 const card = (over: Partial<CoachConversationCardDto> = {}): CoachConversationCardDto => ({
   kind: "plan_change",
@@ -77,7 +77,7 @@ async function mount(c: CoachConversationCardDto, closed = false) {
 }
 
 describe("the plan change card", () => {
-  it("shows the plan's name and what changes, its ending and a line a field; Approve decides its own op only, then Plan updated", async () => {
+  it("shows the plan's name and what changes, its ending and a line a field; Approve decides its own op only, then Updated the plan", async () => {
     // Another plan's change in the same suggestion: this card reads its own line, by its op.
     const other = line(null, { opId: "pc-plan-9", planId: "plan-9", title: "Strength: new brief", lines: ["Brief: Two lifts a week."] });
     let state = read("pending", null, [other]);
@@ -97,7 +97,7 @@ describe("the plan change card", () => {
     expect(button("Not now")).not.toBeNull();
     await click(button("Approve"), "Approve");
     await until(() => text().includes(`✓ ${PLAN_CHANGE_WORDS.done}`), "updated");
-    expect(PLAN_CHANGE_WORDS.done).toBe("Plan updated");
+    expect(PLAN_CHANGE_WORDS.done).toBe("Updated the plan");
     // Its own op only: never the other plan's change or the suggestion's other cards.
     expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([{ opIds: [OP] }]);
     expect(button("Approve")).toBeNull();
@@ -144,9 +144,9 @@ describe("the plan change card", () => {
   });
 
   it("refused (the athlete edited the plan since): the server's words, no buttons", async () => {
-    serve({ "GET /api/coach/proposals/dp-run-3": () => read("pending", { status: "refused", at: "x", error: "stale", why: "Its settings changed since this was suggested: ask the coach again." }) });
+    serve({ "GET /api/coach/proposals/dp-run-3": () => read("pending", { status: "refused", at: "x", error: "stale", why: "Its settings were changed since this was suggested: ask the coach again." }) });
     await mount(card());
-    await until(() => text().includes("Its settings changed since this was suggested"), "the refusal");
+    await until(() => text().includes("Its settings were changed since this was suggested"), "the refusal");
     expect(button("Approve")).toBeNull();
   });
 
@@ -235,12 +235,12 @@ describe("one card, never two: a plan change beside a whole plan", () => {
   it("a plan applied while its change was refused says the refusal, not done", async () => {
     serve({
       "GET /api/coach/proposals/dp-run-3": () =>
-        both("partially_approved", structure({ status: "applied", at: "x", summary: "1 session" }), { status: "refused", at: "x", error: "stale", why: "Its settings changed since this was suggested: ask the coach again." }),
+        both("partially_approved", structure({ status: "applied", at: "x", summary: "1 session" }), { status: "refused", at: "x", error: "stale", why: "Its settings were changed since this was suggested: ask the coach again." }),
     });
     await mount(merged());
     await until(() => text().includes("couldn't be saved"), "the refusal");
     // What landed and what didn't, in one line; the card stops offering Approve (a second tap would only meet the same refusal).
-    expect(text()).toContain("Added to your plan; the change to its details couldn't be saved: its settings changed since this was suggested.");
+    expect(text()).toContain("Added to your plan; the change to its details couldn't be saved: its settings were changed since this was suggested.");
     expect(text()).not.toContain("✓ Added to your plan");
     expect(button("Approve plan")).toBeNull();
     expect(button("Not now")).toBeNull();
@@ -254,8 +254,8 @@ describe("one card, never two: a plan change beside a whole plan", () => {
     await mount(merged());
     await until(() => text().includes("That plan isn't there any more."), "the plan's refusal");
     expect(text()).not.toContain("Added to your plan");
-    expect(landedButWords("Added to your plan", "Its settings changed since this was suggested: ask the coach again.")).toBe(
-      "Added to your plan; the change to its details couldn't be saved: its settings changed since this was suggested.",
+    expect(landedButWords("Added to your plan", "Its settings were changed since this was suggested: ask the coach again.")).toBe(
+      "Added to your plan; the change to its details couldn't be saved: its settings were changed since this was suggested.",
     );
   });
 

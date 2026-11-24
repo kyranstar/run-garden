@@ -1243,8 +1243,8 @@ describe("the watch line is a status (the watch mirrors the plan §3.9)", () => 
       [{ state: "unavailable", reason: "too_long" }, "Not on your watch: too long for the watch"],
       [{ state: "unavailable", reason: "writes_off" }, "Not on your watch: COROS updates are off in Settings"],
       [{ state: "unavailable", reason: "not_connected" }, "Not on your watch: COROS isn't connected"],
-      [{ state: "unavailable", reason: "not_today" }, "Not on your watch: it goes on nearer the day"],
-      [{ state: "unavailable", reason: "precheck" }, "Not on your watch: it goes on after today's check"],
+      [{ state: "unavailable", reason: "not_today" }, "Not on your watch: Run Garden sends it nearer the day"],
+      [{ state: "unavailable", reason: "precheck" }, "Not on your watch: Run Garden sends it after today's check"],
     ];
     for (const [watch, words] of cases) {
       mount(session({ watch }));
@@ -2378,7 +2378,7 @@ describe("Start on the workout sheet of a coach or watch-plan session", () => {
     });
     await until(() => !!button("Start"), "Start on the workout sheet");
     await click("Start");
-    await until(() => body().includes("This workout changed elsewhere"), "the refusal");
+    await until(() => body().includes("This workout was changed elsewhere"), "the refusal");
     expect(calls.some((c) => c.path.startsWith("/api/sessions/"))).toBe(false);
     expect(button("Start")).toBeTruthy();
   });
@@ -2629,8 +2629,8 @@ describe("the sheet never sticks on \"Building the session\": build null with no
 
     it.each([
       ["paused", "This plan is paused, so this session isn't set up."],
-      ["starting", "This plan is still starting, so this session isn't ready yet."],
-      ["stopped", "This plan has stopped, so this session isn't set up."],
+      ["starting", "This plan is still being set up, so this session isn't ready yet."],
+      ["stopped", "This plan was stopped, so this session isn't set up."],
     ] as const)("%s", async (held, words) => {
       const heldNow = heldBy(held);
       const { calls } = mount(heldNow(), { afterBuild: heldNow });

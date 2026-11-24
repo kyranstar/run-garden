@@ -40,7 +40,7 @@ const REASON_MAX = 120;
 const CHAPTERS_MAX = 100;
 const CHAPTER_TITLE_MAX = 100;
 
-export const LIVE_NOW = "Live now — try after it ends";
+export const LIVE_NOW = "Live now — try once the stream is over";
 export const PLAYER_DIDNT_LOAD = "The player didn't load";
 
 /** Plain words a renderer's text holds (`simpleText`, or its `runs`). */

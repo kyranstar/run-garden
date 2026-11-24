@@ -324,7 +324,7 @@ const COROS_PILL: Record<WorkoutSyncView, { label: string; cls: string; icon: Re
     title: "Run Garden takes your watch's version of this session at the next sync.",
   },
   syncing: { label: "Syncing", cls: "pill-progress", icon: <IconSync />, title: "Sending this change to your COROS watch." },
-  waiting_for_device: { label: "Waiting for COROS", cls: "pill-progress", icon: <IconSync />, title: "Queued — this reaches your watch once COROS is connected in Settings." },
+  waiting_for_device: { label: "Waiting for COROS", cls: "pill-progress", icon: <IconSync />, title: "Queued — Run Garden sends this to your watch once COROS is connected in Settings." },
   calendar_only: {
     label: "Not synced to COROS",
     cls: "pill-neutral",
@@ -501,12 +501,12 @@ export function syncActionCopy(action: SyncAction): { says: string; todo: string
     case "connect_coros":
       return {
         says: "This is waiting on your COROS connection.",
-        todo: "Reconnect COROS in Settings and it goes across on its own.",
+        todo: "Reconnect COROS in Settings and Run Garden sends it across.",
       };
     case "enable_coros_writes":
       return {
         says: "COROS updates are off, so Run Garden can't change what your watch holds.",
-        todo: "Turn on COROS updates in Settings — changes from then on reach your watch.",
+        todo: "Turn on COROS updates in Settings — from then on, Run Garden sends changes to your watch.",
       };
     case "retry_write":
       // Deliberately neutral about WHY it hasn't landed. This state covers a
@@ -514,7 +514,7 @@ export function syncActionCopy(action: SyncAction): { says: string; todo: string
       // already names which, and copy that assumed a failure told an athlete
       // their watch had rejected a session nobody had tried to send yet.
       return {
-        says: "This hasn't reached your COROS watch yet.",
+        says: "This isn't on your COROS watch yet.",
         todo: "Send it to COROS.",
       };
     case "choose_a_date":
@@ -532,8 +532,8 @@ export function syncActionCopy(action: SyncAction): { says: string; todo: string
         says: `Your COROS exercise library has no ${listPhrase(names)}, so this session stays here.`,
         todo:
           names.length === 1
-            ? "Add it to your COROS exercise library under that name — the whole session reaches your watch once it's there."
-            : "Add them to your COROS exercise library under those names — the whole session reaches your watch once they're there.",
+            ? "Add it to your COROS exercise library under that name — Run Garden sends the whole session to your watch once it's there."
+            : "Add them to your COROS exercise library under those names — Run Garden sends the whole session to your watch once they're there.",
       };
     case "lives_here":
       return {
@@ -746,12 +746,12 @@ export function SyncStatusLine({
   const sleepLine = !status.sleepNeedsReconnect
     ? null
     : status.sleepRefused
-      ? "Sleep sync stopped — check the COROS app on your phone is signed in, then reconnect in Settings"
-      : "Sleep sync stopped — reconnect in Settings";
+      ? "Sleep sync is off — check the COROS app on your phone is signed in, then reconnect in Settings"
+      : "Sleep sync is off — reconnect in Settings";
   // THE WATCH CATCHING UP (the watch mirrors the plan §3.9): while sessions have a push or a delete on its way, the line
   // says how many — and nothing of it once the jobs have run (a delete can wait for the hourly; the line stays till then).
   const updating = status.watchUpdatingCount ?? 0;
-  const updatingLine = updating > 0 ? `${updating} session${updating === 1 ? "" : "s"} updating on your watch` : null;
+  const updatingLine = updating > 0 ? `${updating} session${updating === 1 ? "" : "s"} being updated on your watch` : null;
   const line = (() => {
     // Cloud-direct COROS (spec §5): the connection's health outranks Mac
     // presence — "synced X ago" or an honest error, never a Mac mystery.
@@ -837,7 +837,7 @@ function syncNoteText(note: SyncNoteDto): string | null {
       if (p.keptDate === p.displacedDate) return null;
       return `Kept your ${formatDayShort(p.keptDate as string)} — COROS had moved it to ${formatDayShort(p.displacedDate as string)}`;
     case "adopted_coros_change":
-      return `Moved to ${formatDayShort(p.newDate as string)} on COROS`;
+      return `It was moved to ${formatDayShort(p.newDate as string)} on COROS`;
     case "adopted_coros_edit":
       return `“${p.sessionTitle as string}” was edited on COROS — Run Garden stopped managing it`;
     case "adopted_coros_removal":
@@ -849,7 +849,7 @@ function syncNoteText(note: SyncNoteDto): string | null {
     case "watch_copy_removed":
       return "Removed from your watch";
     case "watch_copy_moved":
-      return `Moved to ${formatDayShort(p.newDate as string)} on your watch`;
+      return `It was moved to ${formatDayShort(p.newDate as string)} on your watch`;
     case "course_session_refused":
       return `“${p.sessionTitle as string}” couldn't be set up for today. It stays on your plan as it is.`;
     default:

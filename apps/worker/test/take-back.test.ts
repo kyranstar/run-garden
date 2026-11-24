@@ -201,7 +201,7 @@ describe("refusals, each writing nothing", () => {
       const before = await snapshot();
       const a = await takeBack([receiptId]);
       expect([name, a.json.outcomes[0].outcome, a.json.outcomes[0].error]).toEqual([name, "refused", "changed_since"]);
-      expect(a.json.outcomes[0].why).toBe("It changed after it was added, so it stays as it is now.");
+      expect(a.json.outcomes[0].why).toBe("It was changed after it was added, so it stays as it is now.");
       expect(a.json.outcomes[0].now).toMatchObject({ archived: false });
       expect(await snapshot()).toEqual(before);
     }

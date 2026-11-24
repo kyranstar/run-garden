@@ -102,7 +102,7 @@ describe("the thread coach's cards on the Plan", () => {
   });
 
   it("the last wake's lost work, said in its own words ('… Nothing was applied …'), even with nothing pending", () => {
-    const lost = "One plan change didn't make it: “Easier Tuesday” (1 ease) — a day gone by. Nothing was applied. Ask again — naming one day at a time helps — and it will come back as a proposal you can approve.";
+    const lost = "One plan change couldn't be saved: “Easier Tuesday” (1 ease) — a day gone by. Nothing was applied. Ask again — naming one day at a time helps — and the coach will send it as a proposal you can approve.";
     const html = render(panelProps({ proposals: [], question: null, nothingApplied: lost }));
     expect(words(html)).toContain("Nothing was applied.");
     expect(html).toContain('role="status"');

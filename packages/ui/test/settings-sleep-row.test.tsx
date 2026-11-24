@@ -39,7 +39,7 @@ const DAY_AGO = new Date(Date.now() - 86_400_000).toISOString();
 /** A refused grant's words: the COROS app's sign-in first (the 2026-11-19 fix), then Reconnect. */
 const REFUSED =
   "COROS stopped accepting this connection. Check that the COROS app on your phone is signed in to the same COROS account, then Reconnect.";
-const EXPIRED = "Sleep sync stopped — COROS expired the connection. Reconnect to resume.";
+const EXPIRED = "Sleep sync is off — COROS ended the connection. Reconnect to turn it back on.";
 
 describe("Sleep from COROS", () => {
   it("a grant COROS refused: says so, never 'synced', and offers Reconnect", () => {

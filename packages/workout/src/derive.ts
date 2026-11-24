@@ -414,7 +414,7 @@ export function docSize(doc: WorkoutDoc, library: readonly ExerciseRecord[]): Do
   if (watchStepCount > DOC_MAX_STEPS) return { tooLarge: `This workout is too large: ${watchStepCount} steps, and the most is ${DOC_MAX_STEPS}.`, tooLongForWatch: null };
   const toWatch = stepsToWatch(doc, library);
   if (toWatch > WATCH_MAX_STEPS) {
-    return { tooLarge: null, tooLongForWatch: `This workout has ${toWatch} steps and a watch takes ${WATCH_MAX_STEPS}, so it can't go to the watch whole.` };
+    return { tooLarge: null, tooLongForWatch: `This workout has ${toWatch} steps and a watch takes ${WATCH_MAX_STEPS}, so it can't be sent to the watch whole.` };
   }
   return { tooLarge: null, tooLongForWatch: null };
 }

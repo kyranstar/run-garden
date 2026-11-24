@@ -147,7 +147,7 @@ export const STATUS_MARK: Readonly<Record<TrailStatus, { mark: string; word: str
 
 /** A post from before the trail (§6.6): a short label on the page, its words one tap down (principles §7). */
 export const REBUILT_LABEL = "Rebuilt from what was kept";
-export const REBUILT_MORE = "This post came in before the trail, so its steps are rebuilt from what was kept. The raw replies weren't kept then.";
+export const REBUILT_MORE = "This post was saved before the trail existed, so its steps are rebuilt from what was kept. The raw replies weren't kept then.";
 /** Each rebuilt step's own label, one tap down in its section (spec §6.6's words). */
 export const REBUILT_STEP = "Rebuilt from what was kept; the raw replies weren't kept then";
 /** Phase 1 records no coach decisions (they come with phase 3's review): say only what the trail knows. */
@@ -185,8 +185,8 @@ function blobLabelOf(kind: BlobKind, detail: unknown): string {
 const LABELS: Readonly<Record<string, string>> = {
   verdict: "Verdict",
   reason: "Why",
-  errorCode: "What went wrong",
-  code: "What went wrong",
+  errorCode: "The error",
+  code: "The error",
   failure: "The call failed",
   tokens: "Tokens",
   kind: "Kind",
@@ -212,7 +212,7 @@ const LABELS: Readonly<Record<string, string>> = {
   variantWidth: "Video size",
   byLink: "By link",
   images: "Images",
-  via: "How it came",
+  via: "Saved via",
   extVersion: "Extension",
   page: "Page",
   coverSent: "Cover sent",
@@ -228,7 +228,7 @@ const LABELS: Readonly<Record<string, string>> = {
   evidence: "Said in the post",
   cites: "Evidence",
   confidence: "Confidence",
-  outcome: "Came out",
+  outcome: "Outcome",
   by: "Matched by",
   candidates: "Candidates",
   judge: "Judge",

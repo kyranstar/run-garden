@@ -128,7 +128,7 @@ export function GrowthActivity({ period }: { period: GrowthPeriod }) {
 
             <section className="dash-sect" aria-label="Training">
               {recentTraining.length === 0 ? (
-                <p className="muted">Completed sessions will appear here.</p>
+                <p className="muted">Run Garden lists your completed sessions here.</p>
               ) : (
                 <ChartFrame
                   title="Training time per week"

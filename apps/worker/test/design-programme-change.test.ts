@@ -415,7 +415,7 @@ describe("approving a programme change", () => {
     const { id } = await proposed(p, { days: ["Tue", "Thu"] });
     await db.update(programs).set({ config: adaptiveConfigSchema.parse({ weeklyGoal: 2, preferredDays: [4, 5], placementWeeksAhead: 2 }) }).where(eq(programs.id, p));
     const { answers } = await approveAll(id);
-    expect(answers.at(-1)!.refused).toEqual([{ opId: programmeChangeId(p), error: "stale", why: "Its settings changed since this was suggested: ask the coach again." }]);
+    expect(answers.at(-1)!.refused).toEqual([{ opId: programmeChangeId(p), error: "stale", why: "Its settings were changed since this was suggested: ask the coach again." }]);
     expect((await configOf(p)).preferredDays).toEqual([4, 5]);
 
     // Its settings already the change's (the write landed, the request died before its outcome did): not stale.

@@ -155,7 +155,7 @@ describe("the opening, its chips and the weekly review (review A MAJOR-1r)", () 
       id: "act-1", userId: w.userId, startTime: `${T}T14:00:00Z`, startTimeLocal: `${T}T06:00:00`, sport: "run", durationSeconds: 5440, distanceMeters: 16_000, avgPaceSecPerKm: 340,
       telemetry: { hrZones: [{ lo: 100, hi: 120, seconds: 600 }, { lo: 120, hi: 140, seconds: 4840 }] }, completionMatchId: null, sourceMergeConfidence: 1, createdAt: NOW, updatedAt: NOW,
     } as typeof schema.activities.$inferInsert);
-    await w.db.insert(schema.coachReads).values({ id: newId(), userId: w.userId, activityId: "act-1", status: "done", attempt: 1, nextAttemptAt: NOW, glance: "HR drifted 6% late — fueling, not fitness.", body: "Body.", flags: [], createdAt: NOW });
+    await w.db.insert(schema.coachReads).values({ id: newId(), userId: w.userId, activityId: "act-1", status: "done", attempt: 1, nextAttemptAt: NOW, glance: "6% HR drift late — fueling, not fitness.", body: "Body.", flags: [], createdAt: NOW });
   }
 
   it("the phone reads kinds, ids, days and the app's labels — never the line, a chip's words or the review; the laptop still does", async () => {
@@ -170,7 +170,7 @@ describe("the opening, its chips and the weekly review (review A MAJOR-1r)", () 
     // Then the session the coach read.
     const seen = `?seen=review:${lastWeekStart}`;
     const laptopSession = await w.call("GET", `/api/coach/nudges${seen}`);
-    expect(laptopSession.text).toContain("HR drifted 6% late");
+    expect(laptopSession.text).toContain("6% HR drift late");
     expect(laptopSession.text).toContain("16 km");
     const session = await device("GET", `/api/coach/nudges${seen}`);
     expect(leaks(session)).toEqual([]);

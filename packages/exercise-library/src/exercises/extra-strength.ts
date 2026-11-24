@@ -425,7 +425,7 @@ export const EXTRA_STRENGTH = defineExercises([
         "Sit tall and row the elbows back until the hands reach the lower ribs.",
         "Press the feet forward into the towel so nothing moves.",
         "Hold at about half effort, squeezing the shoulder blades together and down.",
-        "Relax slowly when the timer ends."
+        "Relax slowly when the timer is done."
       ],
       focus: ["Steady, moderate effort — never a max pull.", "Shoulders down, away from the ears."],
       mistakes: ["Leaning back to pull harder.", "Shrugging.", "Holding the breath."],

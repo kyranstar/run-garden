@@ -101,7 +101,7 @@ export async function readYoutube(tabs: YoutubeTabs, id: string, deps: YoutubeRe
   try {
     return await Promise.race([work(), new Promise<YoutubeRead>((resolve) => (timer = setTimeout(() => resolve(TOO_LONG), cap)))]);
   } catch {
-    return { ok: false, code: "unknown", message: "The YouTube tab closed" };
+    return { ok: false, code: "unknown", message: "The YouTube tab was closed" };
   } finally {
     clearTimeout(timer);
     if (tab !== null) await tabs.close(tab).catch(() => undefined);

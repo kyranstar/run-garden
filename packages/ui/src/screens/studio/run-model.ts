@@ -404,7 +404,7 @@ const QUIET_KEYS = new Set([
 const KEY_WORDS: Readonly<Record<string, string>> = {
   doc: "Workout",
   target: "For",
-  changeNote: "What changed",
+  changeNote: "What the coach changed",
   query: "Searched for",
   date: "Day",
   mustFix: "Must fix",
@@ -688,7 +688,7 @@ export function detailOf(line: RunLine): DetailSection[] {
     }
     // A review's scores come whole, the cap on top of them.
     const cap = DETAIL_ROWS_MAX + (scores ? Object.keys(scores).length : 0);
-    if (back.length > 0) out.push({ title: "Came back", rows: back.slice(0, cap) });
+    if (back.length > 0) out.push({ title: "Results", rows: back.slice(0, cap) });
   }
   return out;
 }
@@ -806,18 +806,18 @@ export function failureOf(run: Pick<CoachRunDto, "status" | "error">, o: { propo
 
 function failureWords(run: Pick<CoachRunDto, "status" | "error">): Failure | null {
   if (run.status === "finished" || run.status === "cancelled" || !OVER_STATUSES.includes(run.status)) return null;
-  if (run.status === "expired") return { what: "This design ran out of time.", next: "Start a new one when you're ready.", credits: false };
+  if (run.status === "expired") return { what: "The coach ran out of time on this design.", next: "Start a new one when you're ready.", credits: false };
   switch (run.error) {
     case "gateway_402":
       return { what: "The AI account is out of credits.", next: "The coach can design again once credits are added.", credits: true };
     case "weekly_cap":
       return { what: "This week's AI budget is used up.", next: "The coach can design again next week.", credits: false };
     case "run_ceiling":
-      return { what: "This design reached its spending limit.", next: "Start a new one when you're ready.", credits: false };
+      return { what: "The coach stopped this design at its spending limit.", next: "Start a new one when you're ready.", credits: false };
     case "step_cap":
-      return { what: "This design reached its step limit.", next: "Start a new one when you're ready.", credits: false };
+      return { what: "The coach stopped this design at its step limit.", next: "Start a new one when you're ready.", credits: false };
     case "state_cap":
-      return { what: "This design grew too long to continue.", next: "Try a shorter request.", credits: false };
+      return { what: "This design was too long for the coach to continue.", next: "Try a shorter request.", credits: false };
     case "no_key":
       return { what: "This server has no AI key, so the coach can't design here.", next: null, credits: false };
     case "refusal":
@@ -827,7 +827,7 @@ function failureWords(run: Pick<CoachRunDto, "status" | "error">): Failure | nul
     case "internal":
     case "bad_state":
     case "kept_stopping":
-      return { what: "Something went wrong inside the coach.", next: "Try again in a while.", credits: false };
+      return { what: "The coach hit an error.", next: "Try again in a while.", credits: false };
     default:
       // A rejected call answers with the gateway's own reason.
       return { what: "The AI service refused the request.", next: "Try again in a while.", credits: false };
@@ -863,15 +863,15 @@ export function appliedChangeLine(kind: DesignChangeLineDto["kind"], before: Pic
 export function refusalWords(r: { error: string; cause?: string; why?: string }): string {
   switch (r.error) {
     case "past_date":
-      return "Its day has passed.";
+      return "Its day is past.";
     case "past_time":
       // A time today that has gone by since the coach chose it (fix wave 3B, Part S's B-I1).
-      return "That time has passed.";
+      return "That time is past.";
     case "no_time_today":
       // No slot left before midnight (the re-review).
       return "There's no time left today.";
     case "stale_revision":
-      return "That workout changed after the coach read it.";
+      return "That workout was changed after the coach read it.";
     case "not_found":
       return "That workout isn't on your plan any more.";
     case "invalid_doc":
@@ -879,12 +879,12 @@ export function refusalWords(r: { error: string; cause?: string; why?: string })
     case "run_unsupported":
       return "A run can't be added this way yet.";
     case "restore_in_progress":
-      return "A restore is running — try again once it finishes.";
+      return "A restore is running — try again once it's done.";
     case "race":
       return "A race day stays as it is.";
     // A length re-timed by the rule whose session changed since its card was drawn (review-L): the server's why follows.
     case "changed_since_suggested":
-      return "This session changed since the coach suggested it — ask again.";
+      return "This session was changed since the coach suggested it — ask again.";
     case "not_editable":
       // The server's why for a cause is the table's words (`REVISABILITY_WORDS`); the stored causes of proposals
       // decided before the table (completed, skipped, missed) keep their own.
@@ -905,7 +905,7 @@ export function refusalWords(r: { error: string; cause?: string; why?: string })
         case "resolved":
           return r.why?.trim() || "It's already done.";
         default:
-          return "It can't change now.";
+          return "It can't be changed now.";
       }
     default:
       return "The plan couldn't take it.";

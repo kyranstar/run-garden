@@ -815,11 +815,11 @@ function extractEvent(
     const missing = out.keptEarlier.missing;
     summary = missing.length
       ? `Read ${n} move${n === 1 ? "" : "s"} again, but ${listWords(missing)} ${missing.length === 1 ? "isn't" : "aren't"} among them — the earlier reading stays`
-      : `Read ${n} move${n === 1 ? "" : "s"} again, but they don't line up with the moves it had — the earlier reading stays`;
+      : `Read ${n} move${n === 1 ? "" : "s"} again, but they don't match the moves it had — the earlier reading stays`;
   } else if ("extraction" in out) {
     const n = out.extraction.moves.length;
     summary = `Read ${n} move${n === 1 ? "" : "s"} (${KIND_WORDS[out.extraction.kind]})`;
-    if (out.reread) summary = `${summary} — read again, lined up with the ${out.reread.kept} move${out.reread.kept === 1 ? "" : "s"} it had`;
+    if (out.reread) summary = `${summary} — read again, matched to the ${out.reread.kept} move${out.reread.kept === 1 ? "" : "s"} it had`;
     // A video's reading says whether it was watched (§5.4).
     if (call?.videoRefused) summary = `${summary} — the gateway wouldn't take the video; it was read from its words`;
     else if (call?.watched === false) summary = `${summary} — from the transcript (over 20 minutes)`;

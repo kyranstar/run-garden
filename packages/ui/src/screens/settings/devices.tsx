@@ -121,7 +121,7 @@ export const STEP_DOWNS: Readonly<Record<string, { button: string; line: string 
 };
 
 /** Renew's button, and the one line it says before anything is sent (in the grant's style). */
-export const RENEW = { button: "Renew", line: "It will keep working for 30 more days from now. Nothing else changes." } as const;
+export const RENEW = { button: "Renew", line: "It will keep working for 30 more days from now. Nothing else is changed." } as const;
 
 /**
  * Calendar days until an active phone's expiry, on the owner's clock (`timeZone`, the account's; the laptop's own when
@@ -131,10 +131,10 @@ export function daysLeft(iso: string, timeZone: string | null | undefined, now =
   return daysBetween(dateInZone(new Date(now), timeZone), dateInZone(new Date(iso), timeZone));
 }
 
-/** "Expires today", "Expires in 1 day", "Expires in 27 days". */
+/** "Valid until the end of today", "Valid for 1 more day", "Valid for 27 more days". */
 export function expiresIn(days: number): string {
-  if (days < 1) return "Expires today";
-  return days === 1 ? "Expires in 1 day" : `Expires in ${days} days`;
+  if (days < 1) return "Valid until the end of today";
+  return days === 1 ? "Valid for 1 more day" : `Valid for ${days} more days`;
 }
 
 function confirmRefusal(e: unknown): string {
@@ -149,8 +149,8 @@ function confirmRefusal(e: unknown): string {
 function scopeRefusal(e: unknown, step: "grant" | "reduce"): string {
   const body = e instanceof ApiError ? (e.body as { error?: string } | null) : null;
   // The phone moved on meanwhile (another tab changed it, or this list was old): the list, read again, shows it as it is.
-  if (body?.error === "not_next_scope" || body?.error === "not_previous_scope") return "That phone's access changed meanwhile. Here it is as it stands now.";
-  if (body?.error === "device_revoked" || body?.error === "device_expired") return "That phone was revoked or has expired: pair it again.";
+  if (body?.error === "not_next_scope" || body?.error === "not_previous_scope") return "That phone's access was changed meanwhile. Here it is as it stands now.";
+  if (body?.error === "device_revoked" || body?.error === "device_expired") return "That phone was revoked or its pairing is out of date: pair it again.";
   // The grant is 404 while device sign-in is off; the step-down answers whatever the switch, so its 404 is the phone gone.
   if (e instanceof ApiError && e.status === 404) return step === "grant" ? "Device sign-in is off, or that phone is no longer paired." : "That phone is no longer paired.";
   return "Couldn't change what that phone can do. Try again.";
@@ -159,7 +159,7 @@ function scopeRefusal(e: unknown, step: "grant" | "reduce"): string {
 /** Why a renew was refused, in words that say what to do. */
 function renewRefusal(e: unknown): string {
   const body = e instanceof ApiError ? (e.body as { error?: string } | null) : null;
-  if (body?.error === "device_revoked" || body?.error === "device_expired") return "That phone was revoked or has expired: pair it again.";
+  if (body?.error === "device_revoked" || body?.error === "device_expired") return "That phone was revoked or its pairing is out of date: pair it again.";
   // A restore holds every write (the worker's 423 `restore_in_progress`): said as the app says it elsewhere.
   if (e instanceof ApiError && e.status === 423) return "A restore is running — try again when it's done.";
   // Renew is 404 while device sign-in is off, as the grant is, and for a phone no longer paired.
@@ -324,14 +324,14 @@ export function DevicesSection({ timezone }: { timezone?: string | null } = {}) 
       {minted ? (
         <div className="stack">
           {expired ? (
-            <p className="muted">That code has expired. Pair again for a new one.</p>
+            <p className="muted">That code is out of date. Pair again for a new one.</p>
           ) : (
             <>
               <p className="muted">On your phone, enter this code. It works once.</p>
               <p className="pair-code" aria-label={`Pairing code ${minted.code.split("").join(" ")}`}>
                 {grouped(minted.code)}
               </p>
-              <small className="muted">Expires at {clockOf(minted.expiresAt)}</small>
+              <small className="muted">Valid until {clockOf(minted.expiresAt)}</small>
               {pairedCan ? <small className="muted">A phone paired now can {pairedCan}.</small> : null}
               {minted?.scope && PAIRING_NOTES[minted.scope] ? <small className="muted">{PAIRING_NOTES[minted.scope]}</small> : null}
               <small className="muted">{TIME_ZONE_NOTE}</small>

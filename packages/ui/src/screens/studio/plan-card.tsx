@@ -118,13 +118,13 @@ export const PLAN_WORDS: PlanCardWords = {
 
 /** A programme change's words (§8 §5): its sessions are moved, as the settings sheet's own save says. */
 export const PROGRAMME_WORDS: PlanCardWords = {
-  done: "Programme updated",
+  done: "Updated the programme",
   doing: "Moving your sessions…",
-  part: "Its settings are saved; some sessions are still to move.",
+  part: "Its settings are saved; some sessions are still to be moved.",
   inFlight: "It's being applied right now — Finish takes it on from there.",
   approve: "Approve",
   finish: "Finish",
-  unfinished: "Not all of its sessions moved yet — tap again to finish.",
+  unfinished: "Not all of its sessions have been moved yet — tap again to finish.",
   declined: "Not changed",
   superseded: "Replaced by a newer change",
   refused: "It couldn't be changed.",
@@ -135,7 +135,7 @@ export const PROGRAMME_WORDS: PlanCardWords = {
  * app closed) is finished by Approve; nothing of it is on Plan. A pin puts a move in the pool the programme plans from
  * (a core lift stays; other moves become eligible): it schedules nothing. */
 export const PINS_WORDS: PlanCardWords = {
-  done: "Programme's pool updated",
+  done: "Updated the programme's pool",
   doing: "Updating your programme's pool…",
   part: "It was interrupted — Finish saves it.",
   inFlight: "It's being saved right now — Finish takes it on from there.",
@@ -167,7 +167,7 @@ export const CORRECTIONS_WORDS: PlanCardWords = {
 /** The coach's changes to the athlete's objectives (audit fixes, E6): approved together, each one atomic write, done at
  * once; the board one tap away. */
 export const OBJECTIVES_WORDS: PlanCardWords = {
-  done: "Objectives updated",
+  done: "Updated your objectives",
   doing: "Updating your objectives…",
   part: "It was interrupted — Finish saves it.",
   inFlight: "It's being saved right now — Finish takes it on from there.",

@@ -72,8 +72,8 @@ function blockWeek(plan: { startDate: string; endDate: string }, today: string):
 function blockState(p: { status: CoachPlanDto["status"]; source?: CoachPlanDto["source"]; startDate: string; endDate: string }, today: string): string {
   if (p.status === "draft") return p.source === "studio" ? "Draft — not on your watch" : "Draft";
   const { into, total } = blockWeek(p, today);
-  if (p.source === "coros") return into === 0 ? `From COROS · starts ${formatShortDate(p.startDate)}` : `From COROS · week ${into} of ${total}`;
-  return into === 0 ? `Starts ${formatShortDate(p.startDate)}` : `Week ${into} of ${total} · ends ${formatShortDate(p.endDate)}`;
+  if (p.source === "coros") return into === 0 ? `From COROS · first day ${formatShortDate(p.startDate)}` : `From COROS · week ${into} of ${total}`;
+  return into === 0 ? `From ${formatShortDate(p.startDate)}` : `Week ${into} of ${total} · until ${formatShortDate(p.endDate)}`;
 }
 
 /** What a row says: its kind, and its state in a few plain words. */
@@ -94,9 +94,9 @@ export function lineRowState(line: TrainingLineDto, today: string): { kind: stri
   const idx = Math.max(0, line.phases.findIndex((p) => p.id === line.currentPhaseId));
   const phase = line.phases[idx]!;
   if (line.phases.length === 1) return { kind: `${line.name} plan`, state: blockState({ ...phase, source: "coach" }, today), goal };
-  if (today < line.startDate) return { kind: line.name, state: `Starts ${formatShortDate(line.startDate)}`, goal };
+  if (today < line.startDate) return { kind: line.name, state: `From ${formatShortDate(line.startDate)}`, goal };
   const { into, total } = blockWeek(phase, today);
-  const where = into === 0 ? `starts ${formatShortDate(phase.startDate)}` : `week ${into} of ${total}`;
+  const where = into === 0 ? `from ${formatShortDate(phase.startDate)}` : `week ${into} of ${total}`;
   return { kind: line.name, state: `Phase ${idx + 1} of ${line.phases.length} · ${phase.name} · ${where}`, goal };
 }
 

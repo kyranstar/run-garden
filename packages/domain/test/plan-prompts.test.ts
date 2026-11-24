@@ -148,8 +148,8 @@ describe("planPrompt with drafts on (plans with a purpose §4.2)", () => {
     expect(planPrompt(lifting({ draft: { kind: "over", outcome: "no_proposal" } }), today)).toStrictEqual({
       kind: "whats_next",
       label: "Plan what comes after my lifting plan",
-      request: `${WORDS} The coach's draft ended without a suggestion.`,
-      note: "The coach's draft ended without a suggestion.",
+      request: `${WORDS} The coach finished the draft without a suggestion.`,
+      note: "The coach finished the draft without a suggestion.",
     });
     expect(planPrompt(lifting({ draft: { kind: "over", outcome: "start_failed" } }), today)).toStrictEqual({
       kind: "whats_next",

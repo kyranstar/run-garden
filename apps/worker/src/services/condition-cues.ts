@@ -79,8 +79,8 @@ export interface CueAnswer {
 const NOT_CONNECTED = "Google Calendar isn't connected. Connect it in Settings, then try again.";
 const NO_CALENDAR = "No calendar is chosen for the app's events yet. Choose one in Settings, then try again.";
 const CANT_LOOK = "No calendar is chosen for the app's events, so the app can't look for cues on it. Choose one in Settings, then try again.";
-const BUSY = "Another change to these cues is still going. Try again in a moment.";
-const READ_FAILED = "Google Calendar didn't answer, so nothing changed. Try again.";
+const BUSY = "Another change to these cues is still in progress. Try again in a moment.";
+const READ_FAILED = "Google Calendar didn't answer, so nothing was changed. Try again.";
 
 const refusal = (status: CueAnswer["status"], error: string, message: string): CueAnswer => ({ status, body: { error, message } });
 

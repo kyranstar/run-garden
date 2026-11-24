@@ -74,15 +74,15 @@ export function MoveSheet({
           ? "Updating your watch"
           : "Your watch follows the plan"
         : res.corosSyncState === "synced"
-          ? "COROS synced"
+          ? "Sent to COROS"
           : res.corosSyncState === "syncing"
-            ? "Syncing to COROS"
+            ? "Sending to COROS"
             : res.corosSyncState === "waiting_for_device"
               ? "Waiting for COROS — connect in Settings"
               : res.corosSyncState === "calendar_only"
                 ? "In Calendar (watch not auto-updated)"
                 : "COROS needs attention";
-      setResult(`Moved to ${formatDayShort(vars.date)} · ${stateText}`);
+      setResult(`Moved ${workout.title} to ${formatDayShort(vars.date)} · ${stateText}`);
       void qc.invalidateQueries({ queryKey: ["today"] });
       void qc.invalidateQueries({ queryKey: ["plan"] });
       // Moved onto today: its copy goes on as the day's build once its check is answered (M1) — asked for, then the chain

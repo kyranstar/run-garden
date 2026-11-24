@@ -46,11 +46,11 @@ import type { ContentBlock, MessagesOk, MessagesRequest, MessagesResult } from "
 import type { PlanChangeOp } from "../src/services/proposal-kinds.js";
 import { placeSlots, slotId } from "../src/services/program-slots.js";
 import { makeTestDb, makeTestUser, untilDone } from "./helpers.js";
+import { SAY_WHO_CHANGES } from "../src/services/change-voice.js";
 
 /** The main block's rules for dates and for who makes a change (design-prompt-dates-truth.test.ts holds them too). */
 const DATES_TRUTH_LINE =
   "A card's computed lines (Next, Not …, Taken off) and read_plans' heldBack are the truth about a plan's dates: never contradict them or guess past them; explain with the reason they give, or say you don't know.";
-const WHO_LINE = "Say who makes a change (\"I'll move it to Mondays\", \"Fridays will be taken off\"), never as if a thing changed itself (\"Reading moves to 4:00\", \"Fridays come off\").";
 
 const env = { APP_URL: "https://app.test", FIXTURE_MODE: "0", AI_DEFAULT_ENABLED: "1" } as Env;
 const RACE = "2026-12-12";
@@ -142,8 +142,8 @@ function askCoach() {
       }
       // The card's lines are the truth: its Next line, and each held-back date's own words.
       const res = lastResult(req, "change_plan")!.data;
-      const next = (res.lines as string[]).find((l) => l.startsWith("Next "))!;
-      const held = ((res.heldBack ?? []) as Array<{ line: string }>).map((h) => h.line);
+      const next = (res.lines as Array<{ text: string }>).map((l) => l.text).find((l) => l.startsWith("Next "))!;
+      const held = ((res.heldBack ?? []) as Array<{ line: { text: string } }>).map((h) => h.line.text);
       reply = [`TRE will be every second Monday from today. ${next}.`, ...held.map((l) => `${l}.`)].join(" ");
       return turn([use("finish", { summary: reply })], reply);
     },
@@ -223,7 +223,8 @@ describe("today's exchange as it was: a race holds TRE back (R1.6's reading)", (
     const ask = askCoach();
     expect(await drive(first, ask.deps, ASKED)).toBe("finished");
     // The rule the model works by.
-    expect(ask.requests[0]!.system.map((b) => b.text).join("\n")).toContain(`${DATES_TRUTH_LINE} ${WHO_LINE}`);
+    expect(ask.requests[0]!.system.map((b) => b.text).join("\n")).toContain(DATES_TRUTH_LINE);
+    expect(ask.requests[0]!.system.map((b) => b.text).join("\n")).toContain(SAY_WHO_CHANGES);
     // change_plan's answer: the card's lines, and 7 Dec with its reason code and words.
     const told = lastResult(ask.requests.at(-1)!, "change_plan")!.data;
     expect(told.lines).toEqual([
@@ -232,8 +233,8 @@ describe("today's exchange as it was: a race holds TRE back (R1.6's reading)", (
       "Next TRE Mon 23 Nov, then Mon 21 Dec",
       "Not Mon 7 Dec: the week before your 10K time trial is kept quiet",
       "Taken off: Fri 27 Nov · Mon 30 Nov · Fri 4 Dec",
-    ]);
-    expect(told.heldBack).toEqual([{ date: "2026-12-07", reason: "race_quiet", line: "Not Mon 7 Dec: the week before your 10K time trial is kept quiet" }]);
+    ].map((text) => ({ untrusted: true, text })));
+    expect(told.heldBack).toEqual([{ date: "2026-12-07", reason: "race_quiet", line: { untrusted: true, text: "Not Mon 7 Dec: the week before your 10K time trial is kept quiet" } }]);
     expect(ask.reply()).toBe("TRE will be every second Monday from today. Next TRE Mon 23 Nov, then Mon 21 Dec. Not Mon 7 Dec: the week before your 10K time trial is kept quiet.");
     await approveCard(first, ASKED);
     expect(await liveDates()).toEqual([MON23]);
@@ -262,7 +263,7 @@ describe("the same exchange with R1.7: TRE carries no training load, so the race
     const ask = askCoach();
     expect(await drive(first, ask.deps, ASKED)).toBe("finished");
     const told = lastResult(ask.requests.at(-1)!, "change_plan")!.data;
-    expect(told.lines).toContain("Next TRE Mon 23 Nov, then Mon 7 Dec");
+    expect(told.lines).toContainEqual({ untrusted: true, text: "Next TRE Mon 23 Nov, then Mon 7 Dec" });
     expect(told.heldBack).toBeUndefined();
     await approveCard(first, ASKED);
     expect(await liveDates()).toEqual([MON23, "2026-12-07"]);

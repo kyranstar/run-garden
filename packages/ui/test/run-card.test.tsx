@@ -58,7 +58,7 @@ describe("RunSteps", () => {
     expect(html).toContain("Repeat 3 times");
     expect(html).toContain("Cool-down");
     expect(html).toContain("53 min · 9.6 km");
-    expect(html).toContain("Goes to your watch when you approve");
+    expect(html).toContain("Sent to your watch when you approve");
     // The whys, one tap down.
     expect(html).not.toContain("Comfortably hard.");
     expect(renderToStaticMarkup(createElement(RunSteps, { run: RUN, units: "km", open: true, decided: false }))).toContain("Comfortably hard.");
@@ -112,7 +112,7 @@ it("the suggestion's card shows a run's steps on its face, in the athlete's unit
   const text = (document.body.textContent ?? "").replace(/\s+/g, " ");
   expect(text).toContain("8 min · Tempo · 8:01–8:25 /mi");
   expect(text).toContain("on your watch as 13 min");
-  expect(text).toContain("Goes to your watch when you approve");
+  expect(text).toContain("Sent to your watch when you approve");
   // The run's steps stand in for a workout's move list: never "Run" four times.
   expect(text).not.toContain("Run Run");
   expect(document.querySelector("a.coach-pc-edit")).toBeNull();
@@ -169,6 +169,6 @@ describe("a run step on the v2 wire, in words (§8 phase 2)", () => {
   it("a distance that goes as a distance is said as one — never 'on your watch as' a time", () => {
     const step = { role: "cooldown" as const, effort: "easy", seconds: 758, meters: 2000, pace: { fastSecPerKm: 349, slowSecPerKm: 409 }, asked: false, why: null, asDistance: true };
     expect(runStepWords(step, "km")).toBe("2 km · Easy · 5:49–6:49 /km");
-    expect(RUN_WATCH_LINES.no_pace).toBe("Goes to your watch when you approve, with no pace targets until your threshold pace is known");
+    expect(RUN_WATCH_LINES.no_pace).toBe("Sent to your watch when you approve, with no pace targets until your threshold pace is known");
   });
 });

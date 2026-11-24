@@ -36,7 +36,7 @@ const OPEN: OpenSavesBatchDto = {
   id: "b1",
   counts: { new: 9, linked: 4 },
   groups: [{ group: "hip", count: 5 }, { group: "neck", count: 4 }],
-  line: "Nine new moves came in from your saves: 5 hip and 4 neck. Want me to fit them into the week, or choose first?",
+  line: "Run Garden found nine new moves in your saves: 5 hip and 4 neck. Want me to fit them into the week, or choose first?",
   fitting: false,
 };
 

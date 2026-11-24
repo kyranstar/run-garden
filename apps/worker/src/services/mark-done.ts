@@ -67,15 +67,15 @@ const MARKABLE = ["scheduled", "unresolved", "missed"];
 
 /** Why it's refused, in words the sheet says as they are. */
 const WHY = {
-  not_a_course_session: "Only a course's own session can be marked done. This one completes the usual way.",
+  not_a_course_session: "Only a course's own session can be marked done. This one is completed the usual way.",
   under_way: "It's under way. Finish it or discard it first.",
   saved: "It's been played and saved, so it stays as it is.",
   matched: "It's linked to an activity, and that's what says it's done.",
   completed_another_way: "It was completed another way, so it stays done.",
   skipped: "It's skipped. Un-skip it first.",
-  ahead: "Its day hasn't come yet.",
+  ahead: "Its day is still ahead.",
   too_long_ago: "It's more than a week back, so it stays as it is.",
-  changed: "It changed just now. Try again.",
+  changed: "It was changed just now. Try again.",
 } as const;
 
 export type MarkDoneAnswer =

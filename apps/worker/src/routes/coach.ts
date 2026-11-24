@@ -124,7 +124,7 @@ export async function sweepStaleQuestions(db: Db, userId: string, now: string): 
     );
   for (const q of stale) {
     await db.update(coachQuestions).set({ answeredAt: now }).where(eq(coachQuestions.id, q.id));
-    await receipt(db, userId, `Question expired — ask me anytime: ${q.body}`);
+    await receipt(db, userId, `This question is out of date — ask me anytime: ${q.body}`);
   }
   return stale.length;
 }
@@ -181,7 +181,7 @@ export async function sweepExpiredProposals(db: Db, userId: string, today: strin
     expired += 1;
     if (Array.isArray(p.ops) && p.ops.some((o) => isMovePinsOp(o) && !!o.batchId)) fits.push(p.id);
     if (claims.replayFrom !== null) await recordReplayFrom(db, userId, claims.replayFrom).catch(() => undefined);
-    if (p.status === "pending") await receipt(db, userId, `Expired — the moment passed: ${p.title}`, p.id);
+    if (p.status === "pending") await receipt(db, userId, `Out of date — its moment is past: ${p.title}`, p.id);
   }
   // Never an error once the expiries are written: past FIT_STARTED_TTL_MS a fit reads as over anyway.
   await releaseFitStarts(db, userId, fits).catch(() => undefined);
@@ -1421,6 +1421,6 @@ export async function sweepUserProposals(db: Db, userId: string, timezone: strin
     );
   for (const m of lapsed) {
     await db.update(coachMemory).set({ active: false }).where(eq(coachMemory.id, m.id));
-    await receipt(db, userId, `Note expired: ${m.body}`);
+    await receipt(db, userId, `Note past its date: ${m.body}`);
   }
 }

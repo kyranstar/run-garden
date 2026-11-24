@@ -18,7 +18,7 @@ import type { PlanCardWords } from "./plan-card.js";
 
 /** A plan change's words: one write, done at once; nothing of it is on a screen of its own but the plan's sheet. */
 export const PLAN_CHANGE_WORDS: PlanCardWords = {
-  done: "Plan updated",
+  done: "Updated the plan",
   doing: "Updating your plan…",
   part: "It was interrupted — Finish saves it.",
   inFlight: "It's being saved right now — Finish takes it on from there.",

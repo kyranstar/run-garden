@@ -98,7 +98,7 @@ const C = "18:05";
 const D = "21:30";
 
 const NOT_CONNECTED = "Google Calendar isn't connected. Connect it in Settings, then try again.";
-const READ_FAILED = "Google Calendar didn't answer, so nothing changed. Try again.";
+const READ_FAILED = "Google Calendar didn't answer, so nothing was changed. Try again.";
 const DESCRIPTION = "Run Garden's daytime cue for TMJ. To stop it, delete this event and all its repeats.";
 
 // ── The account ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -586,7 +586,7 @@ describe("PUT /api/conditions/:profileId/cues", () => {
     google.fail("GET", 1, "500");
     expect(await put([A])).toEqual({
       status: 502,
-      body: { error: "calendar_failed", done: false, message: "Google Calendar didn't answer, so nothing changed. Try again.", cues: cues([]) },
+      body: { error: "calendar_failed", done: false, message: "Google Calendar didn't answer, so nothing was changed. Try again.", cues: cues([]) },
     });
     expect(google.writes()).toEqual([]);
     expect(await stored()).toBeUndefined();
@@ -686,7 +686,7 @@ describe("refusals, in plain words, before any call", () => {
     expect(await claimUserLock(db, userId, CUE_LOCK)).not.toBeNull();
     expect(await put([A])).toEqual({
       status: 409,
-      body: { error: "cues_busy", message: "Another change to these cues is still going. Try again in a moment." },
+      body: { error: "cues_busy", message: "Another change to these cues is still in progress. Try again in a moment." },
     });
     expect(google.fetches).toBe(0);
   });

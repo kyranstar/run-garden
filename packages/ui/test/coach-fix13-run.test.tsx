@@ -55,12 +55,12 @@ describe("a stop on a run that proposed (R3)", () => {
   });
 
   it("the other limits with a suggestion: what stopped, and no advice to start again — the card is the answer", () => {
-    expect(failureOf({ status: "stopped_cap", error: "step_cap" }, { proposed: true })).toEqual({ what: "This design reached its step limit.", next: null, credits: false });
-    expect(failureOf({ status: "stopped_cap", error: "run_ceiling" }, { proposed: true })).toEqual({ what: "This design reached its spending limit.", next: null, credits: false });
+    expect(failureOf({ status: "stopped_cap", error: "step_cap" }, { proposed: true })).toEqual({ what: "The coach stopped this design at its step limit.", next: null, credits: false });
+    expect(failureOf({ status: "stopped_cap", error: "run_ceiling" }, { proposed: true })).toEqual({ what: "The coach stopped this design at its spending limit.", next: null, credits: false });
   });
 
   it("nothing proposed: the stop as before", () => {
-    expect(failureOf({ status: "stopped_cap", error: "state_cap" })).toEqual({ what: "This design grew too long to continue.", next: "Try a shorter request.", credits: false });
+    expect(failureOf({ status: "stopped_cap", error: "state_cap" })).toEqual({ what: "This design was too long for the coach to continue.", next: "Try a shorter request.", credits: false });
     expect(failureOf({ status: "stopped_cap", error: "state_cap" }, { proposed: false })!.next).toBe("Try a shorter request.");
     // The week's cap says when the coach can design again, proposed or not.
     expect(failureOf({ status: "stopped_cap", error: "weekly_cap" }, { proposed: true })!.next).toBe("The coach can design again next week.");
@@ -120,7 +120,7 @@ describe("a refused call's Why not, in plain words (M1)", () => {
   };
 
   it("a field past its ceiling (the server's teachable words): the field, too long", () => {
-    expect(whyOf({ error: "invalid_input", refusal: { error: "invalid_input", why: "changeNote is 1,410 characters; at most 300 — about 45 words" } })).toBe("What changed: too long");
+    expect(whyOf({ error: "invalid_input", refusal: { error: "invalid_input", why: "changeNote is 1,410 characters; at most 300 — about 45 words" } })).toBe("What the coach changed: too long");
     expect(whyOf({ error: "invalid_input", refusal: { error: "invalid_input", why: "summary is 900 characters; at most 200 — about 30 words; questions.0.why is 700 characters; at most 160 — about 25 words" } })).toBe(
       "Summary: too long · Why: too long",
     );

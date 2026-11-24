@@ -238,7 +238,7 @@ describe("a designed suggestion's card", () => {
     mount();
     await until(() => !!button("Approve"), "Approve");
     await click(button("Approve"), "Approve");
-    await until(() => text().includes("This suggestion changed meanwhile"), "the line");
+    await until(() => text().includes("This suggestion was changed meanwhile"), "the line");
     expect(posts(calls, "approve")).toHaveLength(2);
   });
 
@@ -263,7 +263,7 @@ describe("a designed suggestion's card", () => {
     await until(() => text().includes("On your plan for Thu 6 PM"), "the applied line");
     const link = [...document.querySelectorAll<HTMLAnchorElement>("a")].find((a) => a.textContent === "On your plan for Thu 6 PM");
     expect(link?.getAttribute("href")).toBe("/plan?week=2026-10-12&workout=w-9");
-    expect(text()).toContain("Not added: Its day has passed.");
+    expect(text()).toContain("Not added: Its day is past.");
     expect(text()).not.toContain("Wed 14 Oct has passed.");
     expect(text()).toContain("Not added: The day doesn't allow it now: tuck jumps are closed today.");
     expect(text()).not.toContain("The day now refuses it");
@@ -566,18 +566,18 @@ describe("fix wave 3B: the workout's line (M1, M2, M3, M7, M8, M10)", () => {
     expect(document.querySelector(".coach-pc-outcome")!.textContent).toBe("✓ On your plan for Thu 6 PM (your version)");
   });
 
-  it("a time today that has passed since (past_time): 'That time has passed.' — still open, to approve on another time or decline", async () => {
+  it("a time today that has passed since (past_time): 'That time is past.' — still open, to approve on another time or decline", async () => {
     serve({ reads: [pending([line("op-a", { outcome: { status: "refused", at: "", error: "past_time", why: "18:00 today has passed." } })], [], "pending")] });
     mount();
-    await until(() => text().includes("Not added: That time has passed."), "the refusal");
+    await until(() => text().includes("Not added: That time is past."), "the refusal");
     expect(text()).not.toContain("18:00 today has passed.");
     expect(button("Approve")).not.toBeNull();
   });
 
-  it("a time the approve would refuse (timePassed): never shown as if it stood — 'That time has passed — pick another', and Edit", async () => {
+  it("a time the approve would refuse (timePassed): never shown as if it stood — 'That time is past — pick another', and Edit", async () => {
     serve({ reads: [pending([line("op-a", { time: "08:00", timePassed: true }), line("op-b", { date: "2026-10-16", time: "09:00" })])] });
     mount();
-    await until(() => text().includes("That time has passed — pick another"), "the line");
+    await until(() => text().includes("That time is past — pick another"), "the line");
     const items = [...document.querySelectorAll<HTMLElement>("li.coach-pc-item")];
     const passed = items.find((li) => li.textContent?.includes("Workout op-a"))!;
     expect(passed.querySelector(".coach-pc-facts")!.textContent).toMatch(/^Thu · 24 min/);

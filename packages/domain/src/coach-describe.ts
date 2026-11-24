@@ -288,7 +288,7 @@ export function describeOps(ops: CoachOp[], planned?: ReadonlyMap<string, Planne
           date: op.toDate,
           summary: what,
           was: from?.date && from.date !== op.toDate ? dayLabel(from.date) : null,
-          change: from?.date ? null : "moved from its planned day",
+          change: from?.date ? null : "to be moved from its planned day",
           detail: [],
           kind: op.kind,
         });
@@ -301,9 +301,9 @@ export function describeOps(ops: CoachOp[], planned?: ReadonlyMap<string, Planne
         ] as const) {
           lines.push({
             date: day,
-            summary: `Swaps days with ${dayLabel(other)}`,
+            summary: `Swap with ${dayLabel(other)}`,
           was: null,
-            change: `this day's session and ${dayLabel(other)}'s trade places`,
+            change: `this day's session and ${dayLabel(other)}'s will be swapped`,
             detail: [],
             kind: op.kind,
           });
@@ -355,7 +355,7 @@ export function describeOps(ops: CoachOp[], planned?: ReadonlyMap<string, Planne
       case "firmUp": {
         lines.push({
           date: op.weekStart,
-          summary: `Week of ${dayLabel(op.weekStart)} — sketch becomes real sessions`,
+          summary: `Week of ${dayLabel(op.weekStart)} — sketch filled in with real sessions`,
           was: null,
           change: null,
           detail: [],
@@ -417,12 +417,12 @@ export function describeOps(ops: CoachOp[], planned?: ReadonlyMap<string, Planne
           summary:
             op.keep === "settings"
               ? "Your race day stands"
-              : "Your race day moves to the plan's race date",
+              : "Your race day will be moved to the plan's race date",
           was: null,
           change:
             op.keep === "settings"
-              ? "the plan's race-labelled session becomes a hard session"
-              : "the date in your settings changes to match the plan",
+              ? "the plan's race-labelled session is turned into a hard session"
+              : "the date in your settings is changed to match the plan",
           detail: [],
           kind: op.kind,
         });
@@ -456,7 +456,7 @@ export function describeOps(ops: CoachOp[], planned?: ReadonlyMap<string, Planne
         const was = planned?.get(op.workoutId);
         lines.push({
           date: was?.date ?? null,
-          summary: was?.summary ? `${was.summary} — back on` : "A skipped session goes back on the plan",
+          summary: was?.summary ? `${was.summary} — back on` : "A skipped session is put back on the plan",
           was: null,
           change: "counts again, as though it had never been skipped",
           detail: [],
@@ -486,7 +486,7 @@ export function describeOps(ops: CoachOp[], planned?: ReadonlyMap<string, Planne
           summary:
             (was?.summary
               ? `${was.summary} — ${op.durationMinutes} min`
-              : `A planned session becomes ${op.durationMinutes} min`) +
+              : `A planned session is changed to ${op.durationMinutes} min`) +
             (was?.onWatch ? " · watch unchanged" : ""),
           // The one fact this op changes, so it is the one `was` worth
           // showing — and only when it really differs.

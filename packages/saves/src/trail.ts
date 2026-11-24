@@ -34,7 +34,7 @@ export function failureWords(code: SaveErrorCode | string | null, raw: string | 
     case "youtube_login":
       return "Sign in to YouTube in Chrome";
     default:
-      return first ? `Something went wrong: ${first}` : "Something went wrong";
+      return first ? `Run Garden hit an error: ${first}` : "Run Garden hit an error";
   }
 }
 

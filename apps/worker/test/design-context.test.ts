@@ -816,7 +816,7 @@ describe("fix wave 13 — what the opening context gives, so the coach needn't f
   });
 
   it("D10: the conditions section says the app asks the check itself, so the coach doesn't remind", async () => {
-    expect((await build()).header).toContain("The app asks each profile's check itself when a session starts and when it ends: never remind the athlete to log it.");
+    expect((await build()).header).toContain("The app asks each profile's check itself at a session's start and at its end: never remind the athlete to log it.");
   });
 
   it("13b §1 / R9: every place with its gear in the profile block, gear no library move uses marked", async () => {

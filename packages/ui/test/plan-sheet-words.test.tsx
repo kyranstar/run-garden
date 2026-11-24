@@ -78,13 +78,13 @@ describe("the plan sheet's words", () => {
   it("says what the plan is for and how it ends, found by the plan's id", () => {
     mount(() => sheet("pl1", [block("pl1")]), [summary()], undefined, [block("pl1")]);
     expect(text(document.querySelector(".plan-words-purpose"))).toBe("Keep the habit going");
-    expect(text(document.querySelector(".plan-words-ending"))).toBe("Asks you when it ends");
+    expect(text(document.querySelector(".plan-words-ending"))).toBe("You'll be asked what's next at its end");
   });
 
   it("finds its plan by listedAs when the sheet is the list row's id, not the plan's", () => {
     mount(() => sheet("cp1", [plan]), [summary({ id: "pl9", listedAs: "cp1", onEnd: "continue" })], undefined, [plan]);
     expect(text(document.querySelector(".plan-words-purpose"))).toBe("Keep the habit going");
-    expect(text(document.querySelector(".plan-words-ending"))).toBe("Continues on its own");
+    expect(text(document.querySelector(".plan-words-ending"))).toBe("Extended at its end");
   });
 
   it("keeps the brief behind a tap: hidden until opened, hidden again when closed", () => {
@@ -102,7 +102,7 @@ describe("the plan sheet's words", () => {
   it("no purpose draws no purpose line (the ending still stands); no brief draws no disclosure", () => {
     mount(() => sheet("pl1", [block("pl1")]), [summary({ purpose: null, brief: null, onEnd: "finish" })], undefined, [block("pl1")]);
     expect(document.querySelector(".plan-words-purpose")).toBeNull();
-    expect(text(document.querySelector(".plan-words-ending"))).toBe("Ends when its sessions do");
+    expect(text(document.querySelector(".plan-words-ending"))).toBe("Finished after its last session");
     expect(findButton("How it works")).toBeUndefined();
   });
 
@@ -131,6 +131,6 @@ describe("the plan sheet's words", () => {
       [block("r1"), block("r2")],
     );
     expect(text(document.querySelector(".plan-words-purpose"))).toBe("Get back to running");
-    expect(text(document.querySelector(".plan-words-ending"))).toBe("Continues on its own");
+    expect(text(document.querySelector(".plan-words-ending"))).toBe("Extended at its end");
   });
 });

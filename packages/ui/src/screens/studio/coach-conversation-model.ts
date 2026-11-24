@@ -275,7 +275,7 @@ export function turnStopLine(status: CoachRunStatus, error: string | null = null
     case "cancelled":
       return "Cancelled.";
     case "expired":
-      return "This ran out of time.";
+      return "The coach ran out of time.";
     case "failed":
     case "stopped_cap": {
       const f = error ? failureOf({ status, error }) : null;

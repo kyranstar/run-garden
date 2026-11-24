@@ -214,7 +214,7 @@ export function makeDockController(deps: DockDeps) {
     set({
       link: out.openUrl,
       busy: null,
-      notice: out.kind === "opened" ? { text: "Opening Spotify. Come back and it will play.", tone: "info" } : { text: "No Spotify device is open.", tone: "warn" },
+      notice: out.kind === "opened" ? { text: "Opening Spotify. Come back and Run Garden will play it.", tone: "info" } : { text: "No Spotify device is open.", tone: "warn" },
     });
   }
 

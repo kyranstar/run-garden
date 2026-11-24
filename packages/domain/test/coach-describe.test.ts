@@ -295,8 +295,8 @@ describe("describeOps — every op kind is described", () => {
   it("describes both sides of a swap and both ends of a move", () => {
     const swap = describeOps([coachOpSchema.parse(SAMPLES.swap)]);
     expect(swap.map((l) => l.date)).toEqual(["2026-08-19", "2026-08-21"]);
-    expect(swap[0]!.summary).toBe("Swaps days with Fri 21 Aug");
-    expect(swap[1]!.summary).toBe("Swaps days with Wed 19 Aug");
+    expect(swap[0]!.summary).toBe("Swap with Fri 21 Aug");
+    expect(swap[1]!.summary).toBe("Swap with Wed 19 Aug");
 
     const planned = new Map<string, PlannedRef>([["w1", { date: "2026-08-18", summary: "Threshold 4×8" }]]);
     const move = describeOps([coachOpSchema.parse(SAMPLES.move)], planned);

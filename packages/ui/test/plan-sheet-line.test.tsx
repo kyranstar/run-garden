@@ -319,7 +319,7 @@ describe("a line's sheet lists its phases", () => {
     // Its current phase is open with its detail, and its heading says when it starts.
     expect(phaseEl("n1").classList.contains("is-current")).toBe(true);
     expect(text(phaseEl("n1"))).toContain("4 of 12 sessions done");
-    expect(heading("n1")).toContain("Starts Nov 2");
+    expect(heading("n1")).toContain("From Nov 2 to Nov 29");
     expect(heading("n1")).not.toContain("now");
     expect(heading("n2")).not.toContain("now");
   });
@@ -391,7 +391,7 @@ describe("Stop this plan", () => {
     act(() => button("Stop this plan…").click());
     const confirm = dialog("Stop this plan?");
     expect(confirm).not.toBeNull();
-    expect(text(confirm)).toContain("14 sessions leave your calendar.");
+    expect(text(confirm)).toContain("14 sessions will be taken off your calendar.");
     await act(async () => button("Stop the plan", confirm!).click());
     await flush();
     // One receipt a Stop: every phase but the last retires saying more follow; the last writes "Plan stopped".
@@ -408,7 +408,7 @@ describe("Stop this plan", () => {
     await flush();
     const said = document.querySelector<HTMLElement>(".line-stopped");
     expect(said).not.toBeNull();
-    expect(text(said)).toBe("Stopped. 14 sessions left your calendar.");
+    expect(text(said)).toBe("Stopped. 14 sessions were taken off your calendar.");
     expect(said!.getAttribute("role")).toBe("status");
     expect(document.activeElement).toBe(said);
     expect(focus.mock.contexts.includes(said!)).toBe(true);
@@ -468,7 +468,7 @@ describe("Stop this plan", () => {
     await act(async () => button("Stop the plan", dialog("Stop this plan?")!).click());
     await flush();
     expect(retire.mock.calls.slice(2)).toEqual([["r3", "last"]]);
-    expect(text(document.querySelector(".line-stopped"))).toBe("Stopped. 14 sessions left your calendar.");
+    expect(text(document.querySelector(".line-stopped"))).toBe("Stopped. 14 sessions were taken off your calendar.");
   });
 
   it("a refusal the server gives words to is said in them, and a plan gone is said so; a failure with no reason asks to try again", async () => {
@@ -536,7 +536,7 @@ describe("Stop this plan", () => {
   it("…and a line stopped before it started: its first phase no longer says when it starts", async () => {
     vi.spyOn(api, "coachPlanRetire").mockResolvedValue({ ok: true });
     mountSheet(mkLine([phase("n1", "First block", "2026-11-02", "2026-11-29", { futureSessions: 6 }), phase("n2", "Second block", "2026-11-30", "2026-12-27")]));
-    expect(heading("n1")).toContain("Starts Nov 2");
+    expect(heading("n1")).toContain("From Nov 2 to Nov 29");
     act(() => button("Stop this plan…").click());
     await act(async () => button("Stop the plan", dialog("Stop this plan?")!).click());
     await flush();
@@ -554,7 +554,7 @@ describe("Stop this plan", () => {
     await flush();
     expect(refresh).toHaveBeenCalledTimes(1);
     const confirm = dialog("Stop this plan?");
-    expect(text(confirm)).toContain("5 sessions leave your calendar.");
+    expect(text(confirm)).toContain("5 sessions will be taken off your calendar.");
     await act(async () => button("Stop the plan", confirm!).click());
     await flush();
     expect(retire.mock.calls).toEqual([["r3", "last"]]);
@@ -574,7 +574,7 @@ describe("Stop this plan", () => {
     act(() => button("Cancel", dialog("Stop this plan?")!).click());
     act(() => button("Stop this plan…").click());
     await flush();
-    expect(text(dialog("Stop this plan?"))).toContain("14 sessions leave your calendar.");
+    expect(text(dialog("Stop this plan?"))).toContain("14 sessions will be taken off your calendar.");
     await act(async () => button("Stop the plan", dialog("Stop this plan?")!).click());
     await flush();
     expect(retire.mock.calls).toEqual([["r2", "more"], ["r3", "last"], ["r3", "last"]]);
@@ -596,7 +596,7 @@ describe("Stop this plan", () => {
     await act(async () => answer({ ok: true }));
     await flush();
     expect(dialog("Stop this plan?")).toBeNull();
-    expect(text(document.querySelector(".line-stopped"))).toBe("Stopped. 14 sessions left your calendar.");
+    expect(text(document.querySelector(".line-stopped"))).toBe("Stopped. 14 sessions were taken off your calendar.");
   });
 
   it("a stop that failed part way, its confirm closed: the sheet says so and Finish stopping retires the rest (B4)", async () => {
@@ -613,13 +613,13 @@ describe("Stop this plan", () => {
     expect(dialog("Stop this plan?")).toBeNull();
     const left = document.querySelector(".line-stop-partial");
     expect(left?.getAttribute("role")).toBe("alert");
-    expect(text(left)).toContain("Only part of this plan stopped.");
+    expect(text(left)).toContain("Only part of this plan was stopped.");
     expect(text(left)).toContain("That didn't go through — try again.");
     await act(async () => button("Finish stopping", left!).click());
     await flush();
     expect(retire.mock.calls).toEqual([["r2", "more"], ["r3", "last"], ["r3", "last"]]);
     expect(document.querySelector(".line-stop-partial")).toBeNull();
-    expect(text(document.querySelector(".line-stopped"))).toBe("Stopped. 14 sessions left your calendar.");
+    expect(text(document.querySelector(".line-stopped"))).toBe("Stopped. 14 sessions were taken off your calendar.");
   });
 
   it("the sheet stays, saying so, when the stopped line leaves the plans read", async () => {
@@ -630,7 +630,7 @@ describe("Stop this plan", () => {
     await flush();
     // The page draws the sheet again from a read that no longer has the line.
     sheet.rerender([]);
-    expect(text(document.querySelector(".line-stopped"))).toBe("Stopped. 14 sessions left your calendar.");
+    expect(text(document.querySelector(".line-stopped"))).toBe("Stopped. 14 sessions were taken off your calendar.");
     expect(dialog("Running")).not.toBeNull();
   });
 });
@@ -676,12 +676,12 @@ describe("a one-phase line", () => {
     for (const kept of ["Extend", "Wind down", "Rename", "Change"]) expect(findButton(kept), kept).toBeDefined();
     expect(findButton("Retire…")).toBeUndefined();
     act(() => button("Stop this plan…").click());
-    expect(text(dialog("Stop this plan?"))).toContain("6 sessions leave your calendar.");
+    expect(text(dialog("Stop this plan?"))).toContain("6 sessions will be taken off your calendar.");
     await act(async () => button("Stop the plan", dialog("Stop this plan?")!).click());
     await flush();
     expect(retire.mock.calls).toEqual([["s1", "last"]]);
     expect(document.activeElement).toBe(document.querySelector(".line-stopped"));
-    expect(text(document.querySelector(".line-stopped"))).toBe("Stopped. 6 sessions left your calendar.");
+    expect(text(document.querySelector(".line-stopped"))).toBe("Stopped. 6 sessions were taken off your calendar.");
     // Stopped, it is read-only, and the race it was building to is not said.
     for (const gone of ["Stop this plan…", "Extend", "Wind down", "Rename", "Change"]) expect(findButton(gone), gone).toBeUndefined();
     expect(text(dialog("Autumn 10K"))).not.toContain("Race · ");
@@ -715,7 +715,7 @@ describe("a one-phase line", () => {
   it("one session says so in the singular", () => {
     mountSheet(mkLine([{ ...only, futureSessions: 1 }]));
     act(() => button("Stop this plan…").click());
-    expect(text(dialog("Stop this plan?"))).toContain("1 session leaves your calendar.");
+    expect(text(dialog("Stop this plan?"))).toContain("1 session will be taken off your calendar.");
   });
 
   it("ended, it is read-only", () => {
@@ -894,7 +894,7 @@ describe("the Plan routes a line's sheet", () => {
     act(() => button("Stop this plan…").click());
     await settle();
     const confirm = dialog("Stop this plan?");
-    expect(text(confirm)).toContain("5 sessions leave your calendar.");
+    expect(text(confirm)).toContain("5 sessions will be taken off your calendar.");
     await act(async () => button("Stop the plan", confirm!).click());
     await settle();
     expect(retire.mock.calls).toEqual([["r3", "last"]]);

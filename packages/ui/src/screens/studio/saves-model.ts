@@ -340,7 +340,7 @@ export function writeError(e: unknown): string {
       if (issues.length) return issues.join(" · ");
     }
     if (e.status === 422) return "That edit can't be saved.";
-    if (e.status === 409) return "That row has changed. Look again.";
+    if (e.status === 409) return "That row was changed. Look again.";
     return "Couldn't save that. Try again.";
   }
   return "That needs a connection.";

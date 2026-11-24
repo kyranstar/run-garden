@@ -19,7 +19,7 @@ interface Props {
 }
 
 /** The line a failed piece shows, before its reload. */
-export const brokenLine = (what = "the coach"): string => `Something went wrong showing ${what} —`;
+export const brokenLine = (what = "the coach"): string => `Run Garden couldn't show ${what} —`;
 
 export class CoachBoundary extends Component<Props, { error: Error | null }> {
   override state: { error: Error | null } = { error: null };

@@ -575,7 +575,7 @@ export const GROUND_META: Record<string, { name: string; cause: string; icon: Re
 };
 
 const GROUND_LOCKED_HINTS: Array<{ kind: string; hint: string }> = [
-  { kind: "stream", hint: "A long-run-led training block carves it when the garden next expands." },
+  { kind: "stream", hint: "A long-run-led training block carves it at the next expansion." },
   { kind: "terrace", hint: "A strength-led block builds it at the next expansion." },
   { kind: "glade", hint: "A yoga-led block clears it at the next expansion." },
 ];
@@ -592,7 +592,7 @@ export function GroundsShelf({ grounds }: { grounds: GroundEntry[] }) {
   return (
     <div className="wildlife-shelf">
       <div className="codex-sub" style={{ marginBottom: "var(--space-3)" }}>
-        Grounds — how the garden grew
+        Grounds — how you grew the garden
       </div>
       <div className="visitor-row">
         <div className="visitor-card" style={{ cursor: "default" }}>

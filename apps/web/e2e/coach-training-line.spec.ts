@@ -86,7 +86,7 @@ test("two abutting run blocks are one Running line: its row, its phases, Stop th
   await sheet.getByRole("button", { name: "Stop this plan…" }).first().click();
   const confirm = page.getByRole("dialog", { name: "Stop this plan?" });
   await expect(confirm).toBeVisible();
-  const asked = /(\d+) sessions leave your calendar\./.exec((await confirm.innerText()).replace(/\s+/g, " "));
+  const asked = /(\d+) sessions will be taken off your calendar\./.exec((await confirm.innerText()).replace(/\s+/g, " "));
   expect(asked, await confirm.innerText()).not.toBeNull();
   const n = Number(asked![1]);
   // Exactly what is still ahead in the two phases (the lever counts it from the rows); the whole second phase is.

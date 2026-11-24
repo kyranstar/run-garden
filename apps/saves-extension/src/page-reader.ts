@@ -135,7 +135,7 @@ function waitForLoad(tabId: number): Promise<void> {
     chrome.tabs.onUpdated.addListener(listener);
     chrome.tabs.get(tabId).then(
       (t) => t.status === "complete" && done(resolve),
-      () => done(() => reject(new ReaderError("The Instagram tab closed"))),
+      () => done(() => reject(new ReaderError("The Instagram tab was closed"))),
     );
   });
 }

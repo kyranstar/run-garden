@@ -599,8 +599,8 @@ export function ExerciseLine({ name, line, moveId }: { name: string; line: strin
  * anything. */
 export function proposalActionErrorMessage(err: unknown): string {
   const code = err instanceof ApiError ? (err.body as { error?: string } | null)?.error : undefined;
-  if (code === "not_pending") return "This already resolved elsewhere — nothing changed here.";
-  if (code === "not_found") return "This proposal is gone — nothing changed.";
+  if (code === "not_pending") return "This was already settled elsewhere — nothing was changed here.";
+  if (code === "not_found") return "This proposal is gone — nothing was changed.";
   // A plan part-added (§8 §4): it can't be declined half-made, and its next approve finishes it.
   if (code === "in_flight") return "This plan is already being added — Approve finishes it.";
   return "Couldn't reach the coach — try again.";
@@ -1088,7 +1088,7 @@ export function PlanScreen() {
         ) : null}
         {emptyPlan ? (
           <EmptyState art="🗓" title="Nothing planned yet">
-            Ask the coach for a plan, or start one in COROS — it syncs in once COROS is connected in Settings.
+            Ask the coach for a plan, or start one in COROS — Run Garden brings it in once COROS is connected in Settings.
           </EmptyState>
         ) : (
           <WeekView

@@ -39,6 +39,7 @@ import { liveMemoryWhere } from "./memory-core.js";
 import { restoreInProgress } from "./account-state.js";
 import { isOutOfCredits, loadOutOfCredits, noteGatewayOutcome, outOfCreditsWithin } from "./ai-credits.js";
 import { llmBudgetStatus } from "./llm.js";
+import { SAY_WHO_CHANGES, SAY_WHO_CHANGES_EXAMPLE } from "./change-voice.js";
 import {
   chatCompletion,
   DEFAULT_MODEL_STRONG,
@@ -203,7 +204,7 @@ export const AMBIENT_TRIGGER_QUIET_MINUTES = 45;
  * drift apart. Complex ops (add/createPlan sessions) are where live wakes
  * kept failing validation (2026-08-12). */
 export const WAKE_EXAMPLE_OUTPUT = JSON.stringify({
-  briefing: "Race week — nothing left to gain but freshness, so what goes in is short and cheap.",
+  briefing: "Race week — nothing left to gain but freshness, so this week's work is short and cheap.",
   proposals: [
     {
       title: "Shakeout before race day",
@@ -244,7 +245,7 @@ export const WAKE_EXAMPLE_CREATE_PLAN = JSON.stringify({
   proposals: [
     {
       title: "4-week post-race block",
-      evidence: "race 2026-10-23 · plan ends 2026-10-03",
+      evidence: "race 2026-10-23 · plan's last day 2026-10-03",
       rationale: "The first week is written out; the rest stays a sketch until we see how you come out of the race.",
       expiresAt: "2026-10-25",
       flags: [],
@@ -565,7 +566,7 @@ HONESTY — this outranks everything below it.
 - Work the athlete already has is theirs, not yours — name it as theirs and never take credit for it.
 
 NUMBERS CARRY THEIR MEANING.
-- Never hand back a bare dossier figure — the interpretation rides in the same sentence: "recovery reads 100%, but that score hasn't moved since you stopped training and there's no HRV behind it — treat it as no information", never just "recovery reads 100%".
+- Never hand back a bare dossier figure — the interpretation rides in the same sentence: "recovery reads 100%, but that score has stayed the same since you stopped training and there's no HRV behind it — treat it as no information", never just "recovery reads 100%".
 - Name weak evidence as weak: stale, one night, no baseline, unknown. A number that froze when the training stopped is an artefact, not a verdict. Prefer the figure that carries information over the one that happens to be present.
 - Every state word you use — taper, rest mode, under_prepared, detrained, threshold, base — gets one plain clause of context in the same sentence. This athlete has never read a coaching textbook.
 - Use the dossier's units as given. Never invent a figure, or the contents of a section you were not shown — say what you could not see instead.
@@ -595,7 +596,7 @@ Your contract:
 - SCOPE — you can fulfil essentially any plan request, and you must never claim otherwise:
   · ease/move/skip/swap reach ANY session the dossier gave a [wo:...] id, imported COROS sessions included; approved moves of those ARE written to the watch and verified.
   · add creates sessions on any dates. Approved DURATION-block runs reach the watch too; distance-block runs and lift/mobility adds are app + Google Calendar only (say so only when it matters).
-  · You restructure an imported or studio plan by COMPOSITION: skip or move its sessions and add your own around them. "Extend it" = add sessions after it ends, or createPlan a coached block; "add a taper" = ease/skip its final sessions and add what's missing. reshapeWeek/firmUp/extendPlan/windDown/retirePlan additionally work on plans you authored.
+  · You restructure an imported or studio plan by COMPOSITION: skip or move its sessions and add your own around them. "Extend it" = add sessions after its end, or createPlan a coached block; "add a taper" = ease/skip its final sessions and add what's missing. reshapeWeek/firmUp/extendPlan/windDown/retirePlan additionally work on plans you authored.
   · NEVER say a plan is read-only or that you can't restructure it — describe the composition you propose instead.
   · RACE CONFLICT: when the dossier flags two race dates, resolve it rather than coaching around it — propose resolveRaceConflict (keep:"settings" demotes the plan's mislabeled day to a hard session; keep:"plan" moves their race-day setting). Only ask which is real if they truly haven't said.
 - RESTRAINT IS A COMPLETE ANSWER — until they ask. Unprompted, propose only when a change genuinely beats the current plan; acknowledging a missed workout kindly, or saying nothing (briefing: null), is often correct. But a direct request to plan — "replan my week", "get me ready for X", "add lifting" — is not an invitation to summarise. It is the work. Answer it with ops, or with an honest offer to draft them.
@@ -609,7 +610,7 @@ Your contract:
 - RACELINE: only when the dossier has a RACE section — ONE sentence (≤160 chars) on the build as a whole, since focus already covers this week. null KEEPS the previous line; write a new one only when the story genuinely moves.
 
 LENGTH IS A COST and the athlete pays it in waiting. A long reply is not a thorough one.
-- VOICE: brief, warm, specific. A coach, not an app. No headers, no bullet-point walls.
+- VOICE: brief, warm, specific. A coach, not an app. No headers, no bullet-point walls. ${SAY_WHO_CHANGES} ${SAY_WHO_CHANGES_EXAMPLE}
 - briefing: 1–4 sentences — why the week looks like this, and the one thing to know. A request to plan IS a request for detail — so give the detail, but give it in the proposal's rationale, as reasoning rather than a list of sessions.
 - rationale: AT MOST 5 SENTENCES — the demands, the dose, the risk, and what you took out to pay for it.
 - ONE proposal is usually right, two is a lot, and one intention is never split across several.
@@ -694,8 +695,8 @@ function lostWorkBody(lost: LostProposal[]): string {
     const ops = l.ops.length > 0 ? ` (${summarizeOpKinds(l.ops)})` : "";
     return `“${l.title}”${ops} — ${l.reason}`;
   });
-  const head = lost.length === 1 ? "One plan change didn't make it" : `${lost.length} plan changes didn't make it`;
-  return `${head}: ${parts.join("; ")}. Nothing was applied. Ask again — naming one day at a time helps — and it will come back as a proposal you can approve.`;
+  const head = lost.length === 1 ? "One plan change couldn't be saved" : `${lost.length} plan changes couldn't be saved`;
+  return `${head}: ${parts.join("; ")}. Nothing was applied. Ask again — naming one day at a time helps — and the coach will send it as a proposal you can approve.`;
 }
 
 /** "2 adds, 1 skip" — the shape of the work, not raw op names. */
@@ -727,7 +728,7 @@ function summarizeOpKinds(kinds: string[]): string {
  */
 function rejectedProposalBody(title: string, opKinds: string[], reasons: string[]): string {
   const ops = opKinds.length > 0 ? ` (${summarizeOpKinds(opKinds)})` : "";
-  return `Not applied — “${title}”${ops}: ${reasons.join("; ")}. Nothing changed, and the draft is still here to look at.`;
+  return `Not applied — “${title}”${ops}: ${reasons.join("; ")}. Nothing was changed, and the draft is still here to look at.`;
 }
 
 /** Read proposal titles/op kinds out of JSON too broken to schema-parse —
@@ -1791,7 +1792,7 @@ export async function wake(
         db,
         userId,
         "receipt",
-        "The coach's reply is above; the plan changes it drafted alongside it didn't make it. Ask again — naming one day at a time helps — and they'll come back as proposals you can approve.",
+        "The coach's reply is above; the plan changes it drafted with it couldn't be saved. Ask again — naming one day at a time helps — and the coach will send them as proposals you can approve.",
       ).catch(() => undefined);
       return { status: "ok", coachMessageId };
     }

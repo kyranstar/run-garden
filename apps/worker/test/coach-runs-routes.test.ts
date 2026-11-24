@@ -515,7 +515,7 @@ describe("every request within the budget", () => {
     expect(step.body.status).toBe("stopped_cap");
     expect(raceFirstPromoteOf).toBeNull();
     expect(step.body.events.map((e: { summary: string }) => e.summary).slice(-2)).toEqual([
-      "This design grew too long to continue — the coach stopped.",
+      "This design was too long to continue, so the coach stopped.",
       "Suggested what had been reviewed before the stop.",
     ]);
     // Every tool ran (the room), then the run's write, the proposal read, its write (which lost to a late verdict), the
@@ -586,7 +586,7 @@ describe("every request within the budget", () => {
     expect(fetches).toBe(0);
     expect(raceFirstPromoteOf).toBeNull();
     expect(step.body.events.map((e: { summary: string }) => e.summary).slice(-2)).toEqual([
-      "This design grew too long to continue — the coach stopped.",
+      "This design was too long to continue, so the coach stopped.",
       "Suggested what had been reviewed before the stop.",
     ]);
     // The route's two, the tree, the claim, the standing read, every queued call (the room), the run's write, the

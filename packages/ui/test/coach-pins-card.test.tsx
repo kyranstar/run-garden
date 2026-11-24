@@ -2,7 +2,7 @@
 /**
  * THE MOVES IN ROTATION IN THE CONVERSATION (saved-posts import, Task 18) — the plan card's shape for the coach's
  * `move_pins` suggestion: its title, its line, the coach's lines (one a placement, one a saved move left out); one
- * Approve and one Not now, each its own op only; approved, "Programme's pool updated" with the lines the server skipped (a move
+ * Approve and one Not now, each its own op only; approved, "Updated the programme's pool" with the lines the server skipped (a move
  * archived since); declined, "Not changed". The conversation hands a `pins` card to the plan card, and reads one
  * tolerantly. The server is a stubbed fetch. Synthetic data only.
  */
@@ -78,7 +78,7 @@ async function mount(c: CoachConversationCardDto, closed = false) {
 }
 
 describe("the moves-in-rotation card", () => {
-  it("shows its title, line and the coach's lines; Approve approves its own op, then says Programme's pool updated with what was skipped", async () => {
+  it("shows its title, line and the coach's lines; Approve approves its own op, then says Updated the programme's pool with what was skipped", async () => {
     let state = read("pending");
     const calls = serve({
       "GET /api/coach/proposals/dp-run-3": () => state,
@@ -96,7 +96,7 @@ describe("the moves-in-rotation card", () => {
     await click(button("Approve"), "Approve");
     await until(() => text().includes(`✓ ${PINS_WORDS.done}`), "updated");
     // AMENDED 2026-10-25 (the saved-posts fix wave, coach-context audit I1a): a pin puts a move in the programme's pool.
-    expect(PINS_WORDS.done).toBe("Programme's pool updated");
+    expect(PINS_WORDS.done).toBe("Updated the programme's pool");
     expect(text()).toContain("Zorbex quad shuffle — not in your library any more, skipped");
     // Its own op only: never the suggestion's other cards.
     expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([{ opIds: [OP] }]);

@@ -28,7 +28,7 @@ export const dropWorkout: DesignTool = {
     type: "object",
     properties: {
       opId: { type: "string", minLength: 1, maxLength: 200, description: "The workout's op id." },
-      reason: { type: "string", minLength: 1, description: `Why it goes, in plain words for the athlete: ${capInWords(REASON_MAX)}.` },
+      reason: { type: "string", minLength: 1, description: `Why you're taking it out, in plain words for the athlete: ${capInWords(REASON_MAX)}.` },
     },
     required: ["opId", "reason"],
     additionalProperties: false,
@@ -63,7 +63,7 @@ export const dropWorkout: DesignTool = {
     const line = `Left out “${op.doc.title}” (${when}): ${p.reason}`;
     const next = ops.filter((o) => o !== op);
     const written = await writeSetOps(ctx.db, ctx.userId, proposalId, next, changes, opsText, [...flags, line]);
-    if (!written) return refuse("proposal_changed", "The proposal changed while the workout was being taken out.", "Call drop_workout again.");
+    if (!written) return refuse("proposal_changed", "The proposal was changed while the workout was being taken out.", "Call drop_workout again.");
     // Kept with its key: a redo of the key that is designed takes the line back.
     if (key) ctx.set?.keyLine(key, line);
     return {

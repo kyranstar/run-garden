@@ -746,7 +746,7 @@ export interface PaceSplitRun {
  */
 export function DivergingPaceBars({
   runs,
-  title = "How each run finished",
+  title = "How you finished each run",
   subtitle,
   note,
   units = "km",
@@ -788,8 +788,8 @@ export function DivergingPaceBars({
   const even = runs.filter((r) => r.deltaSecPerKm === 0);
   const summary =
     `${countNoun(runs.length, "steady run")}, second-half pace against first half. ` +
-    `${runs.length - faded.length - even.length} finished faster, ${faded.length} faded` +
-    `${even.length > 0 ? `, ${even.length} even` : ""}. ` +
+    `You ran the second half faster in ${runs.length - faded.length - even.length}, slower in ${faded.length}` +
+    `${even.length > 0 ? `, evenly in ${even.length}` : ""}. ` +
     runs.map((r) => `${formatShortDate(r.date)} ${signed(units === "mi" ? Math.round(r.deltaSecPerKm * 1.609344) : r.deltaSecPerKm)} seconds per ${units === "mi" ? "mile" : "kilometre"}`).join("; ") +
     ".";
 
@@ -939,7 +939,7 @@ export function BaselineBandChart({
     `${formatShortDate(sorted[sorted.length - 1]!.date)}, against a baseline of ` +
     `${baseline.toFixed(decimals)} ${unit} and a typical range of ${bandLo.toFixed(decimals)} to ` +
     `${bandHi.toFixed(decimals)} ${unit}. ` +
-    `${inBand} of ${sorted.length} readings fell within the typical range.`;
+    `${inBand} of ${sorted.length} readings were within the typical range.`;
 
   return (
     <ChartFrame
@@ -1071,7 +1071,7 @@ export function StrainAnswerChart({
     `Fourteen days of training load, each paired with the night that followed. ` +
     `${withLoad} days carried load; ` +
     (band
-      ? `${lowNights} following night${lowNights === 1 ? "" : "s"} fell below your ${band.lo}–${band.hi} ${unit} band.`
+      ? `${lowNights} following night${lowNights === 1 ? " was" : "s were"} below your ${band.lo}–${band.hi} ${unit} band.`
       : `no personal night band is known yet.`);
 
   return (

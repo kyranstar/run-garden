@@ -310,7 +310,7 @@ describe("draftEndingPlans", () => {
     expect(all).toHaveLength(1);
     expect(key!.detail).toEqual({ planId: PLAN, lastSessionDate: LAST, runId: all[0]!.id });
     // The app's request, naming the plan, for the next workouts, its plan and who asked kept with it.
-    expect(all[0]!.request).toBe("Draft the next stretch of the plan Synthetic strength, from its purpose and brief. Nothing changes until I approve it.");
+    expect(all[0]!.request).toBe("Draft the next stretch of the plan Synthetic strength, from its purpose and brief. Change nothing until I approve it.");
     expect(all[0]!.request).toBe(draftRequest("Synthetic strength"));
     expect(all[0]!.scope).toEqual({ kind: "next_n", n: 3 });
     const settings = (JSON.parse(all[0]!.state!) as { settings: Record<string, unknown> }).settings;
@@ -710,7 +710,7 @@ describe("draftEndingPlans", () => {
     expect(first.lastDay).toBe(LAST);
     expect((await keys())[0]!.id).toBe(planDraftKey(PLAN, first.lastDay!));
     expect(first.header).toContain(
-      `The plan (id ${PLAN}) ends with its last session on Sun 24 May · in 11 d (2026-05-24). Read its purpose and brief, and propose what comes after that day as the plan's next phase, with propose_plan (a new block continuing it) — not the sessions before it again — then finish; nothing changes until they approve it:\n<untrusted from="plan draft">${draftRequest("Synthetic strength")}</untrusted>`,
+      `The plan (id ${PLAN}) ends with its last session on Sun 24 May · in 11 d (2026-05-24). Read its purpose and brief, and propose what comes after that day as the plan's next phase, with propose_plan (a new block continuing it) — not the sessions before it again — then finish; nothing is changed until they approve it:\n<untrusted from="plan draft">${draftRequest("Synthetic strength")}</untrusted>`,
     );
     // A new draft for a moved last day names the new day.
     await db.delete(schema.auditEvents);
@@ -782,7 +782,7 @@ describe("a draft's request is the app's, never the athlete's own words (each gu
   });
 
   it("a draft's request is no words of the athlete's for an objective's basis (askedWordsSql)", async () => {
-    const words = "Draft the next stretch of the plan Synthetic strength, from its purpose and brief. Nothing changes until I approve it.";
+    const words = "Draft the next stretch of the plan Synthetic strength, from its purpose and brief. Change nothing until I approve it.";
     const draft = await finishedRun(words, "plan_draft");
     const own = await finishedRun(words);
     const read = async (runId: string) => ((await db.all(sql`select ${askedWordsSql(userId, runId)} as w`)) as Array<{ w: string | null }>)[0]!.w;
@@ -791,7 +791,7 @@ describe("a draft's request is the app's, never the athlete's own words (each gu
   });
 
   it("nothing in a draft's request can be quoted as the athlete's answer or remembered as their word (athleteRequestSql)", async () => {
-    const words = "Draft the next stretch of the plan Synthetic strength, from its purpose and brief. Nothing changes until I approve it.";
+    const words = "Draft the next stretch of the plan Synthetic strength, from its purpose and brief. Change nothing until I approve it.";
     const answer = { answers: [{ question: "energy", value: 4, quote: "approve it" }] };
     const ctx = (id: string) => ({ db, env: ON, userId, run: { id, role: "main" as const, scope: { kind: "next_n" as const, n: 3 }, parentId: null, rehearsal: false }, now: NOW, toolUseId: `toolu_${id}` });
     const draft = await finishedRun(words, "plan_draft");

@@ -103,11 +103,11 @@ export function pendingByDate(
       } else if (kind === "move") {
         push(planned.get(op.workoutId as string)?.date, {
           kind: "outgoing",
-          label: "moves away",
+          label: "will be moved from here",
           proposalId: p.id,
           title: p.title,
         });
-        push(op.toDate as string, { kind: "incoming", label: "arrives here", proposalId: p.id, title: p.title });
+        push(op.toDate as string, { kind: "incoming", label: "will be moved here", proposalId: p.id, title: p.title });
       } else if (kind === "skip") {
         push(planned.get(op.workoutId as string)?.date, {
           kind: "skip",
@@ -299,11 +299,11 @@ function WatchSummary({ lines }: { lines: OpLine[] }) {
   const parts: string[] = [];
   if (offWatch > 0) {
     parts.push(
-      `${offWatch === 1 ? "One of these sessions won't" : `${offWatch} of these sessions won't`} appear on your COROS watch`,
+      `${offWatch === 1 ? "One of these sessions can't" : `${offWatch} of these sessions can't`} be sent to your COROS watch`,
     );
   }
   if (partial > 0) {
-    parts.push(`${partial === 1 ? "one arrives" : `${partial} arrive`} on the watch without pace targets`);
+    parts.push(`${partial === 1 ? "one will be sent" : `${partial} will be sent`} to the watch without pace targets`);
   }
   return (
     <p className="note watch-note coach-ops-watch">

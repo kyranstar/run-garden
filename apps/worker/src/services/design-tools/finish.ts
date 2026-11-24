@@ -138,7 +138,7 @@ export const finish: DesignTool = {
         const names = stale.map((l) => (l.name ? (l.moveId && isPersonalId(l.moveId) ? markUntrusted("saved post", l.name) : l.name) : (l.moveId ?? "a move"))).join(", ");
         return refuse(
           "pins_stale",
-          `The pins card's line about ${names} no longer says what this suggestion does: its workout changed since pin_moves.`,
+          `The pins card's line about ${names} no longer says what this suggestion does: its workout was changed since pin_moves.`,
           "Call pin_moves again (the same moves and words: each line takes what the suggestion now does), then finish.",
         );
       }

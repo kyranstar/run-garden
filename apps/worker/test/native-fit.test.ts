@@ -430,7 +430,7 @@ describe("the document: GET and PUT /api/workouts/:id/doc with baseRev", () => {
     const held = everything();
     const doc = calmDoc({ title: "Changed" });
     const refused = async (id: string) => (await editDoc(id, { doc, baseRev: 1 })).json;
-    expect(await refused(past)).toEqual({ error: "past_date", why: "Its day has passed.", instead: "Propose for today or later." });
+    expect(await refused(past)).toEqual({ error: "past_date", why: "Its day is past.", instead: "Propose for today or later." });
     expect(await refused(underWay)).toMatchObject({ error: "not_editable", cause: "under_way", why: "It's under way." });
     expect(await refused(done)).toMatchObject({ error: "not_editable", cause: "resolved", why: "It's already done." });
     expect(await refused(slot)).toMatchObject({ error: "not_editable", cause: "programme", why: "It's a programme's session: the programme builds it on the day." });
@@ -585,7 +585,7 @@ describe("the review's feedback from the phone: explicit, applied once, earned b
 
   /**
    * A strength session the phone started, and the watch's own copy of it already ingested (review RV-G2): the phone was
-   * offline at the review and COROS synced first. Its activity a minute after the phone's start, the same length; its
+   * offline at the review and Sent to COROS first. Its activity a minute after the phone's start, the same length; its
    * performed session that lift's newest entry — no load, 8 reps — and started after the phone's.
    */
   async function strengthSlotWithWatchCopy() {

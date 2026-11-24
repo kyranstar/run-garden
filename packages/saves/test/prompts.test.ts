@@ -61,7 +61,7 @@ describe("buildExtractBody", () => {
       "insights: guidance the post gives about when, why, how often or who it suits — never a dose (sets, reps, seconds) and never a description of one move (that is the move's summary); at most 5; empty when none.",
     );
     expect(system).toContain("purpose (<=160: what the post says this move is for, or when to do it)");
-    expect(EXTRACT_PROMPT_VERSION).toBe("extract-6");
+    expect(EXTRACT_PROMPT_VERSION).toBe("extract-7");
   });
   it("defines every field the audit found read wrong, not just its vocabulary", () => {
     const system: string = JSON.parse(buildExtractBody(args)).messages[0].content;

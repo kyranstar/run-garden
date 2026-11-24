@@ -210,7 +210,7 @@ export const CORE_CARRY = defineExercises([
         "Stand tall with the ribs stacked over the pelvis.",
         "Walk slowly, or march in place if space is tight.",
         "Keep the loaded shoulder heavy, away from the ear.",
-        "Switch hands when the timer moves to the other side."
+        "Switch hands when the timer switches to the other side."
       ],
       focus: ["Shoulder heavy, ribs stacked, quiet jaw.", "No leaning toward or away from the weight."],
       mistakes: ["Shrugging the loaded shoulder.", "Leaning away from the weight.", "Gripping so hard the jaw clenches."],
@@ -245,7 +245,7 @@ export const CORE_CARRY = defineExercises([
         "Lift one knee to hip height, slowly.",
         "Lower it and lift the other.",
         "Stay level — no leaning toward the weight.",
-        "Switch hands when the timer moves to the other side."
+        "Switch hands when the timer switches to the other side."
       ],
       focus: ["No leaning, no clenching.", "Slow knee lifts."],
       mistakes: ["Rushing so the body sways.", "Shrugging the loaded shoulder."],

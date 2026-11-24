@@ -307,11 +307,11 @@ describe("adjust_plan: a change to a session already on the plan, into the run's
     expect(now).toEqual({
       error: "programme_session",
       why: "A programme session can't be re-timed.",
-      fix: "Skip it with adjust_plan and propose the shorter workout with propose_workout; both go to the athlete together.",
+      fix: "Skip it with adjust_plan and propose the shorter workout with propose_workout; both are sent to the athlete together.",
     });
     // For a set the main coach briefs the workout: propose_workout is the designers'.
     const set = refused((await adjust(await mainRun({ kind: "week" }), shorten(await nextProgramme()))).res);
-    expect(set.fix).toBe("Skip it with adjust_plan and brief the shorter workout in plan_set; both go to the athlete together.");
+    expect(set.fix).toBe("Skip it with adjust_plan and brief the shorter workout in plan_set; both are sent to the athlete together.");
     expect(await proposalOf(designProposalId(r.id))).toBeUndefined();
   });
 
@@ -527,7 +527,7 @@ describe("a proposal's title, rationale and expiry count its changes", () => {
       kind: "plan_adjust", id: "adj-x", why: "Because.", issues: [], row: { date: o.date, time: "07:00", title: "Strength", minutes: 35, category: "strength", origin: "program", onWatch: false }, toolUseId: "t", at: NOW.toISOString(), ...o,
     });
     const move = op({ op: { kind: "move", workoutId: "w", toDate: day(-5) }, date: day(-1) });
-    expect(proposalFields([move])).toMatchObject({ title: "Strength — moved to Mon 18 May", expiresAt: day(-5) });
+    expect(proposalFields([move])).toMatchObject({ title: "Move Strength to Mon 18 May", expiresAt: day(-5) });
     const skip1 = op({ op: { kind: "skip", workoutId: "w", reason: "Rest." }, date: TODAY });
     expect(proposalFields([skip1, move])).toMatchObject({ title: "2 plan changes", rationale: "Because. · Because.", expiresAt: day(-5) });
   });

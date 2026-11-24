@@ -158,7 +158,7 @@ describe("the program session heading the card", () => {
     expect(card.querySelector(".today-session-done")?.textContent).toBe("Done");
   });
 
-  it("saved here and waiting for the server: Done · 31 min · saved, will sync — no coach clause, no Continue", async () => {
+  it("saved here and waiting for the server: Done · 31 min · saved, will be synced — no coach clause, no Continue", async () => {
     vi.stubGlobal("indexedDB", new IDBFactory());
     await enqueue(
       await offlineDb(),
@@ -171,12 +171,12 @@ describe("the program session heading the card", () => {
       "user-1",
     );
     const { card } = await renderCard(todayPayload(slot({ contentState: "started" })));
-    for (let i = 0; i < 100 && !card.textContent?.includes("will sync"); i++) {
+    for (let i = 0; i < 100 && !card.textContent?.includes("will be synced"); i++) {
       await act(async () => {
         await new Promise((r) => setTimeout(r, 10));
       });
     }
-    expect(card.querySelector(".today-meta")?.textContent).toBe("Done · 31 min · saved, will sync");
+    expect(card.querySelector(".today-meta")?.textContent).toBe("Done · 31 min · saved, will be synced");
     // Done as far as the athlete is concerned: nothing left to ask of the body.
     expect(card.querySelector(".body-check")).toBeNull();
     expect(card.querySelector(".today-play")).toBeNull();
@@ -300,12 +300,12 @@ describe("Log your session (Phase 3 Task 10; approved mocks §3)", () => {
       "user-1",
     );
     const { card } = await renderCard({ ...todayPayload(done), watchReviews: [offer()] });
-    for (let i = 0; i < 100 && !card.textContent?.includes("will sync"); i++) {
+    for (let i = 0; i < 100 && !card.textContent?.includes("will be synced"); i++) {
       await act(async () => {
         await new Promise((r) => setTimeout(r, 10));
       });
     }
-    expect(card.textContent).toContain("will sync");
+    expect(card.textContent).toContain("will be synced");
     expect(card.textContent).not.toContain("Log your session");
   });
 

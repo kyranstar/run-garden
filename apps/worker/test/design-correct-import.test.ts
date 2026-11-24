@@ -174,7 +174,7 @@ describe("correct_import: a correction, proposed with its evidence", () => {
       "Insight's scope: the creator's own programme (was general) — “Day one of the creator's three-day split.”",
       "Insight reworded: Twice a week is enough. (was Twice a week is plenty.)",
       "Insight about Zorbex hip lift — “Twice a week is plenty.”",
-      "Insight dropped — “Day one of the creator's three-day split.”",
+      "Dropped the insight — “Day one of the creator's three-day split.”",
     ]);
   });
 

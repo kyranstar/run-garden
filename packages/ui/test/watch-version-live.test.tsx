@@ -178,7 +178,7 @@ describe("the plan page's quiet line while the watch catches up (the watch mirro
     stubFetch({ "/api/sync/status": () => json({ ...quiet, watchUpdatingCount: 2 }), "/api/sync/notes": () => json({ notes: [] }) });
     mount(createElement(SyncPanel, { quietWhenHealthy: true }));
     await settle();
-    expect(host!.textContent).toContain("2 sessions updating on your watch");
+    expect(host!.textContent).toContain("2 sessions being updated on your watch");
     act(() => root?.unmount());
     host?.remove();
 

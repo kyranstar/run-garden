@@ -194,7 +194,7 @@ export function editAll(state: EditorState, actions: readonly EditAction[], libr
 /** Why an edit did nothing, in the words of what was asked (the editor's reason, said for this action). */
 export function editRefusal(action: EditAction, r: Rejection, doc?: WorkoutDoc): string {
   if (r === "missing") return "That's gone already.";
-  if (r === "unchanged") return "Nothing changed.";
+  if (r === "unchanged") return "Nothing was changed.";
   if (r === "full") {
     // A move with no part named goes to its purpose's part, made if need be: refused full, there was no room for one.
     const parts = BOUNDS.parts();
@@ -236,7 +236,7 @@ export function editRefusal(action: EditAction, r: Rejection, doc?: WorkoutDoc):
     case "setTitle":
       return action.title.trim() ? withBound(BOUNDS.title(), (n) => `A title takes at most ${n} characters.`, "That title is too long.") : "The title can't be empty.";
     case "addItem":
-      return "That move can't go in this part.";
+      return "That move can't be added to this part.";
     default:
       return "That can't be done here.";
   }
@@ -819,7 +819,7 @@ const READ_ONLY_WORDS: Readonly<Record<ReadOnly, string>> = {
   skipped: "This workout was skipped, so it can't be changed.",
   missed: "This workout was missed, so it can't be changed.",
   underWay: "This workout is under way, so it can't be changed.",
-  past: "This workout's day has passed, so it can't be changed.",
+  past: "This workout's day is past, so it can't be changed.",
 };
 function readOnlyOf(w: WorkoutDto, today: string): ReadOnly | null {
   if (w.archived) return "gone";

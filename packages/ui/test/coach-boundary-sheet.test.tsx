@@ -2,7 +2,7 @@
 /**
  * The robustness pass (2026-10-16), in the new shape: the screen survives its coach. With the whole conversation
  * throwing as it draws (CoachConversation replaced by one that throws), the coach's sheet still opens — its title and
- * ✕ — and says "Something went wrong showing the coach — reload"; the screen under it stands, and ✕ closes the sheet.
+ * ✕ — and says "Run Garden couldn't show the coach — reload"; the screen under it stands, and ✕ closes the sheet.
  * Synthetic data only.
  */
 import "fake-indexeddb/auto";
@@ -62,7 +62,7 @@ it("the conversation throwing as it draws: the sheet says so, the screen under i
   await click(document.getElementById("coach"), "the Coach button");
   await settle(10);
   expect(dialog()?.querySelector("h2")?.textContent).toBe("Coach");
-  expect(dialog()?.querySelector(".coach-broken")?.textContent).toContain("Something went wrong showing the coach — reload");
+  expect(dialog()?.querySelector(".coach-broken")?.textContent).toContain("Run Garden couldn't show the coach — reload");
   expect(text()).toContain("The rest of the screen");
   await click(dialog()!.querySelector('button[aria-label="Close"]'), "✕");
   expect(dialog()).toBeNull();

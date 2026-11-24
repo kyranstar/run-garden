@@ -6,7 +6,7 @@ import { seedAlone } from "./seeded-accounts.js";
  * THE SESSION JOURNEYS, ONLINE, OFFLINE, RELOADED AND REOPENED (Phase 2b plan Task 8; spec §2b; Review Focus 2).
  *
  *   (a) build → Start → play every step → review → Save, online: the slot is done, one activity matched to it.
- *   (b) the network off after Start → play → Save → Today says "saved, will sync" → the network on → exactly one
+ *   (b) the network off after Start → play → Save → Today says "saved, will be synced" → the network on → exactly one
  *       performed session, activity and match.
  *   (c) a reload mid-session, offline → the same step.
  *   (d) the page closed mid-session and opened again → the same step.
@@ -158,7 +158,7 @@ test("(a) build, Start, play every step, review, Save — online", async ({ page
   await expectOneOfEverything(context.request, baseURL!, slot, id);
 });
 
-test("(b) the network off after Start: played and saved offline, 'saved, will sync', then once when back online", async ({ page, context, baseURL }) => {
+test("(b) the network off after Start: played and saved offline, 'saved, will be synced', then once when back online", async ({ page, context, baseURL }) => {
   const slot = await freshSlot(page, context, baseURL!);
   await start(page, slot);
   const id = await performedId(page, slot);
@@ -167,9 +167,9 @@ test("(b) the network off after Start: played and saved offline, 'saved, will sy
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await openTodayCard(page);
-  await expect(page.getByText(/will sync/).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/will be synced/).first()).toBeVisible({ timeout: 15_000 });
   await context.setOffline(false);
-  await expect(page.getByText(/will sync/).first()).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByText(/will be synced/).first()).toHaveCount(0, { timeout: 30_000 });
   await expectOneOfEverything(context.request, baseURL!, slot, id);
 });
 

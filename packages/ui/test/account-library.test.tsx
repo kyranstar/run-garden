@@ -435,7 +435,7 @@ describe("from a move back to its post (audit 2026-11-06, I10)", () => {
   const S = ["ht", "tps://"].join("");
   const reel = (code: string) => `${S}www.${["insta", "gram.com"].join("")}/reel/${code}/`;
 
-  it("each link Save wrote offers How it came in, which opens the post's trail at the move", async () => {
+  it("each link Save wrote offers How it was saved, which opens the post's trail at the move", async () => {
     const asked = network({
       personal: { moves: [] },
       items: {
@@ -448,8 +448,8 @@ describe("from a move back to its post (audit 2026-11-06, I10)", () => {
     mountStudio("/studio/move/gobletSquat");
     await until(() => !!dialog()?.querySelector(".stu-saved"), "the move's links");
     const [saved, curated] = [...dialog()!.querySelectorAll(".stu-saved li")];
-    expect(curated!.textContent).not.toContain("How it came in");
-    const open = [...saved!.querySelectorAll("button")].find((b) => b.textContent?.startsWith("How it came in"))!;
+    expect(curated!.textContent).not.toContain("How it was saved");
+    const open = [...saved!.querySelectorAll("button")].find((b) => b.textContent?.startsWith("How it was saved"))!;
     expect(open).toBeTruthy();
     await act(async () => open.click());
     await until(() => asked.includes("GET /api/my-saves/posts/post-z1/trail"), "the post's trail read");

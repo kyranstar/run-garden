@@ -596,7 +596,7 @@ function importRefusal(e: unknown, step: "read" | "import"): string {
   const body = (e instanceof ApiError ? e.body : null) as { error?: unknown; reason?: unknown } | null;
   if (status === 422 && body?.reason === "newer_version") return "That backup is from a newer version of the standalone tool — Run Garden can't read it yet.";
   if (status === 422) return "That file isn't a backup from the standalone tool.";
-  if (status === 423) return "A restore is running — import after it finishes.";
+  if (status === 423) return "A restore is running — import once it's done.";
   if (status === 503 && body?.error === "busy") return "Another import is running — try again in a moment.";
   return step === "read" ? "Couldn't read that file — try again." : "Couldn't import that — try again.";
 }
@@ -661,7 +661,7 @@ function ImportSummaryRows({ s }: { s: ImportSummary }) {
           <WeightUnitRow s={s} />
         </>
       ) : (
-        <SummaryRow title="Nothing else changes" note="Program, places and settings stay as they are" />
+        <SummaryRow title="Nothing else is changed" note="Program, places and settings stay as they are" />
       )}
       <SummaryRow title="History stays out of the garden" note="Activity and records show it" />
       {s.sessions.invalid.length ? <small className="faint">{`${counted(s.sessions.invalid.length, "session")} skipped`}</small> : null}
@@ -777,7 +777,7 @@ function linksRefusal(e: unknown, step: "read" | "import"): string {
   if (status === 422 && body?.reason === "newer_version") return "That links file is newer than this app reads.";
   if (status === 422) return NOT_A_LINKS_FILE;
   if (status === 413) return "That file is too large to be a saved-post links file.";
-  if (status === 423) return "A restore is running — import after it finishes.";
+  if (status === 423) return "A restore is running — import once it's done.";
   return step === "read" ? "Couldn't read that file — try again." : "Couldn't import that — try again.";
 }
 
@@ -818,7 +818,7 @@ function SavedLinksImport() {
   const s = run.data ?? dryRun.data;
   const nothingNew = !!dryRun.data && dryRun.data.added + dryRun.data.updated === 0;
   const finished = run.isSuccess || nothingNew;
-  const changes = s ? [s.added ? `${s.added.toLocaleString("en-US")} new` : null, s.updated ? `${s.updated.toLocaleString("en-US")} changed` : null].filter(Boolean).join(" · ") : "";
+  const changes = s ? [s.added ? `${s.added.toLocaleString("en-US")} new` : null, s.updated ? `${s.updated.toLocaleString("en-US")} updated` : null].filter(Boolean).join(" · ") : "";
 
   return (
     <>
@@ -910,16 +910,16 @@ function BackfillRow() {
   const detail =
     s?.status === "error"
       ? cloud
-        ? "It stalled — press Run again; the cloud walker resumes where it left off."
+        ? "It was interrupted — press Run again; Run Garden carries on where it left off."
         : s.lastErrorCategory === "never_started"
-        ? "It never started — connect COROS above and press Run again."
+        ? "It wasn't started — connect COROS above and press Run again."
         : s.lastErrorCategory === "stalled"
-          ? `It stopped partway through (${s.activitiesIngested} sessions so far). Press Run again — the walk resumes where it left off.`
+          ? `It was stopped partway through (${s.activitiesIngested} sessions so far). Press Run again — Run Garden carries on where it left off.`
           : "Couldn't read your history — press Run again."
       : queued
         ? cloud
-          ? "Queued — running in the cloud; the first chunk lands within a minute."
-          : "Queued — connect COROS above and it runs in the cloud."
+          ? "Queued — Run Garden is reading it in the cloud; the first sessions are saved within a minute."
+          : "Queued — connect COROS above and Run Garden runs it in the cloud."
         : running
           ? `Reading your COROS history — ${s.chunksCompleted} ${s.chunksCompleted === 1 ? "chunk" : "chunks"}, ${s.activitiesIngested} sessions so far${s.earliestDateReached ? `, back to ${s.earliestDateReached}` : ""}.`
           : s?.status === "done"
@@ -989,7 +989,7 @@ export function CorosSleepRow({
           {refused
             ? "COROS stopped accepting this connection. Check that the COROS app on your phone is signed in to the same COROS account, then Reconnect."
             : needsReauth
-            ? "Sleep sync stopped — COROS expired the connection. Reconnect to resume."
+            ? "Sleep sync is off — COROS ended the connection. Reconnect to turn it back on."
             : connected
               ? `Connected · nightly duration and depth${conn?.lastSyncAt ? ` · synced ${relativeTime(conn.lastSyncAt)}` : ""}`
               : "Adds each night's length and depth. Your watch and its app are untouched."}
@@ -1038,7 +1038,7 @@ function ConnectionsSection() {
           <strong>Your calendar</strong>
           <p className="faint">
             {google?.status === "error"
-              ? "Mirroring stopped — Google expired the connection. Reconnect to resume."
+              ? "Mirroring is off — Google ended the connection. Reconnect to turn it back on."
               : google?.status === "connected"
                 ? calendarChosen
                   ? `Connected · mirroring workouts${google.lastSyncAt ? ` · synced ${relativeTime(google.lastSyncAt)}` : ""}`
@@ -1158,15 +1158,15 @@ export function CorosConnectSection({ prefs }: { prefs?: UserPreferences } = {})
           above this card ever moves. */}
       {status.isLoading ? (
         <p className="muted">
-          Checking your COROS connection… Once it's linked, activities and watch updates flow
-          directly.
+          Checking your COROS connection… Once it's linked, Run Garden syncs activities and watch
+          updates directly.
         </p>
       ) : connected && !badCreds ? (
         <div className="stack" style={{ gap: "var(--space-4)" }}>
           <p className="muted">
             Connected as <strong>{s?.email}</strong>
             {s?.lastSyncAt ? ` · last sync ${relativeTime(s.lastSyncAt)}` : " · first sync pending"}.
-            Activities and watch updates flow directly.
+            Run Garden syncs activities and watch updates directly.
           </p>
           <div>
             <button className="btn btn-small" disabled={disconnect.isPending} onClick={() => disconnect.mutate()}>
@@ -1194,8 +1194,8 @@ export function CorosConnectSection({ prefs }: { prefs?: UserPreferences } = {})
             <Banner kind="warn">Couldn't reach COROS just now — try again in a moment.</Banner>
           ) : (
             <p className="muted">
-              Connect your COROS account so activities appear the moment you open the app. Your
-              password is hashed on this device before it's sent, and only the hash is stored —
+              Connect your COROS account so Run Garden shows your activities the moment you open the app.
+              Your password is hashed on this device before it's sent, and only the hash is stored —
               encrypted.
             </p>
           )}
@@ -1249,7 +1249,7 @@ function CorosWritesRow({ prefs }: { prefs: UserPreferences }) {
     <div className="setting-row">
       <div>
         <div>Keep my watch in sync with the plan</div>
-        <small>{"Sessions go to your watch as the plan changes; COROS's own sessions stay yours."}</small>
+        <small>{"Run Garden sends sessions to your watch whenever the plan is changed; COROS's own sessions stay yours."}</small>
       </div>
       <button
         type="button"
@@ -1425,21 +1425,21 @@ function restoreErrorText(err: unknown): string {
   const body = err instanceof ApiError ? (err.body as { error?: string; table?: string; row?: number } | null) : null;
   switch (body?.error) {
     case "insert_failed":
-      return `The restore stopped at ${body.table} row ${(body.row ?? 0) + 1}.`;
+      return `Run Garden stopped the restore at ${body.table} row ${(body.row ?? 0) + 1}.`;
     case "no_active_restore":
-      return "Another restore started, in another tab or device.";
+      return "Another restore was started, in another tab or on another device.";
     case "restore_running":
       return "A restore is already running on another device. Let it finish, or try again in a couple of minutes.";
     case "check_required":
-      return "The file changed after it was checked. Choose it again.";
+      return "The file was changed after it was checked. Choose it again.";
     case "check_expired":
-      return "The check expired — it lasts a day. Choose the file again to check it.";
+      return "The check is out of date — it lasts a day. Choose the file again to check it.";
     case "check_incomplete":
       return "The check didn't cover the whole file. Choose it again.";
     case "newer_schema":
       return "This file is from a newer version of the app.";
     default:
-      return "Restore stopped partway. Try again.";
+      return "The restore was stopped partway. Try again.";
   }
 }
 
@@ -1596,7 +1596,7 @@ export function RestoreSheet({
               </>
             ) : null}
             <p>
-              COROS and Google Calendar will be disconnected, and changes waiting to go to your watch won't be sent.
+              COROS and Google Calendar will be disconnected, and changes not yet sent to your watch won't be sent.
             </p>
           </>
         ) : null}
@@ -1616,7 +1616,7 @@ export function RestoreSheet({
             </p>
             {step.summary.short.length > 0 ? (
               <Banner kind="warn">
-                Some tables came back short:{" "}
+                Some tables weren't fully restored:{" "}
                 {step.summary.short.map((s) => `${s.table} (${s.restored.toLocaleString()} of ${s.expected.toLocaleString()})`).join(", ")}.
               </Banner>
             ) : null}

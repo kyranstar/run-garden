@@ -441,7 +441,7 @@ describe("a retired studio plan's rows kept on the watch (whole-branch review, s
 });
 
 /**
- * THE ACCOUNT LINE WHILE THE WATCH CATCHES UP (the watch mirrors the plan §3.9): "N sessions updating on your watch" —
+ * THE ACCOUNT LINE WHILE THE WATCH CATCHES UP (the watch mirrors the plan §3.9): "N sessions being updated on your watch" —
  * how many sessions have a watch job on its way (a push of their copy, a delete of an old one), counted once each; a
  * coach job, an address-path delete and a settled job are not the watch catching up. ONE COUNT.
  */

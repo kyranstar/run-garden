@@ -138,7 +138,7 @@ describe("the coach's review card", () => {
     await mount(card());
     await until(() => !!button("Approve") && !button("Approve")!.disabled, "Approve");
     await click(button("Approve"), "Approve");
-    await until(() => text().includes("Programme's pool updated"), "done");
+    await until(() => text().includes("Updated the programme's pool"), "done");
     expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([{ opIds: [OP, FIX.opId] }]);
   });
 
@@ -162,7 +162,7 @@ describe("the coach's review card", () => {
 
 describe("a dose fix that didn't land (final review, Important 1)", () => {
   it("the card says the fix changed since, and the line shows no dose it never got", async () => {
-    const STALE = "It changed since the coach suggested this — ask again.";
+    const STALE = "It was changed since the coach suggested this — ask again.";
     const lift = { ...LIFT, dose: "30 s, 2 sets" };
     serve({
       "GET /api/coach/proposals/dp-run-7": () =>
@@ -173,7 +173,7 @@ describe("a dose fix that didn't land (final review, Important 1)", () => {
         }),
     });
     await mount(card({ status: "partially_approved", pinLines: [lift, NOD] }));
-    await until(() => text().includes("Programme's pool updated"), "the pins applied");
+    await until(() => text().includes("Updated the programme's pool"), "the pins applied");
     const fix = document.querySelector(".coach-review-fix")!;
     expect(fix.textContent).toContain(STALE);
     const where = document.querySelector(".coach-review-line .coach-review-where")!;
@@ -263,7 +263,7 @@ describe("the card's corrections (the controller's fix pass, D6, E16, E18, E22)"
     await until(() => !!button("Approve") && !button("Approve")!.disabled, "Approve");
     expect(client.getQueryState(["library", "personal"])!.isInvalidated).toBe(false);
     await click(button("Approve"), "Approve");
-    await until(() => text().includes("Programme's pool updated"), "done");
+    await until(() => text().includes("Updated the programme's pool"), "done");
     expect(client.getQueryState(["library", "personal"])!.isInvalidated).toBe(true);
   });
 });

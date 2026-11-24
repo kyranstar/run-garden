@@ -141,7 +141,7 @@ const KIND_LINES: Readonly<Record<string, string>> = {
   review: "Reviewed the draft",
   revision: "Revised the draft",
   question: "The coach has a question.",
-  error: "Something went wrong.",
+  error: "The coach hit an error.",
 };
 /** The app's lines for how a run's turn ended. */
 export const SUGGESTS_LINE = "Here's what your coach suggests.";

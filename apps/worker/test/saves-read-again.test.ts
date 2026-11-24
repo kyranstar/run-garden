@@ -282,7 +282,7 @@ describe("the re-read never rewrites what the owner has (the proof the controlle
     ]);
     const extract = trail.events.find((e) => e.stage === "extract")!;
     expect(extract).toMatchObject({ promptVersion: EXTRACT_PROMPT_VERSION, status: "ok" });
-    expect(extract.summary).toBe("Read 3 moves (a routine) — read again, lined up with the 2 moves it had");
+    expect(extract.summary).toBe("Read 3 moves (a routine) — read again, matched to the 2 moves it had");
     const match = trail.events.find((e) => e.stage === "match")!.detail as { moves: { position: number; by: string; moveId: string }[] };
     expect(match.moves.map((m) => [m.position, m.by, m.moveId])).toEqual([
       [0, "kept", "myZorbexHipLift0001"], [1, "kept", "myZorbexKneeSwing03"], [2, "new", expect.any(String)],

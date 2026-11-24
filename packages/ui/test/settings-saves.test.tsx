@@ -213,11 +213,11 @@ describe("SavesSection", () => {
     expect(document.querySelector("[aria-label='Import health']")).toBeNull();
   });
 
-  it("a post's How it came in opens its trail", async () => {
+  it("a post's How it was saved opens its trail", async () => {
     await mount({ status: 200, body: status() });
     await flush();
     await act(async () => { (host.querySelector("button.place-row") as HTMLButtonElement).click(); });
-    const open = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith("How it came in") && b.textContent.includes("Some One"))!;
+    const open = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith("How it was saved") && b.textContent.includes("Some One"))!;
     expect(open).toBeTruthy();
     await act(async () => { open.click(); });
     await flush();

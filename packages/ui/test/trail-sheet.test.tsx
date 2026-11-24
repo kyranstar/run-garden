@@ -172,7 +172,7 @@ describe("the trail sheet", () => {
     await flush();
     const whole = controlled(button("The whole detail"));
     expect(whole.querySelector("pre")).toBeNull();
-    expect(whole.textContent).toContain("Came out");
+    expect(whole.textContent).toContain("Outcome");
     expect(whole.textContent).toContain("a new move");
     expect(whole.textContent).not.toContain('"moves"');
   });
@@ -323,7 +323,7 @@ describe("a filtered post's top line (the controller's addition 3)", () => {
     vi.mocked(fetch).mockImplementation(async (u: string | URL | Request, r?: RequestInit) => (String(u).endsWith("/override") ? json({ error: "not_overridable" }, 409) : orig(u as string, r)));
     await click(button("Import anyway"));
     await flush();
-    expect(dialog().textContent).toContain("It has moved on since — it isn't filtered out now.");
+    expect(dialog().textContent).toContain("It was changed since — it isn't filtered out now.");
     expect(button("Import anyway").disabled).toBe(false);
   });
 });

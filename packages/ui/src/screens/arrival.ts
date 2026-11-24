@@ -63,7 +63,7 @@ export const GROUND_CEREMONY_COPY: Record<string, string> = {
   stream: "Long runs carved the stream — new ground, new water.",
   terrace: "Strength work built the stone terrace.",
   glade: "Steady yoga cleared the still glade.",
-  meadow: "The garden expanded into new meadow.",
+  meadow: "The garden has new meadow.",
 };
 
 /** Overnight-beat ordering: reveals lead, plumbing trails. */
@@ -110,7 +110,7 @@ export function eventSentence(e: GardenEvent): string | null {
     }
     case "species_unlocked": {
       const name = e.speciesId ? (SPECIES_BY_ID.get(e.speciesId)?.name ?? e.speciesId) : "";
-      return `New species unlocked: ${name}.`;
+      return `You unlocked a new species: ${name}.`;
     }
     case "wildlife_arrived":
       return `${cap(e.wildlifeId ?? "wildlife")} arrived in the garden.`;
@@ -119,11 +119,11 @@ export function eventSentence(e: GardenEvent): string | null {
     case "plant_died":
       return "A plant died back — it stays as habitat.";
     case "region_unlocked":
-      return GROUND_CEREMONY_COPY[e.detail ?? ""] ?? "The garden expanded into new ground.";
+      return GROUND_CEREMONY_COPY[e.detail ?? ""] ?? "The garden has new ground.";
     case "rest_mode_started":
-      return "Garden rest mode began.";
+      return "Garden rest mode is on.";
     case "rest_mode_ended":
-      return "Garden rest mode ended.";
+      return "Garden rest mode is off.";
     case "missed_run":
       return "A missed run left the soil a little drier.";
     case "rest_observed":

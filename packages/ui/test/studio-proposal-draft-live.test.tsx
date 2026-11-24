@@ -245,7 +245,7 @@ describe("Edit before approve", () => {
     expect(button("Schedule…")).toBeNull();
     expect(button("Approve my version")!.disabled).toBe(false);
     await click(button("Approve my version"), "Approve my version");
-    await until(() => text().includes("This workout changed after the coach drafted this, so the draft can't be applied."), "the refusal");
+    await until(() => text().includes("This workout was changed after the coach drafted this, so the draft can't be applied."), "the refusal");
     expect(where).toBe("/studio/build/proposal/dp-1/run-a");
     expect(button("Schedule it as a new workout")).not.toBeNull();
     await click(button("Approve my version"), "Approve my version");
@@ -324,7 +324,7 @@ describe("Edit before approve", () => {
     };
     const revise = draftOf({ target: { kind: "revise", workoutId: "w1", baseRev: 3 }, date: TODAY, time: "18:00" });
     await say(revise, { settled: "declined" }, "Approve my version", "The coach's version was declined already.");
-    await say(revise, { error: "past_date", status: 422 }, "Approve my version", "This workout's day has passed, so the draft can't be applied any more.");
+    await say(revise, { error: "past_date", status: 422 }, "Approve my version", "This workout's day is past, so the draft can't be applied any more.");
     await say(revise, { error: "not_pending", status: 409 }, "Approve my version", "This draft isn't open any more, so it can't be approved.");
     await say(revise, { error: "not_found", status: 404 }, "Approve my version", "The workout this draft revises is no longer in your plan.");
   });
@@ -373,7 +373,7 @@ describe("Edit before approve", () => {
     await until(() => titleField()?.value === "Coach's hips", "the draft");
     await click(button("Approve my version…"), "Approve my version…");
     await click(button("Approve my version", dialog("Schedule")!), "Approve my version");
-    await until(() => text().includes("That day has passed — pick today or a later day."), "the sheet's line");
+    await until(() => text().includes("That day is past — pick today or a later day."), "the sheet's line");
     expect(button("Schedule it as a new workout")).toBeNull();
   });
 
@@ -430,7 +430,7 @@ describe("fix wave 3B: Edit before approve (B-I8) and the goal line (A-M2, LIVE)
     await retype(titleField()!, "My hips");
     await click(button("Approve my version…"), "Approve my version…");
     await click(button("Approve my version", dialog("Schedule")!), "Approve my version");
-    await until(() => text().includes("That time has passed — pick a later time."), "the plain words");
+    await until(() => text().includes("That time is past — pick a later time."), "the plain words");
     expect(text()).not.toContain("Couldn't schedule it");
     // Nothing lost: the athlete's version, the draft, the sheet to pick again in.
     expect(titleField()!.value).toBe("My hips");

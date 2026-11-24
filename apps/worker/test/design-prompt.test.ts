@@ -75,7 +75,9 @@ describe("the prompt text", () => {
     // REBASED 2026-11-06 (audit fixes, safety, on fix-evidence's main): a sore area among the hard rules and the fatal ones, record_answer a safety step, the designer's sore-area line, the first exposure's cap a cost when insisted (S1, S5) — measured 7,387; ≥ 100 tokens headroom.
     // REBASED 2026-11-06 (the merge of plans with a purpose and the safety audit; nothing new is said): shared 29,946 — measured 7,486.5; ≥ 100 tokens headroom.
     // MEASURED 2026-11-08 (fix wave: read_answers names sleep_quality and stress, so the coach knows those answers exist): shared 30,014 → 30,037 — measured 7,509.25 (was 7,503.5); the cap holds, unraised, with ≥ 80 tokens headroom.
-    expect(SHARED_PROMPT.length / 4).toBeLessThanOrEqual(7590);
+    // REBASED R1.8 (the owner's copy rule, 2026-11-23): the rule and its example in Tone, which every role reads; R1.7's
+    // main-block sentence moved there — shared 30,037 → 30,510, measured 7,627.5; ≥ 80 tokens headroom.
+    expect(SHARED_PROMPT.length / 4).toBeLessThanOrEqual(7710);
     for (const r of ROLES) expect(roleBlock(r).length / 4, r).toBeLessThanOrEqual(ROLE_CAP[r]);
   });
 
@@ -111,7 +113,7 @@ describe("the prompt text", () => {
     const bullet = SHARED_PROMPT.split("\n").find((l) => l.startsWith("- read_plans:"))!;
     expect(bullet).toContain("onEnd");
     expect(bullet).toContain("ask, ask how and toward what goal before extending, unless the request already says");
-    expect(bullet).toContain("continue, it continues itself or you draft for a tap");
+    expect(bullet).toContain("continue, Run Garden extends it or you draft the next stretch for a tap");
     expect(bullet).toContain("finish, leave it");
     expect(SHARED_PROMPT.split("onEnd").length - 1).toBe(1);
   });
@@ -150,7 +152,7 @@ describe("the prompt text", () => {
     // The tool's own note says it too: it is what the model reads when it reaches for the tool.
     const proposeNote = SHARED_PROMPT.split("\n").find((l) => l.startsWith("- propose_workout:"));
     expect(proposeNote).toBeDefined();
-    expect(proposeNote).toContain("An independent reviewer scores it before anything reaches the athlete; the review comes back to you as the result.");
+    expect(proposeNote).toContain("An independent reviewer scores it before anything reaches the athlete; the review is returned to you as the result.");
     expect(proposeNote).toContain("The designer never writes its own review.");
     const reviewNote = SHARED_PROMPT.split("\n").find((l) => l.startsWith("- submit_review:"));
     expect(reviewNote).toContain("Only the reviewer has it.");
@@ -325,7 +327,7 @@ describe("3A-B — the prompt agrees with the code", () => {
       // The new shape §5: the thread coach's single-session changes beside them (design-plan-powers.test.ts).
       // 2026-10-18, decision guidance: what a length set with adjust does to the watch — said, with what changes a run's
       // purpose. 2026-10-20: a structured run's length is re-timed by the rule, and the watch gets it (adjust-retime.ts).
-      "To change a session already on the plan, call adjust_plan: skip it (a flare day), move it, or change a watch-plan run's length — or ease it or swap it for an easier run (heavy legs), remove it, or put a skipped one back. A programme session is skipped or moved, never re-timed. To make one shorter, skip it and propose the shorter workout. A length set with adjust re-times a structured run by a fixed rule — warm-up and cool-down kept, reps counted, the main block scaled — and the watch gets it; to change its purpose, ease it or design a new run, the old skipped. Your new workout and the change go to the athlete together.",
+      "To change a session already on the plan, call adjust_plan: skip it (a flare day), move it, or change a watch-plan run's length — or ease it or swap it for an easier run (heavy legs), remove it, or put a skipped one back. A programme session is skipped or moved, never re-timed. To make one shorter, skip it and propose the shorter workout. A length set with adjust re-times a structured run by a fixed rule — warm-up and cool-down kept, reps counted, the main block scaled — and the watch gets it; to change its purpose, ease it or design a new run, the old skipped. Your new workout and the change are sent to the athlete together.",
     );
     expect(line("adjust_plan")).toContain("the main coach's — change a session already on the plan, inside your proposal: skip it, move it, or change a watch-plan run's length");
     // "Change its length", never "shorten" (fix round, 5): a length may go either way.
@@ -382,7 +384,9 @@ describe("3A-B — the prompt agrees with the code", () => {
     // REBASED 2026-11-06 (audit fixes, safety, on fix-evidence's main): a sore area among the hard rules and the fatal ones, record_answer a safety step, the designer's sore-area line, the first exposure's cap a cost when insisted (S1, S5) — measured 7,387; ≥ 100 tokens headroom.
     // REBASED 2026-11-06 (the merge of plans with a purpose and the safety audit; nothing new is said): shared 29,946 — measured 7,486.5; ≥ 100 tokens headroom.
     // MEASURED 2026-11-08 (fix wave: read_answers names sleep_quality and stress, so the coach knows those answers exist): shared 30,014 → 30,037 — measured 7,509.25 (was 7,503.5); the cap holds, unraised, with ≥ 80 tokens headroom.
-    expect(SHARED_PROMPT.length / 4).toBeLessThanOrEqual(7590);
+    // REBASED R1.8 (the owner's copy rule, 2026-11-23): the rule and its example in Tone, which every role reads; R1.7's
+    // main-block sentence moved there — shared 30,037 → 30,510, measured 7,627.5; ≥ 80 tokens headroom.
+    expect(SHARED_PROMPT.length / 4).toBeLessThanOrEqual(7710);
     for (const role of ROLES) expect(roleBlock(role, RUN_LIMITS[role].maxCalls).length / 4, role).toBeLessThanOrEqual(ROLE_CAP[role]);
   });
 });

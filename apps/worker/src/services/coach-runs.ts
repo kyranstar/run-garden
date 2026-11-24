@@ -2330,23 +2330,23 @@ const usd = (micros: number): string => `$${(micros / 1_000_000).toFixed(2)}`;
 export const LINES = {
   context: "Read your request and today's plan.",
   weeklyCap: "The weekly AI budget is used up — the coach stopped here.",
-  stepCap: "This design reached its step limit — the coach stopped.",
-  stateCap: "This design grew too long to continue — the coach stopped.",
+  stepCap: "The coach stopped this design at its step limit.",
+  stateCap: "This design was too long to continue, so the coach stopped.",
   outOfCredits: "The AI account is out of credits — the coach stopped here.",
   noKey: "This server has no AI key — the coach can't design here.",
   rejected: "The AI service refused the request — the coach stopped here.",
   retrying: "The AI service didn't answer — trying again shortly.",
   retries: `The AI service didn't answer after ${MAX_RETRIES} tries — the coach stopped here.`,
   refusal: "The AI declined to design this — the coach stopped.",
-  internal: "Something went wrong inside the coach — this design stopped.",
+  internal: "The coach hit an error and stopped this design.",
   badState: "This design's saved state can't be read — the coach stopped.",
   keptStopping: "The coach kept stopping partway through; it's been stopped.",
   finished: "The coach finished.",
-  expiredDay: "This design was for a day that has passed — start a new one for today.",
-  expiredSet: "This design was left open for a day — it stopped. Start a new one when you're ready.",
+  expiredDay: "This design was for a past day — start a new one for today.",
+  expiredSet: "This design was left open for a day, so the coach stopped it. Start a new one when you're ready.",
   /** A run for a day that has passed, whose workouts for later days are proposed: one line, never `expiredDay` and a
    * line contradicting it (round 2, A-M7). */
-  expiredDayLater: "The day this was designed for has passed. The workouts for later days are suggested.",
+  expiredDayLater: "The day this was designed for is past. The workouts for later days are suggested.",
   proposed: "Suggested what had been reviewed before the stop.",
   /** A main run that ended in words with its proposal kept back by the finish's guard: it ended, it didn't stop
    * (round 2, A-M7). */
@@ -2361,7 +2361,7 @@ export const designerContextLine = (day: string | undefined): string =>
 /** The reviewer's own lines on the trail — in the athlete's words, as every line is (fix wave 3B, B-I3). */
 export const REVIEWER_LINES = {
   context: "Reviewing the draft.",
-  stepCap: "The review reached its step limit — the app's own checks stand.",
+  stepCap: "The coach stopped the review at its step limit — the app's own checks stand.",
   unreadable: "The review couldn't be read — the app's own checks stand.",
 } as const;
 
@@ -2430,7 +2430,7 @@ export function endedLine(
   if (status === "expired") return expiredLine(settings);
   if (status !== "stopped_cap" && status !== "failed") return null;
   if (error === "run_ceiling" && typeof settings?.ceilingMicros === "number") {
-    return `This design reached its spending limit (${usd(settings.ceilingMicros)}) — the coach stopped here.`;
+    return `The coach stopped this design at its spending limit (${usd(settings.ceilingMicros)}).`;
   }
   return STOP_LINES[error ?? ""] ?? LINES.rejected;
 }
@@ -2735,7 +2735,7 @@ const DESIGN_STOP_LINES = new Set<string>([
 function reviewerLines(due: RunNode, end: StepEnd): NewEvent[] {
   const ownLine = ["run_ceiling", "weekly_cap", OUT_OF_CREDITS_REASON, "no_key", "review_unreadable", "step_cap"];
   if (due.role !== "reviewer" || isLive(end.status) || end.status === "finished" || ownLine.includes(end.error ?? "")) return end.events;
-  return end.events.map((e) => (DESIGN_STOP_LINES.has(e.summary) ? { ...e, summary: `The review couldn't finish: ${unavailableWhy(end.error)}.` } : e));
+  return end.events.map((e) => (DESIGN_STOP_LINES.has(e.summary) ? { ...e, summary: `The coach couldn't finish the review: ${unavailableWhy(end.error)}.` } : e));
 }
 
 /**
@@ -2963,8 +2963,8 @@ async function modelStep(s: StepCtx): Promise<Advance> {
     // A sub-run's own ceiling (a set's designer) stops its own tree; the main run's stops the whole of it.
     const whole = reached.of.parentId === null;
     const summary = whole
-      ? `This design reached its spending limit (${usd(reached.ceiling)}) — the coach stopped here.`
-      : `This workout's design reached its spending limit (${usd(reached.ceiling)}) — it stopped; the rest of the set goes on.`;
+      ? `The coach stopped this design at its spending limit (${usd(reached.ceiling)}).`
+      : `The coach stopped this workout's design at its spending limit (${usd(reached.ceiling)}); the rest of the set is still being designed.`;
     return end({ ...stop(state, "stopped_cap", "run_ceiling", summary), stopTree: true, ...(whole ? {} : { stopFrom: reached.of.id }) });
   }
   const size = s.storedBytes;
@@ -3842,7 +3842,7 @@ async function runTool(tool: DesignTool, ctx: ToolContext, input: unknown): Prom
     console.error(
       JSON.stringify({ level: "error", msg: "coach-runs: tool threw", tool: tool.name, error: e instanceof Error ? e.message : "unknown" }),
     );
-    return { error: "tool_failed", why: `${tool.name} stopped with an internal error.`, fix: "Try another approach, or call it again later." };
+    return { error: "tool_failed", why: `${tool.name} hit an internal error.`, fix: "Try another approach, or call it again later." };
   }
 }
 

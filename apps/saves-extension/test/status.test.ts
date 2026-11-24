@@ -54,7 +54,7 @@ describe("a running check", () => {
     expect(m.checking).toBe(false);
     expect(m.headline).toBe("Up to date");
     expect(m.detail).toBe(CHECK_DIED);
-    expect(m.checks[0]?.counts).toBe("did not finish");
+    expect(m.checks[0]?.counts).toBe("not finished");
     expect(m.actions).toContain("check_now");
   });
 
@@ -366,7 +366,7 @@ describe("pasted links in the popup (design 2026-11-05 §3.1)", () => {
   });
 
   it("the answer to Add, in a line", () => {
-    expect(addAnswerLine({ ok: true, added: true, waiting: true })).toBe("Kept here — it goes to the app once the app can be reached.");
+    expect(addAnswerLine({ ok: true, added: true, waiting: true })).toBe("Kept here — the extension sends it to the app once it can reach it.");
     expect(addAnswerLine({ ok: true, added: true })).toBe("Added — it'll be waiting in the coach.");
     expect(addAnswerLine({ ok: true, known: { postId: "p1", firstSeenAt: "2026-11-03T15:00:00.000Z" } })).toBe("Already in — imported Tue 3 Nov.");
     expect(addAnswerLine({ ok: false, message: "Only YouTube and Instagram links for now." })).toBe("Only YouTube and Instagram links for now.");

@@ -527,7 +527,7 @@ bare("12. a render error inside the coach stays in the coach: said in place, the
   });
   await start(page, "a short, gentle hips session");
   // The run finishes; its suggestion's card throws as it draws.
-  await expect(page.getByText("Something went wrong showing the coach — reload")).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText("Run Garden couldn't show the coach — reload")).toBeVisible({ timeout: 90_000 });
   // The turn stands — the athlete's words, the coach's line — and the box; the app's navigation works.
   await expect(sheetOf(page).locator(".coach-msg--athlete", { hasText: "a short, gentle hips session" })).toBeVisible();
   await expect(sheetOf(page).locator(".coach-turn-reply .coach-msg--coach")).toBeVisible();

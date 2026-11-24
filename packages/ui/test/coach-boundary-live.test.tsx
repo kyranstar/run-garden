@@ -3,7 +3,7 @@
  * The robustness pass (2026-10-16) — a render error in the coach stays in the coach. Without a boundary one throw while
  * drawing the suggestion's card unmounted the whole app (measured on the fixture stack: a blank page). Now:
  *
- *  - the piece that failed says "Something went wrong showing the coach — reload", and its reload reloads;
+ *  - the piece that failed says "Run Garden couldn't show the coach — reload", and its reload reloads;
  *  - the other pieces stand: a card that throws leaves its turn (the coach's line, its trail) and the box on screen;
  *  - the objectives board that throws says so on the board, with the same reload.
  *
@@ -128,12 +128,12 @@ describe("a render error in the coach stays in the coach", () => {
     );
     await settle();
     expect(text()).toContain("The rest of the Studio");
-    expect(text()).toContain("Something went wrong showing the coach — reload");
+    expect(text()).toContain("Run Garden couldn't show the coach — reload");
     expect(document.querySelector(".coach-broken")?.getAttribute("role")).toBe("alert");
     const button = [...document.querySelectorAll("button")].find((b) => b.textContent === "reload")!;
     await act(async () => button.click());
     expect(reload).toHaveBeenCalledTimes(1);
-    expect(brokenLine("your objectives")).toBe("Something went wrong showing your objectives —");
+    expect(brokenLine("your objectives")).toBe("Run Garden couldn't show your objectives —");
   });
 
   it("quiet: a piece too small to say anything just isn't there", async () => {
@@ -164,7 +164,7 @@ describe("a render error in the coach stays in the coach", () => {
       },
     });
     mount(createElement(CoachConversation, { ctx: { ...emptyStudioCtx, profiles: [] }, loopDeps: quietLoop }));
-    await until(() => text().includes("Something went wrong showing the coach"), "the card's line");
+    await until(() => text().includes("Run Garden couldn't show the coach"), "the card's line");
     expect(text()).toContain("Here's one for your hips.");
     expect(text()).toContain("How the coach made this");
     // The box, beside them, stands too.
@@ -176,6 +176,6 @@ describe("a render error in the coach stays in the coach", () => {
     // A board read the screen can't draw (no list of objectives).
     serve({ "GET /api/objectives/board": { today: TODAY, objectives: null } });
     mount(createElement(ObjectivesRoute), "/studio/objectives");
-    await until(() => text().includes("Something went wrong showing your objectives — reload"), "the board's line");
+    await until(() => text().includes("Run Garden couldn't show your objectives — reload"), "the board's line");
   });
 });

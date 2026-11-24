@@ -39,7 +39,7 @@ export function RestorePendingNotice({
   if (restore.running && !own) {
     return (
       <div className="banner banner-info restore-pending" role="status">
-        <span>A restore is running — here or on another device. Your account is paused until it finishes.</span>
+        <span>A restore is running — here or on another device. Your account is paused until the restore is done.</span>
       </div>
     );
   }
@@ -47,7 +47,7 @@ export function RestorePendingNotice({
     fresh.error instanceof ApiError && (fresh.error.body as { error?: string } | null)?.error === "restore_running";
   return (
     <div className="banner banner-warn restore-pending" role="alert">
-      <span>A restore didn't finish.</span>
+      <span>A restore wasn't finished.</span>
       <div className="btn-row">
         <button type="button" className="btn" disabled={fresh.isPending} onClick={onRestoreAgain}>
           Restore again
@@ -75,7 +75,7 @@ export function RestorePendingNotice({
       {fresh.isError ? (
         <span>
           {refusedRunning
-            ? "The restore started running again on another device. Let it finish."
+            ? "The restore was started again on another device. Let it finish."
             : "Couldn't start fresh. Try again."}
         </span>
       ) : null}

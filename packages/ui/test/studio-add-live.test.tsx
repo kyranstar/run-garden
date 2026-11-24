@@ -265,7 +265,7 @@ describe("the choices the sheet offers", () => {
     expect(option("To a new workout")!.checked).toBe(true);
     expect(option("To a planned workout")!.disabled).toBe(true);
     expect(option("To a template")!.disabled).toBe(true);
-    expect(sheet()!.textContent).toContain("None coming up");
+    expect(sheet()!.textContent).toContain("None planned");
     expect(sheet()!.textContent).toContain("None yet");
     expect(sheet()!.textContent).toContain("Pin — keep it in my rotation");
   });
@@ -291,7 +291,7 @@ describe("the choices the sheet offers", () => {
     await until(() => calls.some((c) => c.path === "/api/plan/workouts"), "the plan read");
     await settle(20);
     expect(offered("To a planned workout")).toBeNull();
-    expect(sheet()!.textContent).toContain("None coming up");
+    expect(sheet()!.textContent).toContain("None planned");
     expect(sheet()!.textContent).not.toContain("Garden program");
     const pin = [...sheet()!.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.includes("Pin — keep it in my rotation"))!;
     expect(pin.getAttribute("aria-pressed")).toBe("false");
@@ -500,7 +500,7 @@ describe("to a template", () => {
     await click(option("To a template"), "the template choice");
     await click(addButton(), "Add");
     await until(() => !!sheet()?.querySelector('[role="alert"]'), "the refusal");
-    expect(sheet()!.querySelector('[role="alert"]')!.textContent).toBe("That template changed elsewhere. Try again.");
+    expect(sheet()!.querySelector('[role="alert"]')!.textContent).toBe("That template was changed elsewhere. Try again.");
     expect(line()).toBeNull();
     expect(calls.filter((c) => c.method === "PUT" && c.path === "/api/templates/t1")).toHaveLength(2);
   });
@@ -685,7 +685,7 @@ describe("Undo and Open in reach of a keyboard (review)", () => {
     await until(() => !!line(), "the line");
     await click([...line()!.querySelectorAll("button")].find((b) => b.textContent === "Undo"), "Undo");
     await until(() => !!line()!.querySelector('[role="alert"]'), "the alert");
-    expect(line()!.querySelector('[role="alert"]')!.textContent).toBe("It changed since, so it can't be undone here.");
+    expect(line()!.querySelector('[role="alert"]')!.textContent).toBe("It was changed since, so it can't be undone here.");
     expect([...line()!.querySelectorAll("button")].some((b) => b.textContent === "Undo")).toBe(true);
   });
 });
@@ -719,7 +719,7 @@ describe("a template's Undo (review)", () => {
     await until(() => !!line(), "the line");
     await click([...line()!.querySelectorAll("button")].find((b) => b.textContent === "Undo"), "Undo");
     await until(() => !!line()!.querySelector('[role="alert"]'), "the refusal");
-    expect(line()!.querySelector('[role="alert"]')!.textContent).toBe("That template changed since, so it can't be undone here.");
+    expect(line()!.querySelector('[role="alert"]')!.textContent).toBe("That template was changed since, so it can't be undone here.");
     expect(calls.filter((c) => c.method === "PUT" && c.path === "/api/templates/t1")).toHaveLength(1);
   });
 });

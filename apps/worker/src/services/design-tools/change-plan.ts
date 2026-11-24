@@ -142,7 +142,7 @@ export function planSettingLines(from: PlanChangeFields, to: PlanChangeFields): 
         out.push(to.brief === null ? "Brief cleared" : `Brief: ${clipWords(to.brief, LINE_TEXT_MAX)}`);
         break;
       case "onEnd":
-        out.push(`When it ends: ${ONEND_WORDS[from.onEnd]} → ${ONEND_WORDS[to.onEnd]}`);
+        out.push(`At its end: ${ONEND_WORDS[from.onEnd]} → ${ONEND_WORDS[to.onEnd]}`);
         break;
       case "pausedUntil":
         out.push(to.pausedUntil === null ? "Pause lifted" : `Paused until ${dayLabel(to.pausedUntil)}`);
@@ -219,11 +219,13 @@ function storedAnswer(proposalId: string, op: PlanChangeOp, o: { replaced?: bool
       planId: op.planId,
       title: untrusted(op.title),
       summary: op.summary,
-      lines: op.lines,
-      ...(held ? { heldBack: held.heldBack, ...(held.heldBackMore ? { heldBackMore: held.heldBackMore } : {}) } : {}),
+      // The card's lines and a held-back date's words hold a race's name, the athlete's or a watch's words (R1.7 review,
+      // MINOR 2): marked, as read_plans marks them.
+      lines: op.lines.map((l) => untrusted(l)),
+      ...(held ? { heldBack: held.heldBack.map((h) => ({ ...h, line: untrusted(h.line) })), ...(held.heldBackMore ? { heldBackMore: held.heldBackMore } : {}) } : {}),
       why: untrusted(op.why),
       issues: op.issues,
-      next: "It goes to the athlete as one card — Approve or Not now — never reviewed; nothing changes until they approve. A second change_plan for this plan replaces it. Call finish when the rest is done.",
+      next: "It is sent to the athlete as one card — Approve or Not now — never reviewed; nothing is changed until they approve. A second change_plan for this plan replaces it. Call finish when the rest is done.",
     },
     summary: `Plan: ${op.title}`,
     receipt: { proposalId, opId: op.id, planId: op.planId },
@@ -272,7 +274,7 @@ export const changePlan: DesignTool = {
       from: {
         type: "string",
         description:
-          "YYYY-MM-DD in the rhythm's first week. Left out, it counts from this week while a session of the plan is still to come in it, else from the week of the last one done, else from the week of its next day. Pass it when the athlete names a start, or wants a session already on the calendar to stay.",
+          "YYYY-MM-DD in the rhythm's first week. Left out, the rhythm is counted from this week while a session of the plan is still ahead in it, else from the week of the last one done, else from the week of its next day. Pass it when the athlete names a start, or wants a session already on the calendar to stay.",
       },
       quietDaysBeforeRace: { type: "integer", description: `Days before a race kept clear of a course's sessions, 0 to ${QUIET_DAYS_MAX} (0: race day alone); only for a course whose read_plans settings list it.` },
       why: { type: "string", description: `Why, in one plain line the athlete reads on the card: ${capInWords(WHY_MAX)}.` },
@@ -289,7 +291,7 @@ export const changePlan: DesignTool = {
     const mainRunId = mainRunIdOf(ctx);
     if (ctx.run.role !== "main" || !mainRunId) return refuse("not_for_role", "Only the main coach changes a plan.", "Say in your finish line what you would change.");
     const givenKeys = GIVEN_KEYS.filter((k) => parsed[k] !== undefined);
-    if (givenKeys.length === 0) return refuse("invalid_input", "No field to change.", "Name what changes: purpose, brief, onEnd, objectiveIds, pausedUntil, easeNext, or a course's days, time, everyWeeks or quietDaysBeforeRace.");
+    if (givenKeys.length === 0) return refuse("invalid_input", "No field to change.", "Name what to change: purpose, brief, onEnd, objectiveIds, pausedUntil, easeNext, or a course's days, time, everyWeeks or quietDaysBeforeRace.");
     const scheduleGiven = SCHEDULE_KEYS.filter((k) => parsed[k] !== undefined);
     // A course's schedule in its own words, said before anything is read.
     const badSchedule: string[] = [];
@@ -470,7 +472,7 @@ export const changePlan: DesignTool = {
     };
     const ops = replacedOp ? all.map((o) => (o === replacedOp ? op : o)) : [...all, op];
     if (!(await upsertProposal(ctx, proposalId, ops, opsText, at))) {
-      return refuse("proposal_changed", "The proposal changed while the change was being stored.", "Call change_plan again with the same fields.");
+      return refuse("proposal_changed", "The proposal was changed while the change was being stored.", "Call change_plan again with the same fields.");
     }
     return storedAnswer(proposalId, op, { replaced: !!replacedOp, held });
   },

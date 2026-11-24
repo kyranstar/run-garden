@@ -130,7 +130,7 @@ export function spendOf(coach: CoachSpendDto | null | undefined, llm: { spentDol
  */
 export function spendLine(s: SpendLike): string {
   const head = `AI this week: ${usd(s.spentUsd)} of ${usd(s.cutoffUsd)}`;
-  if (s.cutoff) return `${head} — paused until the week clears.`;
+  if (s.cutoff) return `${head} — paused until next week.`;
   if (s.warnUsd !== null && s.spentUsd > s.warnUsd) return `${head} — past ${dollars(s.warnUsd * 1_000_000)}, the coach keeps going until ${dollars(s.cutoffUsd * 1_000_000)}.`;
   return head;
 }

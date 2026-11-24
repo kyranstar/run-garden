@@ -534,7 +534,7 @@ export function skippedRefusal(doc: Record<string, unknown>, skip: readonly Save
 export function runUnsupported(): ToolErr {
   return refuse(
     "run_unsupported",
-    "A run can't replace a Studio or template workout: the one is played in the app, the run goes to the watch.",
+    "A run can't replace a Studio or template workout: the one is played in the app, the run is sent to the watch.",
     "Propose the run as a new workout (target new); if the old one goes, take it off with adjust_plan in the same suggestion.",
   );
 }

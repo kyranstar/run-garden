@@ -134,7 +134,7 @@ test("a quick start played offline is saved once back online: one workout, one s
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await openTodayCard(page);
-  await expect(page.getByText(/saved, will sync/).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/saved, will be synced/).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
 
   // Back online, the app opened again: an app start drains the outbox. (Not the `online` event: a page Playwright loaded
@@ -142,7 +142,7 @@ test("a quick start played offline is saved once back online: one workout, one s
   await context.setOffline(false);
   await page.reload();
   await openTodayCard(page);
-  await expect(page.getByText(/saved, will sync/)).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByText(/saved, will be synced/)).toHaveCount(0, { timeout: 30_000 });
 
   // Exactly one workout for it, done, started at once and played offline — on no calendar.
   const plan = (await (await req.get(`${baseURL}/api/plan/workouts?start=${today}&end=${today}`)).json()) as {
@@ -181,11 +181,11 @@ test("the network cut with the builder open: started, played and saved offline, 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await openTodayCard(page);
-  await expect(page.getByText(/saved, will sync/).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/saved, will be synced/).first()).toBeVisible({ timeout: 15_000 });
 
   // The page heard the network go, so it hears it come back: the outbox sends at once.
   await context.setOffline(false);
-  await expect(page.getByText(/saved, will sync/)).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByText(/saved, will be synced/)).toHaveCount(0, { timeout: 30_000 });
   const plan = (await (await req.get(`${baseURL}/api/plan/workouts?start=${today}&end=${today}`)).json()) as {
     workouts: Array<{ id: string; title: string; contentState?: string | null; calendarSyncState: string }>;
   };

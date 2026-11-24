@@ -47,7 +47,7 @@ import { WAITING_FOR_EXTENSION } from "@rg/saves";
 /** The sheet's title before the trail is read. */
 export const TRAIL_TITLE = "Saved post";
 /** What opens a post's trail, wherever a post is drawn. */
-export const TRAIL_OPEN_LABEL = "How it came in";
+export const TRAIL_OPEN_LABEL = "How it was saved";
 
 const isGone = (e: unknown): boolean => e instanceof ApiError && e.status === 404;
 const retry = (n: number, e: unknown): boolean => !(e instanceof ApiError && (e.status === 404 || e.status === 401)) && n < 2;
@@ -207,7 +207,7 @@ function ScreenLine({ line, postId }: { line: AccountLine; postId: string }) {
   const failed = anyway.isError
     ? anyway.error instanceof ApiError
       ? anyway.error.status === 409
-        ? "It has moved on since — it isn't filtered out now."
+        ? "It was changed since — it isn't filtered out now."
         : "The app couldn't take it just now — try again."
       : "Couldn't reach the app — try again."
     : null;

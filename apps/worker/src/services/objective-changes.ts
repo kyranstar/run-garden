@@ -171,7 +171,7 @@ export function objectivesReadSql(userId: string, ops: readonly Pick<ObjectiveCh
   return sql`select ${sql.join(ops.map((o, i) => sql`${objectiveStateSql(userId, { objectiveId: o.objectiveId })} as ${sql.raw(`s${i}`)}`), sql`, `)}`;
 }
 
-export const STALE_OBJECTIVE_WHY = "It changed since the coach suggested this — ask again.";
+export const STALE_OBJECTIVE_WHY = "It was changed since the coach suggested this — ask again.";
 
 export type ObjectiveVerdict =
   | { status: "made" }

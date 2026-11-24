@@ -190,9 +190,9 @@ export async function approveStructural(
 }
 
 /** The receipt a plan's retire writes once it is done: a Retire's own. */
-export const RETIRED_RECEIPT = "Plan retired — completed history stays.";
+export const RETIRED_RECEIPT = "Retired the plan — completed history stays.";
 /** The one receipt of a training line's "Stop this plan", written by its last phase's retire (`stop=last`). */
-export const STOPPED_RECEIPT = "Plan stopped — completed history stays.";
+export const STOPPED_RECEIPT = "Stopped the plan — completed history stays.";
 
 /**
  * The Plan's Retire, a slice a request (§8 §4): its plan's future sessions archived as many as fit, `remaining`

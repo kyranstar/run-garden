@@ -373,7 +373,7 @@ export function ObjectivesScreen({ variant = "board" }: { variant?: "board" | "q
               {completing.error}
             </p>
           ) : (
-            <p>{`“${completing.o.title}” moves to Completed. You can reopen it.`}</p>
+            <p>{`“${completing.o.title}” will be moved to Completed. You can reopen it.`}</p>
           )}
         </Sheet>
       ) : null}

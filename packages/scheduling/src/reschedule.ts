@@ -104,7 +104,7 @@ function evaluatePlacement(
   }
   if (sameDay.some((o) => o.category === "race")) blockReasons.push("race day");
   if (sameDay.some((o) => o.category === "rest")) {
-    warnings.push("lands on a planned rest day");
+    warnings.push("puts it on a planned rest day");
     penalty += 12;
   }
 
@@ -149,7 +149,7 @@ function evaluatePlacement(
     const nowBefore = o.effectiveDate < date;
     if (wasBefore !== nowBefore && o.effectiveDate !== date) {
       penalty += 12;
-      warnings.push(`changes order with ${o.title}`);
+      warnings.push(`swaps its order with ${o.title}`);
       break;
     }
   }

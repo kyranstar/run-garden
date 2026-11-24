@@ -43,13 +43,13 @@ describe("a failed post's trail says so", () => {
   it("a reading whose request died on its last attempt is given up with a failed reading step", async () => {
     const id = await seed("x", { status: "extracting", extractAttempts: 3, updatedAt: "2026-11-05T09:00:00.000Z" });
     await workList(db, userId, NOW);
-    expect(await failedSteps(id)).toEqual([["extract", "Something went wrong: the reading that held it never finished"]]);
+    expect(await failedSteps(id)).toEqual([["extract", "Run Garden hit an error: the reading that held it never finished"]]);
   });
 
   it("a failed post with no failed step of its own still reads as failed, never 'Read cleanly'", async () => {
     const id = await seed("f", { status: "failed", lastErrorCode: "unknown", lastError: "matching failed" });
     await db.insert(schema.importEvents).values({ id: "ok1", userId, postId: id, stage: "extract", source: "gateway", status: "ok", summary: "Read 1 move", at: NOW });
     const trail = await readPostTrail(db, userId, id);
-    expect(trail!.account.health).toEqual({ status: "fail", line: "Something went wrong: matching failed" });
+    expect(trail!.account.health).toEqual({ status: "fail", line: "Run Garden hit an error: matching failed" });
   });
 });

@@ -251,7 +251,7 @@ describe("a correction approved", () => {
     await db.update(personalMoves).set({ record: { ...rec, dose: { type: "reps", range: [5, 5] } } }).where(eq(personalMoves.id, b.lift));
     const res = await approve(id);
     expect(res.status).toBe(200);
-    expect(res.json.refused).toEqual([{ opId: correctionId("move", b.lift, "dose"), error: "stale", why: "It changed since the coach suggested this — ask again." }]);
+    expect(res.json.refused).toEqual([{ opId: correctionId("move", b.lift, "dose"), error: "stale", why: "It was changed since the coach suggested this — ask again." }]);
     expect(await rows()).toEqual([]);
 
     // A second suggestion approved; its outcome lost (the request died after the write): asked again, applied, once.
@@ -498,7 +498,7 @@ describe("a correction of what the gates read, and a retire, approved (the safet
     const rec = (await recordOf(b.nod)).record as ExerciseRecord;
     await db.update(personalMoves).set({ record: { ...rec, regions: ["neck", "shoulders"] } }).where(eq(personalMoves.id, b.nod));
     const res = await approve(again);
-    expect(res.json.refused).toEqual([{ opId: correctionId("move", b.nod, "regions"), error: "stale", why: "It changed since the coach suggested this — ask again." }]);
+    expect(res.json.refused).toEqual([{ opId: correctionId("move", b.nod, "regions"), error: "stale", why: "It was changed since the coach suggested this — ask again." }]);
     expect((await rows()).map((r) => r.field)).toEqual(["conditions"]);
   });
 

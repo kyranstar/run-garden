@@ -3,7 +3,7 @@
  * A PROGRAMME CHANGE IN THE CONVERSATION (§8 §5, stream W) — the plan card's shape for a change to a programme's
  * settings: its title, its new pattern, a line a setting ("Days Mon · Wed · Fri → Tue · Thu") and where its next
  * sessions go; one Approve and one Not now, each its own op only; while its sessions are placed a request at a time it
- * says "Moving your sessions…" and keeps approving while the server says some remains; done, "Programme updated" with a
+ * says "Moving your sessions…" and keeps approving while the server says some remains; done, "Updated the programme" with a
  * link to Plan; refused stale, the server's words; one already part applied offers to finish, never Not now. The
  * conversation shows one such card a programme. The server is a stubbed fetch. Synthetic data only.
  */
@@ -95,7 +95,7 @@ async function mount(c: CoachConversationCardDto, closed = false) {
 }
 
 describe("the programme card", () => {
-  it("shows its title, pattern, lines and notes; Approve asks again while some remains, says it is moving the sessions, then Programme updated", async () => {
+  it("shows its title, pattern, lines and notes; Approve asks again while some remains, says it is moving the sessions, then Updated the programme", async () => {
     let state = read("pending");
     let rounds = 0;
     let release: (() => void) | null = null;
@@ -129,7 +129,7 @@ describe("the programme card", () => {
     await until(() => release !== null, "the third round");
     await act(async () => release!());
     await until(() => text().includes(`✓ ${PROGRAMME_WORDS.done}`), "updated");
-    expect(PROGRAMME_WORDS.done).toBe("Programme updated");
+    expect(PROGRAMME_WORDS.done).toBe("Updated the programme");
     // Its own op only, every round: never the other programme's change or the suggestion's other cards.
     expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([{ opIds: [OP] }, { opIds: [OP] }, { opIds: [OP] }]);
     expect([...document.querySelectorAll("a")].find((a) => a.textContent === "See it on Plan")?.getAttribute("href")).toBe("/plan");
@@ -155,9 +155,9 @@ describe("the programme card", () => {
   });
 
   it("refused stale (the athlete changed its settings since): the server's words", async () => {
-    serve({ "GET /api/coach/proposals/dp-run-2": () => read("pending", { status: "refused", at: "x", error: "stale", why: "Its settings changed since this was suggested: ask the coach again." }) });
+    serve({ "GET /api/coach/proposals/dp-run-2": () => read("pending", { status: "refused", at: "x", error: "stale", why: "Its settings were changed since this was suggested: ask the coach again." }) });
     await mount(card());
-    await until(() => text().includes("Its settings changed since this was suggested"), "the refusal");
+    await until(() => text().includes("Its settings were changed since this was suggested"), "the refusal");
   });
 
   it("one already part applied says so and offers to finish — never Not now", async () => {

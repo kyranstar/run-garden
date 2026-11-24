@@ -63,28 +63,28 @@ export const EMPTY_COPY: Record<DisciplineFilter, { art: string; title: string; 
   all: {
     art: "🏃",
     title: "No activity yet",
-    body: "Completed runs, lifts, yoga sessions, and adventures appear here. Use “Backfill history” in Settings to pull your COROS history.",
+    body: "Run Garden lists completed runs, lifts, yoga sessions and adventures here. Use “Backfill history” in Settings to pull your COROS history.",
   },
   run: {
     art: "🏃",
     title: "No runs yet",
-    body: "Completed runs from COROS appear here. Use “Backfill history” in Settings to pull your past sessions.",
+    body: "Run Garden lists completed runs from COROS here. Use “Backfill history” in Settings to pull your past sessions.",
   },
   // Program sessions land here too (Phase 2d): the app's own, the watch's, and imported ones.
   strength: {
     art: "🏋️",
     title: "No lifts yet",
-    body: "Completed strength sessions appear here.",
+    body: "Run Garden lists completed strength sessions here.",
   },
   yoga: {
     art: "🧘",
     title: "No yoga or mobility sessions yet",
-    body: "Completed yoga and mobility sessions appear here.",
+    body: "Run Garden lists completed yoga and mobility sessions here.",
   },
   adventure: {
     art: "🥾",
     title: "No adventures yet",
-    body: "Hikes, rides, ski days and every other outing from COROS land here — the garden rests easy while you roam.",
+    body: "Run Garden lists hikes, rides, ski days and every other outing from COROS here — the garden rests easy while you roam.",
   },
 };
 

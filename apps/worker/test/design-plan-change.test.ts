@@ -189,7 +189,7 @@ describe("change_plan: one change to a plan's purpose, brief, ending or pause", 
       date: TODAY,
       issues: [],
     });
-    expect(op.lines).toEqual(["Purpose: Run a first 10K", "When it ends: Ask me → Continue", "Paused until Wed 21 Oct"]);
+    expect(op.lines).toEqual(["Purpose: Run a first 10K", "At its end: Ask me → Continue", "Paused until Wed 21 Oct"]);
     // The plan is as it was: no field, no version.
     expect(await rowOf(p)).toMatchObject({ purpose: "Get fitter", onEnd: "ask", pausedUntil: null });
     expect(await versionsOf(p)).toEqual([]);
@@ -287,7 +287,7 @@ describe("change_plan: one change to a plan's purpose, brief, ending or pause", 
     ]);
     expect(planSettingLines(from, from)).toEqual([]);
     expect(planSettingLines({ ...from, easeNext: true }, { ...from, onEnd: "finish", objectiveIds: [] })).toEqual([
-      "When it ends: Ask me → Finish",
+      "At its end: Ask me → Finish",
       "Objectives 1 → 0 objectives",
       "Next session not eased",
     ]);
@@ -337,7 +337,7 @@ describe("approving a plan change", () => {
     expect((await applyPlanPatch(db, userId, p, { purpose: "Stay injury free" }, NOW.toISOString(), TODAY)).ok).toBe(true);
     const res = await invoke("POST", `/api/coach/proposals/${id}/approve`, {});
     expect(res.status).toBe(200);
-    expect(res.json.refused).toEqual([{ opId: planChangeId(p), error: "stale", why: "Its settings changed since this was suggested: ask the coach again." }]);
+    expect(res.json.refused).toEqual([{ opId: planChangeId(p), error: "stale", why: "Its settings were changed since this was suggested: ask the coach again." }]);
     expect(res.json.applied ?? []).toEqual([]);
     // Neither field was written: not the coach's purpose, not its ending.
     expect(await rowOf(p)).toMatchObject({ purpose: "Stay injury free", onEnd: "ask" });
@@ -505,7 +505,7 @@ describe("a plan change beside a whole plan waits for the plan (mixed outcomes)"
     const first = await invoke("POST", `/api/coach/proposals/${id}/approve`, {});
     expect(first.json.status).toBe("partially_approved");
     expect(first.json.remaining).toEqual([]);
-    expect(first.json.refused).toEqual([{ opId: planChangeId(p), error: "stale", why: "Its settings changed since this was suggested: ask the coach again." }]);
+    expect(first.json.refused).toEqual([{ opId: planChangeId(p), error: "stale", why: "Its settings were changed since this was suggested: ask the coach again." }]);
     expect(await blockOf(id)).toHaveLength(1);
     expect(await rowOf(p)).toMatchObject({ brief: "The athlete's own words." });
     const versions = (await versionsOf(p)).length;

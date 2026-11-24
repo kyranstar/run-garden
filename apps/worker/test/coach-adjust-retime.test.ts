@@ -145,7 +145,7 @@ describe("a designed run re-timed by its document", () => {
     const before = await rowOf(db, id);
     const out = await applyOps(db, userId, prefs, "dp-2", [{ kind: "adjust", workoutId: id, durationMinutes: 40 }], { retimes: new Map([[id, { ...card, summary: "3 × 8 min (was 4 × 8)" }]]) });
     expect(out.updated).toEqual([]);
-    expect(out.missed).toEqual(["a session it re-times has changed since it was suggested, so it is as it was"]);
+    expect(out.missed).toEqual(["a session it re-times was changed since it was suggested, so it was left as it was"]);
     expect(await rowOf(db, id)).toEqual(before);
     expect((await jobsOf(db, id)).map((j) => j.kind)).toEqual(["coach_create_workout"]);
   });

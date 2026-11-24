@@ -208,8 +208,8 @@ export function retryRefusal(e: unknown): string {
     const code = (e.body as { error?: string } | null)?.error;
     if (code === "not_connected") return "COROS isn't connected — reconnect it in Settings, then try again.";
     if (code === "writes_off") return "COROS updates are off in Settings — turn them on, then try again.";
-    if (code === "gated") return "Today's check keeps a move of it out, so it can't go to your watch.";
-    if (code === "not_today") return "Its day has gone, so it won't go to your watch.";
+    if (code === "gated") return "Today's check keeps a move of it out, so Run Garden can't send it to your watch.";
+    if (code === "not_today") return "Its day is past, so Run Garden won't send it to your watch.";
     if (code === "done") return "It's done, so its copy stays as it is.";
     return "Couldn't queue it again — try again in a moment.";
   }
@@ -218,14 +218,14 @@ export function retryRefusal(e: unknown): string {
 
 /** Why a session is not on the watch (`watch.reason`), after "Not on your watch: ". */
 const NOT_ON_WATCH: Readonly<Record<string, string>> = {
-  not_today: "it goes on nearer the day",
-  not_built: "it goes on once it's built",
-  precheck: "it goes on after today's check",
+  not_today: "Run Garden sends it nearer the day",
+  not_built: "Run Garden sends it once it's built",
+  precheck: "Run Garden sends it after today's check",
   writes_off: "COROS updates are off in Settings",
   not_connected: "COROS isn't connected",
   too_long: "too long for the watch",
   empty: "nothing in it the watch can run",
-  taking_off: "its old copy is coming off",
+  taking_off: "its old copy is being taken off",
   gated: "closed by today's check",
   done: "it's done",
   already_sent: "it's on your watch already",
@@ -307,9 +307,9 @@ function heldLine(held: NonNullable<SessionDto["course"]>["held"] | undefined): 
     case "paused":
       return "This plan is paused, so this session isn't set up.";
     case "starting":
-      return "This plan is still starting, so this session isn't ready yet.";
+      return "This plan is still being set up, so this session isn't ready yet.";
     case "stopped":
-      return "This plan has stopped, so this session isn't set up.";
+      return "This plan was stopped, so this session isn't set up.";
     default:
       return "This session can't be set up right now.";
   }
@@ -1406,7 +1406,7 @@ function BuiltSession({
                         {dose.up ? (
                           <>
                             {" "}
-                            <span className="dose-up" title="Goes up today">
+                            <span className="dose-up" title="Raised today">
                               ↑
                             </span>
                           </>

@@ -99,8 +99,8 @@ export interface Status {
 export function draftRefusal(e: unknown, revises: boolean): Status | null {
   const body = e instanceof ApiError ? ((e.body ?? {}) as { error?: string }) : null;
   if (!body) return null;
-  if (body.error === "stale_revision") return { text: "This workout changed after the coach drafted this, so the draft can't be applied.", asNew: true };
-  if (body.error === "past_date" && revises) return { text: "This workout's day has passed, so the draft can't be applied any more.", asNew: true };
+  if (body.error === "stale_revision") return { text: "This workout was changed after the coach drafted this, so the draft can't be applied.", asNew: true };
+  if (body.error === "past_date" && revises) return { text: "This workout's day is past, so the draft can't be applied any more.", asNew: true };
   // A revision keeps its workout's time, which has gone by today (Part S's 422 past_time / no_time_today): no time to
   // pick here, so its version can go in as a new workout (fix wave 3B, the re-review's polish).
   if ((body.error === "past_time" || body.error === "no_time_today") && revises) {
@@ -128,11 +128,11 @@ export function refusalText(e: unknown, what: "start" | "schedule" | "save"): st
     // A refusal that carries the server's words (revisability's why and what to do instead): said as sent.
     if ((body.error === "not_editable" || body.error === "past_date" || body.error === "run_unsupported") && body.why?.trim()) return [body.why.trim(), body.instead?.trim()].filter(Boolean).join(" ");
     if (body.error === "run_unsupported") return body.message ?? "Runs can't be planned in the Studio yet.";
-    if (body.error === "past_date") return "That day has passed — pick today or a later day.";
+    if (body.error === "past_date") return "That day is past — pick today or a later day.";
     // A time today gone by, or none left (a coach's draft approved with the athlete's edit: Part S's 422).
-    if (body.error === "past_time") return "That time has passed — pick a later time.";
+    if (body.error === "past_time") return "That time is past — pick a later time.";
     if (body.error === "no_time_today") return "There's no time left today — pick another day.";
-    if (body.error === "stale_revision") return "This workout changed elsewhere — reload it to see the new version.";
+    if (body.error === "stale_revision") return "This workout was changed elsewhere — reload it to see the new version.";
     if (body.error === "not_editable") return "This workout can't be changed now — it's under way or done. Save it as a template to change a copy.";
     if (body.error === "too_many") return "You have as many templates as you can keep. Delete one first.";
     if (body.error === "not_today") return "This workout isn't today's — schedule it for today to start it.";

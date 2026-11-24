@@ -260,7 +260,7 @@ describe("a turn's stop line, when the server said none", () => {
     expect(turnStopLine("waiting_athlete")).toBeNull();
     expect(turnStopLine("finished")).toBe("Done.");
     expect(turnStopLine("cancelled")).toBe("Cancelled.");
-    expect(turnStopLine("expired")).toBe("This ran out of time.");
+    expect(turnStopLine("expired")).toBe("The coach ran out of time.");
     expect(turnStopLine("failed")).toBe("The coach stopped before it finished.");
     expect(turnStopLine("failed", "gateway_402")).toBe("The AI account is out of credits. The coach can design again once credits are added.");
     expect(turnStopLine("stopped_cap", "weekly_cap")).toBe("This week's AI budget is used up. The coach can design again next week.");

@@ -113,7 +113,7 @@ describe("Add lands by purpose", () => {
 
   it("says why in plain words", () => {
     expect(rejectionText("full")).toBe("That part is full.");
-    expect(rejectionText("invalid")).toBe("That move can't go in here.");
+    expect(rejectionText("invalid")).toBe("That move can't be added here.");
     expect(addedText("main", "Hips & posture")).toBe("Added to Main in “Hips & posture”.");
     expect(addedText("cooldown", "New workout")).toBe("Added to Cool-down in “New workout”.");
   });

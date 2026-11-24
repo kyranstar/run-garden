@@ -147,7 +147,7 @@ describe("five groups", () => {
     const coros = [...group("Connections").querySelectorAll<HTMLElement>(".card")][1]!;
     // The switch's row says what it does now (the watch mirrors the plan §3.6): the watch kept in step with the plan.
     expect(words(coros)).toContain("Keep my watch in sync with the plan");
-    expect(words(coros)).toContain("Sessions go to your watch as the plan changes; COROS's own sessions stay yours.");
+    expect(words(coros)).toContain("Run Garden sends sessions to your watch whenever the plan is changed; COROS's own sessions stay yours.");
     expect(words(coros)).not.toContain("Write date changes back to COROS");
     expect(words(coros)).toContain("Sleep from COROS");
     expect(words(coros)).toContain("History");

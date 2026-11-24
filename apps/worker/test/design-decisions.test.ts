@@ -75,8 +75,8 @@ describe("the prompt's criteria, each in its role's block", () => {
 
   it("5 and 8. plan_set or propose_plan: reviewed library workouts for the coming days, a block of session specs for weeks; a mixed request", () => {
     const routing = main.split("\n").find((l) => l.startsWith("- plan_set or propose_plan:")) ?? "";
-    expect(routing).toContain("plan_set designs a week or the next few workouts as reviewed library workouts — the coming days' strength and mobility go there");
-    expect(routing).toContain("propose_plan builds a block of weeks from session specs, its timed runs going to the watch, its lift sessions simple specs");
+    expect(routing).toContain("plan_set designs a week or the next few workouts as reviewed library workouts — the coming days' strength and mobility belong there");
+    expect(routing).toContain("propose_plan builds a block of weeks from session specs, its timed runs sent to the watch, its lift sessions simple specs");
     expect(routing).toContain("A mixed request (a block of runs and this week's strength): the block with propose_plan, then the strength with plan_set in a later turn — or ask which first.");
     expect(others).not.toContain("plan_set or propose_plan");
     // The plan's sessions meet the condition rules too (propose_plan below).
@@ -87,8 +87,8 @@ describe("the prompt's criteria, each in its role's block", () => {
     const tool = allTools().find((t) => t.name === "propose_plan")!;
     const session = (tool.inputSchema as any).properties.change.properties.firmSessions.items.properties.session.description as string;
     expect(session).toContain("intensity?: easy|steady|threshold|interval|rest");
-    expect(session).toContain("A block's intensity is one of those five: tempo is threshold, recovery is easy; strides, hills and race pace have none (a block without one runs by feel).");
-    expect(session).toContain("Only a session of duration blocks goes to the watch.");
+    expect(session).toContain("A block's intensity is one of those five: tempo is threshold, recovery is easy; strides, hills and race pace have none (a block without one is run by feel).");
+    expect(session).toContain("Only a session of duration blocks is sent to the watch.");
   });
 
   it("7. no threshold: a stated race result can set the pace; what it means for a distance is the opening message's", () => {
@@ -98,7 +98,7 @@ describe("the prompt's criteria, each in its role's block", () => {
 
   it("9. watch or app: a run goes only while COROS writes are on, strength stays until sent — never promise a watch copy beyond that", () => {
     expect(runs).toContain(
-      "Approved, a run goes to the athlete's watch only when their COROS writes are on (the opening message says), and strength you design stays in the app until they send it: never promise a watch copy beyond that.",
+      "Approved, a run is sent to the athlete's watch only when their COROS writes are on (the opening message says), and strength you design stays in the app until they send it: never promise a watch copy beyond that.",
     );
   });
 

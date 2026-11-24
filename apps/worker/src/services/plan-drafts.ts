@@ -68,7 +68,7 @@ import type { RunScope } from "./design-tools/types.js";
 export const planDraftsOn = (env: Env | undefined): boolean => !!env && env.PLAN_DRAFTS === "1" && stepAlarmOn(env) && coachDesignerEnabled(env);
 
 /** The request a draft sends, the app's words naming the plan (the brief's, verbatim). */
-export const draftRequest = (planName: string): string => `Draft the next stretch of the plan ${planName}, from its purpose and brief. Nothing changes until I approve it.`;
+export const draftRequest = (planName: string): string => `Draft the next stretch of the plan ${planName}, from its purpose and brief. Change nothing until I approve it.`;
 
 /** A draft's scope: the next workouts, as many as the athlete's setting (Settings → Coach). */
 export const DRAFT_SCOPE: RunScope = { kind: "next_n" };

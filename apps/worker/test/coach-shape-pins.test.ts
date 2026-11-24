@@ -148,7 +148,11 @@ const BEFORE = { tools: 34_935, shared: 20_450, main: 4_586 };
  * its description's "or quiet days before a race" (tools 49,068 → 49,287); the main block's two sentences — the card's computed
  * lines are the truth about dates, and say who makes a change (9,108 → 9,481); shared unchanged (30,037) — grown 28,242 →
  * 28,834; held with 186 characters (~53 tokens) of headroom. */
-const GROWTH_MAX_CHARS = 29_020;
+/* REBASED R1.8 (the owner's copy rule, 2026-11-23): the rule and its ✗/✓ example in the shared Tone, which every role
+ * reads, R1.7's main-block sentence moved there; a few tool descriptions and prompt lines in the passive (tools 49,287 →
+ * 49,333, shared 30,037 → 30,510, main 9,481 → 9,364) — grown 28,834 → 29,236; held with 184 characters (~53 tokens) of
+ * headroom. */
+const GROWTH_MAX_CHARS = 29_420;
 
 const toolsSent = () => JSON.stringify(allTools().map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema })));
 

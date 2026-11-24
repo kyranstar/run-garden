@@ -6,6 +6,7 @@ import type { Db } from "./db.js";
 import { restoreInProgress } from "./account-state.js";
 import { sharesDaySql } from "./device-sharing.js";
 import { gatewayRouting } from "./gateway-route.js";
+import { SAY_WHO_CHANGES, SAY_WHO_CHANGES_LOOKING_BACK } from "./change-voice.js";
 
 /**
  * The only place the app talks to an LLM. Routed through the Vercel AI Gateway
@@ -221,11 +222,13 @@ export function buildWeeklyReviewSystemPrompt(units: Units): string {
     "Its first sentence says what last week was in the athlete's own terms — what got done and what carried the week",
     '(the long run, a quality session, a record) — and reads complete on its own: it starts with "Last week" and never',
     "points to a later sentence.",
-    "Then, briefly: what went well; what moved or was missed, said plainly and without blame (Moving a workout is not",
+    "Then, briefly: what went well; what was moved or missed, said plainly and without blame (Moving a workout is not",
     "a failure); what the garden did. End with one thing to carry forward, drawn from the facts.",
     "Use numbers sparingly — a count or a distance where it helps — and never a percentage or a rate, nor jargon such",
     'as "adherence", "compliance", "volume" or "load".',
     "Brisk and plain: at most 120 words, no fluff, no hype, no apologies.",
+    SAY_WHO_CHANGES,
+    SAY_WHO_CHANGES_LOOKING_BACK,
     "Hard rules: use ONLY facts present in the provided JSON — never invent metrics, diagnoses, causal explanations,",
     "training-plan changes, or injury advice.",
     // The athlete reads one unit system, everywhere. Every figure below is

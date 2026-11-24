@@ -1,6 +1,6 @@
 /**
  * A review line's `where` is what Approve does (audit fixes, 2026-11-06, E7; design 2026-11-05 §14.1): the tool writes
- * it — a move in a workout of this suggestion reads that workout's day, title and part; a pin "joins your rotation"; a
+ * it — a move in a workout of this suggestion reads that workout's day, title and part; a pin "will be added to your rotation"; a
  * move left in rotation "already in rotation"; out, none. The coach's own `where` prose is ignored (its reasons belong in
  * the line's text), so the card can never say "Thu post-run mobility" while Approve only pins. And a line whose workout
  * moved since says so to finish. Synthetic data only.
@@ -63,7 +63,7 @@ const stored = async (ctx: ToolContext) =>
   ((await db.select().from(coachProposals).where(eq(coachProposals.id, designProposalId(ctx.run.id))))[0]!.ops as unknown[]).find((o) => (o as { kind?: string }).kind === "move_pins") as MovePinsOp;
 
 describe("pin_moves: a line's where is the tool's", () => {
-  it("a workout of this suggestion: its day, title and part; a pin: joins your rotation; in rotation already: already in rotation; out: none — the coach's where ignored", async () => {
+  it("a workout of this suggestion: its day, title and part; a pin: will be added to your rotation; in rotation already: already in rotation; out: none — the coach's where ignored", async () => {
     const s = await setUp({ pinned: ["deadBug"] });
     await db.insert(coachProposals).values({
       id: designProposalId(s.ctx.run.id), userId, title: "Fit", evidence: "", rationale: "", flags: [], status: "unreviewed", createdAt: NOW.toISOString(), expiresAt: "2026-10-24",
@@ -84,7 +84,7 @@ describe("pin_moves: a line's where is the tool's", () => {
     if (isToolErr(res)) throw new Error(`${res.error}: ${res.why}`);
     const [lift, rock, bug, nod] = pinsCardLinesOf((await stored(s.ctx)).lines);
     expect(lift).toMatchObject({ decision: "in", via: "workout", where: "Thu 22 Oct, in Post-run mobility (cool-down)" });
-    expect(rock).toMatchObject({ decision: "in", via: "pin", where: "joins your rotation" });
+    expect(rock).toMatchObject({ decision: "in", via: "pin", where: "will be added to your rotation" });
     expect(bug).toMatchObject({ decision: "in", via: "rotation", where: "already in rotation" });
     expect(nod).toMatchObject({ decision: "out" });
     expect(nod).not.toHaveProperty("where");

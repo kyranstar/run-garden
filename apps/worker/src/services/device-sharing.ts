@@ -100,6 +100,6 @@ export async function toldRefusal(db: Db, userId: string, deviceId: string, cons
 
 function refusalUnder(s: SharingState, consent: string, off: string): null | { error: "sharing_off"; why: string } {
   if (!s.toTraining) return { error: "sharing_off", why: off };
-  if (s.disclosureVersion !== consent) return { error: "sharing_off", why: "What this phone shares has changed since you turned it on: look at it again on the phone." };
+  if (s.disclosureVersion !== consent) return { error: "sharing_off", why: "What this phone shares was changed since you turned it on: look at it again on the phone." };
   return null;
 }

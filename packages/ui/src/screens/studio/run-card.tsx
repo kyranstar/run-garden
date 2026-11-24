@@ -21,10 +21,10 @@ import { formatDistance, formatPace, type Units } from "../../components.js";
 
 /** What the watch does once the run is approved, in the card's words; null when there is nothing to say. */
 export const RUN_WATCH_LINES: Record<NonNullable<DesignRunDto["watch"]>, string> = {
-  goes: "Goes to your watch when you approve",
+  goes: "Sent to your watch when you approve",
   time_only: "Your watch will show time only",
   needs_threshold: "Stays off your watch until your threshold pace is known",
-  no_pace: "Goes to your watch when you approve, with no pace targets until your threshold pace is known",
+  no_pace: "Sent to your watch when you approve, with no pace targets until your threshold pace is known",
 };
 
 const ROLE_WORDS: Record<DesignRunStepDto["role"], string> = { warmup: "Warm-up", work: "", recovery: "", cooldown: "Cool-down" };

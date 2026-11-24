@@ -514,7 +514,7 @@ export const proposeWorkout: DesignTool = {
       // Its floor always (round 2, I2): the coach's time, else this clock rounded up as the approve rounds — so the
       // supersede reads a session at a time, never a whole day (an evening one included).
       if (atNow) nowFloor = time ?? slotAtOrAfter(clock.minutes, NOW_ROUND_MIN) ?? undefined;
-      if (!atNow && gone) return refuse("past_time", gone, "Give a time later today, or leave the time out: an untimed workout goes to the athlete's usual time, or the next free slot once that has passed.");
+      if (!atNow && gone) return refuse("past_time", gone, "Give a time later today, or leave the time out: an untimed workout is put at the athlete's usual time, or in the next free slot once that is past.");
     } else {
       const row = parsedJson(a.extra.targetRow) as TargetRow | null;
       if (!row || row.archived) {
@@ -531,7 +531,7 @@ export const proposeWorkout: DesignTool = {
       if ((row.rev ?? 0) !== p.target.baseRev) {
         return refuse(
           "stale_base",
-          `The workout is at revision ${row.rev ?? 0}, not ${p.target.baseRev}: it changed since it was read.`,
+          `The workout is at revision ${row.rev ?? 0}, not ${p.target.baseRev}: it was changed since it was read.`,
           "Read it again with get_workout, revise from that revision, and propose again.",
         );
       }
@@ -633,7 +633,7 @@ export const proposeWorkout: DesignTool = {
     const next = [...all.filter((o) => !isDocWorkoutOp(o) || (o as DocWorkoutOp).by.runId !== ctx.run.id), op];
     const written = await upsertProposal(ctx, proposalId, next, opsText, at);
     if (!written) {
-      return refuse("proposal_changed", "The proposal changed while this draft was being stored.", "Call propose_workout again with the same draft.");
+      return refuse("proposal_changed", "The proposal was changed while this draft was being stored.", "Call propose_workout again with the same draft.");
     }
     if (!ctx.review) return storedAnswer(proposalId, op, replaced);
     let started = false;
@@ -744,7 +744,7 @@ async function replay(
       const settled = settleNoReview(mine, toolUseId, error);
       if (!settled) return null;
       const written = await updateOps(ctx.db, ctx.userId, proposalId, ops.map((o) => (o === mine ? settled.op : o)), opsText);
-      if (!written) return refuse("proposal_changed", "The proposal changed while this draft's review was being settled.", "Call propose_workout again with the same draft.");
+      if (!written) return refuse("proposal_changed", "The proposal was changed while this draft's review was being settled.", "Call propose_workout again with the same draft.");
       return reviewedAnswer(settled.op, toolUseId, ctx.now, unavailableWhy(error));
     }
     return reviewedAnswer(mine, toolUseId, ctx.now);
@@ -966,7 +966,7 @@ async function amendDraft(
   };
   const next = [...o.all.filter((x) => !isDocWorkoutOp(x) || (x as DocWorkoutOp).by.runId !== ctx.run.id), op];
   const written = await upsertProposal(ctx, o.proposalId, next, o.opsText, ctx.now.toISOString());
-  if (!written) return refuse("proposal_changed", "The proposal changed while this amend was being stored.", "Call propose_workout again with the same amend.");
+  if (!written) return refuse("proposal_changed", "The proposal was changed while this amend was being stored.", "Call propose_workout again with the same amend.");
   return amendedAnswer(o.proposalId, op);
 }
 

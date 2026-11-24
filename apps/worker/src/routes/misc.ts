@@ -1051,7 +1051,7 @@ insightRoutes.get("/", async (c) => {
         range: "under 1.5",
         gauge: { min: 0.5, max: 3, healthyLo: 0.5, healthyHi: 1.5, value: v.monotony },
         meaning:
-          `How alike your last 7 days looked. It rises when every day carries the same load and there are no ` +
+          `How alike your last 7 days looked. It's higher when every day carries the same load and there are no ` +
           `genuinely easy days between the hard ones. This week totalled ${v.weeklyLoad}, for a strain of ` +
           `${v.strain} (weekly load × monotony).`,
         suggestion:
@@ -1095,7 +1095,7 @@ insightRoutes.get("/", async (c) => {
           meaning:
             "The median of your three most recent resting heart-rate readings — all from the last five days — " +
             "against your 30-day median. " +
-            "A sustained rise often shows up before you feel it — fatigue, a cold coming on, a poor stretch of sleep.",
+            "You often see a sustained rise here before you feel it — fatigue, a cold coming on, a poor stretch of sleep.",
           suggestion:
             !stale && v.deltaBpm >= 5
               ? `${v.deltaBpm} bpm above your baseline. One day means little; if it holds for a few, take the easier option.`
@@ -1258,7 +1258,7 @@ insightRoutes.get("/", async (c) => {
           `your easy ceiling of ${ceiling} bpm.`,
         suggestion:
           v.inEasyPct < 80
-            ? "Easy runs drifting hard is the most common way a plan quietly stops working. The fix is slower, not shorter."
+            ? "Running your easy runs too hard is the most common way a plan quietly stops working. The fix is slower, not shorter."
             : undefined,
       })),
       ceilingNote,
@@ -1359,7 +1359,7 @@ insightRoutes.get("/", async (c) => {
           ? "the top of zone 2 exactly as your watch draws it, read from your most recent run's time-in-zone record. "
           : `the top of zone 2, estimated from a max heart rate of ${hrMax}. `) +
         "A run counts as disciplined when its average heart rate stays at or under " +
-        "that line. Red laps are where it slipped over.",
+        "that line. Red laps are where you went over it.",
       threshold: { label: "easy ceiling", value: ceiling, unit: "bpm" },
       runs: easyDetailRuns,
     },

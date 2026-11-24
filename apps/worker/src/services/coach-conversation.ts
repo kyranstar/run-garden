@@ -553,7 +553,7 @@ function standing(status: string, outcome?: string | null, reason?: string | nul
 
 const ENDED_WORDS: Record<string, string> = {
   cancelled: "The athlete cancelled it.",
-  expired: "It expired before it finished.",
+  expired: "The coach ran out of time before it finished.",
   stopped_cap: "The coach stopped before it finished (a limit).",
   failed: "The coach stopped before it finished.",
 };

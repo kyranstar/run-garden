@@ -82,7 +82,7 @@ describe("revisability", () => {
   });
 
   it("past, and it beats resolved", () => {
-    const want = { ok: false, reason: "past", why: "Its day has passed.", instead: "Propose for today or later." };
+    const want = { ok: false, reason: "past", why: "Its day is past.", instead: "Propose for today or later." };
     expect(refused({ effectiveDate: "2026-10-26" })).toEqual(want);
     expect(refused({ effectiveDate: "2026-10-26", completionState: "completed" })).toEqual(want);
   });

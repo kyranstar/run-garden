@@ -592,7 +592,7 @@ describe("spend rolls up the tree", () => {
     expect(await runRow(runId)).toMatchObject({ status: "stopped_cap", error: "run_ceiling" });
     expect((await reviewersOf(runId))[0]).toMatchObject({ status: "stopped_cap", error: "run_ceiling" });
     const lines = (await events(runId)).map((e) => e.summary).filter((s) => s.includes("spending limit"));
-    expect(lines).toEqual(["This design reached its spending limit ($1.50) — the coach stopped here."]);
+    expect(lines).toEqual(["The coach stopped this design at its spending limit ($1.50)."]);
     // The run's cost is the whole tree's.
     const got = await getRun(db, a.userId, runId, 0);
     expect(got!.run.costUsd).toBeCloseTo(1.6, 6);
@@ -988,7 +988,7 @@ describe("a money stop reaches the whole tree", () => {
     // A workout's own limit is not the set's: the main run is still live (it goes on with the rest).
     expect((await runRow(mainId)).status).toBe("active");
     const lines = (await events(mainId)).map((e) => e.summary).filter((s) => s.includes("spending limit"));
-    expect(lines).toEqual(["This workout's design reached its spending limit ($1.00) — it stopped; the rest of the set goes on."]);
+    expect(lines).toEqual(["The coach stopped this workout's design at its spending limit ($1.00); the rest of the set is still being designed."]);
   });
 });
 
@@ -1113,7 +1113,7 @@ describe("fix round 1 — a reviewer that crashed is not a review", () => {
     {
       kind: "an internal error",
       error: "internal",
-      why: "something went wrong in the review",
+      why: "an error stopped it",
       reviewer: [
         () => {
           throw new Error("boom");
@@ -1123,7 +1123,7 @@ describe("fix round 1 — a reviewer that crashed is not a review", () => {
     {
       kind: "a bad state",
       error: "bad_state",
-      why: "something went wrong in the review",
+      why: "an error stopped it",
       reviewer: [],
       before: async (runId) => {
         await db.update(schema.coachRuns).set({ state: "{not json" }).where(and(eq(schema.coachRuns.parentId, runId), eq(schema.coachRuns.role, "reviewer")));
@@ -1156,8 +1156,8 @@ describe("fix round 1 — a reviewer that crashed is not a review", () => {
         expect(p.ops[0]!.review).toBeNull();
         expect(p.ops[0]!.reviewLog!.map((r) => r.status)).toEqual(["dropped"]);
         const lines = (await events(runId)).map((e) => e.summary);
-        expect(lines).toContain("The review couldn't be done — the draft goes back to the coach.");
-        expect(lines).toContain(`The review couldn't finish: ${k.why}.`);
+        expect(lines).toContain("The review couldn't be done — the draft was sent back to the coach.");
+        expect(lines).toContain(`The coach couldn't finish the review: ${k.why}.`);
         expect(lines.at(-1)).toBe("Nothing to show yet. (Not reviewed yet — kept back until it is.)");
       } finally {
         quiet.mockRestore();
@@ -1489,7 +1489,7 @@ describe("follow-up — a reviewer's end never reads as the design stopping (N4)
     expect((await reviewersOf(runId))[0]).toMatchObject({ status: "stopped_cap", error: "state_cap" });
     expect(sentData(requests, first)).toMatchObject({ unavailable: true, note: expect.stringContaining("the review grew too long to finish") });
     const lines = (await events(runId)).map((e) => e.summary);
-    expect(lines).toContain("The review couldn't finish: the review grew too long to finish.");
+    expect(lines).toContain("The coach couldn't finish the review: the review grew too long to finish.");
     expect(lines.some((l) => l.startsWith("This design grew too long"))).toBe(false);
     expect((await proposalOf(runId))!.status).toBe("unreviewed");
   });

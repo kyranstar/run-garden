@@ -187,8 +187,9 @@ describe("the model is told the same truth", () => {
     await nameTheRace("10K time trial");
     const p = await seedCourse(INTRO_COURSE.id);
     const { data } = await ok(p, TODAYS_ASK);
-    expect(data.heldBack).toEqual([{ date: "2026-12-07", reason: "race_quiet", line: "Not Mon 7 Dec: the week before your 10K time trial is kept quiet" }]);
-    expect(data.lines).toContain("Not Mon 7 Dec: the week before your 10K time trial is kept quiet");
+    // The race's name is the athlete's words: the card's lines and each held-back line are marked (R1.7 review, MINOR 2).
+    expect(data.heldBack).toEqual([{ date: "2026-12-07", reason: "race_quiet", line: { untrusted: true, text: "Not Mon 7 Dec: the week before your 10K time trial is kept quiet" } }]);
+    expect(data.lines).toContainEqual({ untrusted: true, text: "Not Mon 7 Dec: the week before your 10K time trial is kept quiet" });
     expect(data.heldBackMore).toBeUndefined();
   });
 

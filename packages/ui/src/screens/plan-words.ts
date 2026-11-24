@@ -17,9 +17,9 @@ export function planSheetWords(plan: PlanSummaryDto): { purpose: string | null; 
 }
 
 const ENDINGS = {
-  ask: "Asks you when it ends",
-  continue: "Continues on its own",
-  finish: "Ends when its sessions do",
+  ask: "You'll be asked what's next at its end",
+  continue: "Extended at its end",
+  finish: "Finished after its last session",
 } as const satisfies Record<PlanSummaryDto["onEnd"], string>;
 
 /** The words "Change" writes in the coach's box: the athlete's to finish and send, never sent for them. */

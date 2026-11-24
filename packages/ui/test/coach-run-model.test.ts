@@ -137,7 +137,7 @@ describe("the trail", () => {
       }),
     ]);
     const sections = detailOf(line!);
-    expect(sections.map((s) => s.title)).toEqual(["Asked for", "Came back"]);
+    expect(sections.map((s) => s.title)).toEqual(["Asked for", "Results"]);
     expect(sections[0]!.rows).toEqual([
       { key: "Searched for", value: "single-leg" },
       { key: "Filters", value: "part main · region hips" },
@@ -159,7 +159,7 @@ describe("the trail", () => {
         data: { batch: { id: "b1" }, moves: [{ id: "myZorbexNod1", name: "Zorbex nod", new: true }, { id: "myZorbexTilt1", name: "Zorbex tilt", new: true }], routines: [], insights: [] },
       }),
     ]);
-    const back = Object.fromEntries(detailOf(line!).find((s) => s.title === "Came back")!.rows.map((r) => [r.key, r.value]));
+    const back = Object.fromEntries(detailOf(line!).find((s) => s.title === "Results")!.rows.map((r) => [r.key, r.value]));
     expect(back.Moves).toBe("Zorbex nod, Zorbex tilt");
   });
 
@@ -180,7 +180,7 @@ describe("the trail", () => {
 
   it("data the coach saw cut says so in its detail (final review)", () => {
     const [line] = runLines([ev(1, "tool_result", "Read the plan", { tool: "read_plan", ok: true, data: { rows: "z" }, cutForModel: true })]);
-    const back = detailOf(line!).find((s) => s.title === "Came back")!.rows;
+    const back = detailOf(line!).find((s) => s.title === "Results")!.rows;
     expect(back).toContainEqual({ key: "Cut for the coach", value: "The coach saw only its first 8 KB" });
   });
 
@@ -209,7 +209,7 @@ describe("the trail", () => {
       expect.arrayContaining([
         { key: "Workout", value: "Hips" },
         { key: "For", value: "day Fri 16 Oct" },
-        { key: "What changed", value: "Gentler warm-up." },
+        { key: "What the coach changed", value: "Gentler warm-up." },
         { key: "Read from", value: "the exercise library, today's condition checks and your logged sets and exercise preferences" },
       ]),
     );
@@ -307,10 +307,10 @@ describe("what stopped a run", () => {
   it("says what failed, in plain words, and what happens next", () => {
     expect(failureOf(run({ status: "failed", error: "gateway_402" }))).toMatchObject({ what: "The AI account is out of credits.", credits: true });
     expect(failureOf(run({ status: "stopped_cap", error: "weekly_cap" }))).toMatchObject({ what: "This week's AI budget is used up.", next: "The coach can design again next week." });
-    expect(failureOf(run({ status: "stopped_cap", error: "run_ceiling" }))!.what).toBe("This design reached its spending limit.");
+    expect(failureOf(run({ status: "stopped_cap", error: "run_ceiling" }))!.what).toBe("The coach stopped this design at its spending limit.");
     expect(failureOf(run({ status: "failed", error: "retries" }))!.what).toBe("The AI service didn't answer.");
     expect(failureOf(run({ status: "failed", error: "gateway_503" }))!.what).toBe("The AI service refused the request.");
-    expect(failureOf(run({ status: "expired", error: "expired" }))!.what).toBe("This design ran out of time.");
+    expect(failureOf(run({ status: "expired", error: "expired" }))!.what).toBe("The coach ran out of time on this design.");
     expect(failureOf(run({ status: "finished" }))).toBeNull();
     expect(failureOf(run({ status: "cancelled" }))).toBeNull();
     expect(failureOf(run({ status: "active" }))).toBeNull();
@@ -319,14 +319,14 @@ describe("what stopped a run", () => {
 
 describe("the plan's refusals, in plain words", () => {
   it("words each code, and the causes of not_editable", () => {
-    expect(refusalWords({ error: "past_date" })).toBe("Its day has passed.");
-    expect(refusalWords({ error: "stale_revision" })).toBe("That workout changed after the coach read it.");
+    expect(refusalWords({ error: "past_date" })).toBe("Its day is past.");
+    expect(refusalWords({ error: "stale_revision" })).toBe("That workout was changed after the coach read it.");
     expect(refusalWords({ error: "not_editable", cause: "programme" })).toBe(REVISABILITY_WORDS.programme.why);
     expect(refusalWords({ error: "not_editable", cause: "studio" })).toBe("Its length comes from the Studio: edit the workout there.");
     expect(refusalWords({ error: "not_editable", cause: "completed" })).toBe("It's done already.");
     expect(refusalWords({ error: "race" })).toBe("A race day stays as it is.");
     // A time today that has gone by since (fix wave 3B, Part S's B-I1); no slot left before midnight.
-    expect(refusalWords({ error: "past_time" })).toBe("That time has passed.");
+    expect(refusalWords({ error: "past_time" })).toBe("That time is past.");
     expect(refusalWords({ error: "no_time_today" })).toBe("There's no time left today.");
     expect(refusedLine({ error: "no_time_today", why: "No time is left today after 22:30." })).toEqual({ lead: "There's no time left today.", detail: null });
     expect(refusalWords({ error: "something_new" })).toBe("The plan couldn't take it.");
@@ -334,14 +334,14 @@ describe("the plan's refusals, in plain words", () => {
 
   it("a change whose session changed since the coach suggested it: its own words, then the server's why (review-L)", () => {
     const why = "A session it re-times has changed since it was suggested, so it is as it was.";
-    expect(refusalWords({ error: "changed_since_suggested" })).toBe("This session changed since the coach suggested it — ask again.");
-    expect(refusedLine({ error: "changed_since_suggested", why })).toEqual({ lead: "This session changed since the coach suggested it — ask again.", detail: null });
+    expect(refusalWords({ error: "changed_since_suggested" })).toBe("This session was changed since the coach suggested it — ask again.");
+    expect(refusedLine({ error: "changed_since_suggested", why })).toEqual({ lead: "This session was changed since the coach suggested it — ask again.", detail: null });
   });
 
   it("the server's why joins the words only where it adds to them", () => {
-    expect(refusedLine({ error: "past_date", why: "Wed 13 May has passed." })).toEqual({ lead: "Its day has passed.", detail: null });
+    expect(refusedLine({ error: "past_date", why: "Wed 13 May has passed." })).toEqual({ lead: "Its day is past.", detail: null });
     // The words say it all: the server's own ("09:45 today has passed.") isn't said again.
-    expect(refusedLine({ error: "past_time", why: "09:45 today has passed." })).toEqual({ lead: "That time has passed.", detail: null });
+    expect(refusedLine({ error: "past_time", why: "09:45 today has passed." })).toEqual({ lead: "That time is past.", detail: null });
     // Said once: the day's words, then what it refuses — never "The day doesn't allow it now. The day now refuses it: …".
     expect(refusedLine({ error: "invalid_doc", why: "The day now refuses it: tuck jumps are closed today." })).toEqual({
       lead: "The day doesn't allow it now: tuck jumps are closed today.",
@@ -354,7 +354,7 @@ describe("the plan's refusals, in plain words", () => {
     // A cause the words name says it: the server's why for it isn't said again. An unknown cause keeps the why.
     expect(refusedLine({ error: "not_editable", cause: "completed", why: "That session is completed." })).toEqual({ lead: "It's done already.", detail: null });
     expect(refusedLine({ error: "not_editable", cause: "unknown", why: "It was changed on the watch." })).toEqual({
-      lead: "It can't change now.",
+      lead: "It can't be changed now.",
       detail: "It was changed on the watch.",
     });
   });

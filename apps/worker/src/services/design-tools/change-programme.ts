@@ -153,7 +153,7 @@ function storedAnswer(proposalId: string, op: ProgrammeChangeOp, o: { replaced?:
       lines: op.lines,
       why: untrusted(op.why),
       issues: op.issues,
-      next: "It goes to the athlete as one card — Approve or Not now — never reviewed. A second change_programme for this programme replaces it. Call finish when the rest is done.",
+      next: "It is sent to the athlete as one card — Approve or Not now — never reviewed. A second change_programme for this programme replaces it. Call finish when the rest is done.",
     },
     summary: `Programme: ${op.title}`,
     receipt: { proposalId, opId: op.id, programmeId: op.programId },
@@ -332,7 +332,7 @@ export const changeProgramme: DesignTool = {
     };
     const ops = held ? all.map((o) => (o === held ? op : o)) : [...all, op];
     if (!(await upsertProposal(ctx, proposalId, ops, opsText, at))) {
-      return refuse("proposal_changed", "The proposal changed while the change was being stored.", "Call change_programme again with the same settings.");
+      return refuse("proposal_changed", "The proposal was changed while the change was being stored.", "Call change_programme again with the same settings.");
     }
     return storedAnswer(proposalId, op, { replaced: !!held });
   },

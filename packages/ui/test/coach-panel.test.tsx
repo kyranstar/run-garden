@@ -204,9 +204,9 @@ describe("ProposalCard", () => {
   });
 
   it("shows why the last approve/decline failed instead of silently vanishing", () => {
-    const html = card(prop("a"), { error: "This already resolved elsewhere — nothing changed here." });
+    const html = card(prop("a"), { error: "This was already settled elsewhere — nothing was changed here." });
     expect(html).toContain("coach-prop-error");
-    expect(html).toContain("This already resolved elsewhere");
+    expect(html).toContain("This was already settled elsewhere");
   });
 
   // Rework 2026-08-11: ONE CoachPanel mount (window on desktop, sheet on

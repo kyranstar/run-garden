@@ -70,7 +70,7 @@ describe("Retire… in the plan sheet", () => {
     mount(plan({ id: "sp1", name: "Generated Block", source: "studio" }), onRetire);
     act(() => button("Retire…").click());
     expect(document.body.textContent).toContain("Retire this plan?");
-    expect(document.body.textContent).toContain("“Generated Block” stops here and every session still ahead of it is archived.");
+    expect(document.body.textContent).toContain("“Generated Block” will be stopped here, and every session still ahead of it will be archived.");
     act(() => button("Retire the plan").click());
     expect(onRetire).toHaveBeenCalledWith("sp1", "studio");
   });

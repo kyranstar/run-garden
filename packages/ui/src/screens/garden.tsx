@@ -104,13 +104,13 @@ function deriveChapters(points: TimelinePoint[]): TimelineChapter[] {
     const prev = points[i - 1]!.snapshot;
     const cur = points[i]!.snapshot;
     if (cur.unlockedSpeciesIds.length > prev.unlockedSpeciesIds.length) {
-      out.push({ index: i, label: "New species unlocked" });
+      out.push({ index: i, label: "You unlocked a new species" });
     } else if (cur.state.unlockedRegions > prev.state.unlockedRegions) {
-      out.push({ index: i, label: "The garden expanded into new ground" });
+      out.push({ index: i, label: "The garden has new ground" });
     } else if (prev.state.weatherState !== "mild_drought" && cur.state.weatherState === "mild_drought") {
       out.push({ index: i, label: "Drought set in" });
     } else if (prev.state.weatherState === "mild_drought" && cur.state.weatherState === "recovery_rain") {
-      out.push({ index: i, label: "The comeback began" });
+      out.push({ index: i, label: "You began the comeback" });
     } else if (dead(cur) > dead(prev)) {
       out.push({ index: i, label: "A plant died back" });
     } else if (dormant(cur) > dormant(prev)) {
@@ -1719,7 +1719,7 @@ export function GardenScreen() {
           ) : null}
           {viewingFuture ? (
             <div className="timeline-foot">
-              This is the garden if nothing changes — one run rewrites it.
+              This is the garden if you change nothing — one run rewrites it.
             </div>
           ) : null}
         </>
@@ -2091,8 +2091,8 @@ export function GardenScreen() {
         {!planActive ? (
           <div className="dock-panel dock-noplan">
             <EmptyState art="🌿" title="Nothing planned yet">
-              Ask the coach for a run, a strength session or some mobility — or start a plan in COROS; it syncs in
-              once COROS is connected in Settings.
+              Ask the coach for a run, a strength session or some mobility — or start a plan in COROS; Run Garden
+              brings it in once COROS is connected in Settings.
             </EmptyState>
           </div>
         ) : null}

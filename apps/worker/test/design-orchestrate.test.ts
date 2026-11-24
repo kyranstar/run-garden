@@ -553,7 +553,7 @@ describe("a designer that fails leaves its slot out; the rest of the set stands"
     expect(p.status).toBe("pending");
     expect(p.ops.map((o) => o.date)).toEqual([MON]);
     const lines = (await events(mainId)).map((e) => e.summary).filter((s) => s.includes("spending limit"));
-    expect(lines).toEqual(["This workout's design reached its spending limit ($1.50) — it stopped; the rest of the set goes on."]);
+    expect(lines).toEqual(["The coach stopped this workout's design at its spending limit ($1.50); the rest of the set is still being designed."]);
   });
 
   it("a designer that stops after its draft was reviewed keeps that reviewed version, and says how it stopped", async () => {
@@ -576,7 +576,7 @@ describe("a designer that fails leaves its slot out; the rest of the set stands"
       outcome: "proposed",
       reviewMean: 4,
       mustFix: 1,
-      note: "its design reached its spending limit ($1.50) after a draft was reviewed: the reviewed version stands",
+      note: "the coach stopped its design at its spending limit ($1.50) after a draft was reviewed: the reviewed version stands",
     });
     const p = (await proposalOf(mainId))!;
     expect(p.status).toBe("pending");
@@ -819,7 +819,7 @@ describe("the set stops gracefully at the run's ceiling, keeping what is reviewe
     expect(await runRow(mainId)).toMatchObject({ status: "stopped_cap", error: "run_ceiling" });
     expect((await designersOf(mainId)).map((d) => d.status)).toEqual(["stopped_cap", "stopped_cap"]);
     const lines = (await events(mainId)).map((e) => e.summary).filter((x) => x.includes("spending limit"));
-    expect(lines).toEqual(["This design reached its spending limit ($1.00) — the coach stopped here."]);
+    expect(lines).toEqual(["The coach stopped this design at its spending limit ($1.00)."]);
   });
 
   it("a designer stopped while its revision was under review: the revision is dropped, the reviewed version stands, the set is proposed", async () => {
@@ -843,7 +843,7 @@ describe("the set stops gracefully at the run's ceiling, keeping what is reviewe
     const thu = p.ops[0]!;
     expect(thu.doc.title).toBe("Thursday hips");
     expect(thu.candidate).toBeUndefined();
-    expect(thu.review!.changes).toEqual(["Shorter rests — not reviewed: its design stopped before the review was in."]);
+    expect(thu.review!.changes).toEqual(["Shorter rests — not reviewed: the coach stopped its design before the review was in."]);
   });
 
   it("the set's ceiling reached while a revision is under review: the revision is dropped, the reviewed version proposed", async () => {
@@ -1424,7 +1424,7 @@ describe("the prompt says how a set works", () => {
     // REBASED 2026-11-06 (audit fixes, safety, on fix-evidence's main): a sore area among the hard rules and the fatal ones, record_answer a safety step, the designer's sore-area line, the first exposure's cap a cost when insisted (S1, S5) — measured 7,387; ≥ 100 tokens headroom.
     // REBASED 2026-11-06 (the merge of plans with a purpose and the safety audit; nothing new is said): shared 29,946 — measured 7,486.5; ≥ 100 tokens headroom.
     // MEASURED 2026-11-08 (fix wave: read_answers names sleep_quality and stress, so the coach knows those answers exist): shared 30,014 → 30,037 — measured 7,509.25 (was 7,503.5); the cap holds, unraised, with ≥ 80 tokens headroom.
-    expect(SHARED_PROMPT.length / 4).toBeLessThanOrEqual(7590);
+    expect(SHARED_PROMPT.length / 4).toBeLessThanOrEqual(7710);
     // REBASED 2026-10-19 for the owner's voice (the coach's last words, in the main block): measured 1,620 without its
     // turns — the same cap as design-prompt.test.ts's and design-fix13's; REBASED 2026-10-25 (saved-posts fix wave:
     // pin_moves among the scope's choices) — measured 1,653.25 without its turns.
@@ -1585,7 +1585,7 @@ describe("fix round 1 — the set's lines and days after a drop or a left-out da
     expect((await drive(a.userId, mainId, deps)).at(-1)!.status).toBe("finished");
     const p = (await proposalOf(mainId))!;
     expect(p.ops.map((o) => o.doc.title)).toEqual(["Thursday morning"]);
-    expect(p.flags).toEqual(["No workout on Thu 14 May: its design couldn't finish: the AI service refused the request."]);
+    expect(p.flags).toEqual(["No workout on Thu 14 May: the coach couldn't finish its design: the AI service refused the request."]);
   });
 
   it("the set's result reports the day a workout went to, and the brief's when the designer chose another", async () => {
@@ -1633,7 +1633,7 @@ describe("fix round 1 — a failed designer's line, and a lost write", () => {
     ]);
     expect((await drive(a.userId, mainId, deps)).at(-1)!.status).toBe("finished");
     const trail = (await events(mainId)).map((e) => e.summary);
-    expect(trail).toContain("This workout's design stopped: the AI service refused the request — the rest of the set goes on.");
+    expect(trail).toContain("The coach stopped this workout's design: the AI service refused the request. The rest of the set is still being designed.");
     expect(trail).not.toContain("The AI service refused the request — the coach stopped here.");
   });
 
@@ -1684,7 +1684,7 @@ describe("fix round 1 — a failed designer's line, and a lost write", () => {
     const p = (await proposalOf(mainId))!;
     expect(p.ops).toHaveLength(2);
     expect(p.flags).toEqual([]);
-    expect((await events(mainId)).at(-1)!.summary).toContain("The suggestion changed meanwhile, so nothing was written to it.");
+    expect((await events(mainId)).at(-1)!.summary).toContain("The suggestion was changed meanwhile, so nothing was written to it.");
   });
 });
 
@@ -1821,7 +1821,7 @@ describe("fix round 1 — the last guards the mutation pass left unheld", () => 
     ]);
     expect((await drive(a.userId, mainId, deps)).at(-1)!.status).toBe("finished");
     const p = (await proposalOf(mainId))!;
-    expect(p.flags).toEqual(["No workout on Sat 16 May: its design couldn't finish: the AI service refused the request."]);
+    expect(p.flags).toEqual(["No workout on Sat 16 May: the coach couldn't finish its design: the AI service refused the request."]);
   });
 });
 

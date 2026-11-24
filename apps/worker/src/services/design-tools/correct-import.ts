@@ -74,7 +74,7 @@ const input = z
   })
   .strict();
 
-const NEXT = "It goes to the athlete with the card, or alone: applied on Approve, logged with before, after, why and basis. A second correct_import of the same field replaces it.";
+const NEXT = "It is sent to the athlete with the card, or alone: applied on Approve, logged with before, after, why and basis. A second correct_import of the same field replaces it.";
 
 function storedAnswer(proposalId: string, op: ImportCorrectionOp, o: { replaced?: boolean } = {}): ToolOk {
   return {
@@ -270,7 +270,7 @@ export const correctImport: DesignTool = {
     };
     const ops = (held ? all.map((o) => (o === held ? op : o)) : [...all, op]).map(rewrite);
     if (!(await upsertProposal(ctx, proposalId, ops, opsText, at))) {
-      return refuse("proposal_changed", "The proposal changed while the correction was being stored.", "Call correct_import again with the same correction.");
+      return refuse("proposal_changed", "The proposal was changed while the correction was being stored.", "Call correct_import again with the same correction.");
     }
     // A personal move's name in what comes back is a post's reading: the line goes back marked whole (`said`).
     return storedAnswer(proposalId, op, { replaced: !!held });

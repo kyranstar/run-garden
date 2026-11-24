@@ -41,7 +41,7 @@ const V5_STOP = "It will no longer use your library or coach. What it already ad
  * standing alone, as it does on a row with no "Can …" words (the R1.2 review's NIT-4: never "It also" after nothing). */
 const ZONE = "It reads this account's time zone, so its days and times match your plan's.";
 /** Renew's one line (LifeOS Q-172), and the hint beside a phone inside the warning while Renew is offered. */
-const RENEW_LINE = "It will keep working for 30 more days from now. Nothing else changes.";
+const RENEW_LINE = "It will keep working for 30 more days from now. Nothing else is changed.";
 const RENEW_HINT = "Renew it to keep it working.";
 /** An active phone at `scope` (v2 unless said), with the steps the worker offers it. */
 const active = (over: Partial<NativeDeviceDto> = {}): NativeDeviceDto => {
@@ -195,7 +195,7 @@ describe("Settings → Devices", () => {
     await click(button("Pair a phone"));
     expect(calls.filter((c) => c.method === "POST").map((c) => c.path)).toEqual(["/api/native/pairings"]);
     expect(words(host!.querySelector(".pair-code"))).toBe("7K2Q-XM9D");
-    expect(words(host)).toContain(`Expires at ${clock(5 * 60_000)}`);
+    expect(words(host)).toContain(`Valid until ${clock(5 * 60_000)}`);
     await click(button("Done"));
     expect(host!.querySelector(".pair-code")).toBeNull();
     expect(words(host)).not.toContain("7K2Q");
@@ -221,10 +221,10 @@ describe("Settings → Devices", () => {
     await mount();
     const phone = rowOf("Running phone");
     expect(words(phone)).toContain("Last used 2h ago");
-    expect(words(phone)).toContain("Expires in 27 days");
+    expect(words(phone)).toContain("Valid for 27 more days");
     expect(words(phone)).not.toContain("Renew");
     expect(words(rowOf("Old phone"))).toContain("Never used");
-    expect(words(rowOf("Old phone"))).toContain("Expires in 5 days");
+    expect(words(rowOf("Old phone"))).toContain("Valid for 5 more days");
     expect(words(rowOf("Old phone"))).toContain(RENEW_HINT);
     expect(words(rowOf("Old phone"))).not.toContain("Pair it again");
     await click(button("Revoke", phone));
@@ -243,15 +243,15 @@ describe("Settings → Devices", () => {
       ],
     });
     await mount(DevicesSection, { timezone: "America/Los_Angeles" });
-    expect(words(rowOf("Tonight phone"))).toContain("Expires today");
-    expect(words(rowOf("Small hours phone"))).toContain("Expires in 1 day");
-    expect(words(rowOf("Next week phone"))).toContain("Expires in 14 days");
+    expect(words(rowOf("Tonight phone"))).toContain("Valid until the end of today");
+    expect(words(rowOf("Small hours phone"))).toContain("Valid for 1 more day");
+    expect(words(rowOf("Next week phone"))).toContain("Valid for 14 more days");
     // In Tokyo it is already Nov 11 (04:00): the same tonight is Nov 11 16:30 there, so it expires today too, and the small
     // hours one (Nov 11 18:00 there) as well.
     act(() => root?.unmount());
     host?.remove();
     await mount(DevicesSection, { timezone: "Asia/Tokyo" });
-    expect(words(rowOf("Small hours phone"))).toContain("Expires today");
+    expect(words(rowOf("Small hours phone"))).toContain("Valid until the end of today");
   });
 
   it("the hint and Renew show at 7 calendar days or fewer, and not at 8", async () => {
@@ -262,10 +262,10 @@ describe("Settings → Devices", () => {
       ],
     });
     await mount(DevicesSection, { timezone: "America/Los_Angeles" });
-    expect(words(rowOf("Seven phone"))).toContain("Expires in 7 days");
+    expect(words(rowOf("Seven phone"))).toContain("Valid for 7 more days");
     expect(words(rowOf("Seven phone"))).toContain(RENEW_HINT);
     expect(button("Renew", rowOf("Seven phone"))).toBeTruthy();
-    expect(words(rowOf("Eight phone"))).toContain("Expires in 8 days");
+    expect(words(rowOf("Eight phone"))).toContain("Valid for 8 more days");
     expect(words(rowOf("Eight phone"))).not.toContain(RENEW_HINT);
     expect(button("Renew", rowOf("Eight phone"))).toBeUndefined();
   });
@@ -288,7 +288,7 @@ describe("Settings → Devices", () => {
     await click(button("Renew", asking));
     expect(calls.filter((c) => c.method === "POST")).toEqual([{ method: "POST", path: `/api/native/devices/${"b".repeat(64)}/renew`, body: {} }]);
     const after = rowOf("Old phone");
-    expect(words(after)).toContain("Expires in 30 days");
+    expect(words(after)).toContain("Valid for 30 more days");
     expect(words(after)).not.toContain(RENEW_LINE);
     expect(words(after)).not.toContain(RENEW_HINT);
     // What it can do is unchanged: the same words, the same grant to offer, no Renew now it has its 30 days.
@@ -299,7 +299,7 @@ describe("Settings → Devices", () => {
   it("Not now puts Renew's question away and sends nothing; a phone on its last day can still be renewed", async () => {
     worker({ devices: [active({ label: "Tonight phone", expiresAt: iso(3 * 3_600_000), expiresSoon: true })] });
     await mount(DevicesSection, { timezone: "America/Los_Angeles" });
-    expect(words(rowOf("Tonight phone"))).toContain("Expires today");
+    expect(words(rowOf("Tonight phone"))).toContain("Valid until the end of today");
     await click(button("Renew", rowOf("Tonight phone")));
     await click(button("Not now", rowOf("Tonight phone")));
     expect(words(rowOf("Tonight phone"))).not.toContain(RENEW_LINE);
@@ -308,7 +308,7 @@ describe("Settings → Devices", () => {
     await click(button("Renew", rowOf("Tonight phone")));
     await click(button("Renew", rowOf("Tonight phone")));
     expect(calls.filter((c) => c.method === "POST").map((c) => c.path)).toEqual([`/api/native/devices/${"b".repeat(64)}/renew`]);
-    expect(words(rowOf("Tonight phone"))).toContain("Expires in 30 days");
+    expect(words(rowOf("Tonight phone"))).toContain("Valid for 30 more days");
   });
 
   it("no Renew while pending, nor with device sign-in off (the worker answers 404 then): the old hint stays", async () => {
@@ -325,8 +325,8 @@ describe("Settings → Devices", () => {
 
   it("a refused Renew says why plainly, and the list is read again", async () => {
     const refusals: Array<[{ status: number; body: unknown }, string]> = [
-      [{ status: 409, body: { error: "device_revoked" } }, "That phone was revoked or has expired: pair it again."],
-      [{ status: 409, body: { error: "device_expired" } }, "That phone was revoked or has expired: pair it again."],
+      [{ status: 409, body: { error: "device_revoked" } }, "That phone was revoked or its pairing is out of date: pair it again."],
+      [{ status: 409, body: { error: "device_expired" } }, "That phone was revoked or its pairing is out of date: pair it again."],
       [{ status: 404, body: { error: "not_found" } }, "Device sign-in is off, or that phone is no longer paired."],
       // A restore holds every write (the worker's 423): said as the app says it elsewhere (review NIT-3).
       [{ status: 423, body: { error: "restore_in_progress" } }, "A restore is running — try again when it's done."],
@@ -357,8 +357,8 @@ describe("Settings → Devices", () => {
     });
     await mount(SettingsScreen);
     for (let i = 0; i < 100 && !rowOf("Small hours phone"); i++) await flush();
-    expect(words(rowOf("Small hours phone"))).toContain("Expires today");
-    expect(words(rowOf("After midnight phone"))).toContain("Expires in 1 day");
+    expect(words(rowOf("Small hours phone"))).toContain("Valid until the end of today");
+    expect(words(rowOf("After midnight phone"))).toContain("Valid for 1 more day");
   });
 
   it("too many codes: says when to try again, and shows no code", async () => {
@@ -583,15 +583,15 @@ describe("Settings → Devices", () => {
     await click(button("Allow fitting and feedback", rowOf("Running phone")));
     const gets = calls.filter((c) => c.method === "GET" && c.path === "/api/native/devices").length;
     await click(button("Allow", rowOf("Running phone")));
-    expect(words(host)).toContain("That phone's access changed meanwhile. Here it is as it stands now.");
+    expect(words(host)).toContain("That phone's access was changed meanwhile. Here it is as it stands now.");
     expect(calls.filter((c) => c.method === "GET" && c.path === "/api/native/devices").length).toBeGreaterThan(gets);
     // [the refusal, what the grant says, what the step-down says] — a step-down answers whatever the switch, so its 404 is
     // the phone gone, never "sign-in is off".
     const refusals: Array<[{ status: number; body: unknown }, string, string]> = [
-      [{ status: 409, body: { error: "device_revoked" } }, "That phone was revoked or has expired: pair it again.", "That phone was revoked or has expired: pair it again."],
-      [{ status: 409, body: { error: "device_expired" } }, "That phone was revoked or has expired: pair it again.", "That phone was revoked or has expired: pair it again."],
+      [{ status: 409, body: { error: "device_revoked" } }, "That phone was revoked or its pairing is out of date: pair it again.", "That phone was revoked or its pairing is out of date: pair it again."],
+      [{ status: 409, body: { error: "device_expired" } }, "That phone was revoked or its pairing is out of date: pair it again.", "That phone was revoked or its pairing is out of date: pair it again."],
       [{ status: 404, body: { error: "not_found" } }, "Device sign-in is off, or that phone is no longer paired.", "That phone is no longer paired."],
-      [{ status: 409, body: { error: "not_previous_scope", scope: "training-v2", previous: null } }, "That phone's access changed meanwhile. Here it is as it stands now.", "That phone's access changed meanwhile. Here it is as it stands now."],
+      [{ status: 409, body: { error: "not_previous_scope", scope: "training-v2", previous: null } }, "That phone's access was changed meanwhile. Here it is as it stands now.", "That phone's access was changed meanwhile. Here it is as it stands now."],
       [{ status: 500, body: { error: "x" } }, "Couldn't change what that phone can do. Try again.", "Couldn't change what that phone can do. Try again."],
     ];
     for (const [refusal, grantSays, stepSays] of refusals) {

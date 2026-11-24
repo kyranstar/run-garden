@@ -803,7 +803,7 @@ function Builder({ source }: { source: BuildSource }) {
         </div>
         {stale ? (
           <p className="stu-build-stale" role="alert">
-            {tplId ? "This template changed elsewhere." : "This workout changed elsewhere."}{" "}
+            {tplId ? "This template was changed elsewhere." : "This workout was changed elsewhere."}{" "}
             <button type="button" className="linklike" onClick={() => void reload()}>
               Reload
             </button>

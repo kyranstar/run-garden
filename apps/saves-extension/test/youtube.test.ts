@@ -64,7 +64,7 @@ describe("parsePlayer", () => {
     [{ status: "ERROR", reason: "Video unavailable" }, "gone", "The video is gone"],
     [{ status: "UNPLAYABLE", reason: "The uploader has not made this video available in your country" }, "unplayable", "The uploader has not made this video available in your country"],
     [{ status: "UNPLAYABLE" }, "unplayable", "YouTube won't play it"],
-    [{ status: "LIVE_STREAM_OFFLINE", reason: "Premieres soon" }, "unplayable", "Live now — try after it ends"],
+    [{ status: "LIVE_STREAM_OFFLINE", reason: "Premieres soon" }, "unplayable", "Live now — try once the stream is over"],
   ])("a %o player says so in plain words", (playability, code, message) => {
     expect(parsePlayer(player({ playabilityStatus: playability }), vid)).toEqual({ ok: false, code, message });
   });
@@ -72,7 +72,7 @@ describe("parsePlayer", () => {
   it("a stream that is live now waits; one that ended is read, marked live", () => {
     const live = player();
     (live.videoDetails as Record<string, unknown>).isLive = true;
-    expect(parsePlayer(live, vid)).toEqual({ ok: false, code: "unplayable", message: "Live now — try after it ends" });
+    expect(parsePlayer(live, vid)).toEqual({ ok: false, code: "unplayable", message: "Live now — try once the stream is over" });
     const ended = player();
     (ended.videoDetails as Record<string, unknown>).isLiveContent = true;
     expect(parsePlayer(ended, vid)).toMatchObject({ ok: true, meta: { live: true } });

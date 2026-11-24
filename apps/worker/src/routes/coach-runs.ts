@@ -265,7 +265,7 @@ export function makeCoachRunRoutes(deps: () => RunDeps = defaultRunDeps): Hono<A
     if (body.chip !== undefined) {
       if (!device || typeof body.chip !== "string") return c.json({ error: "bad_chip" }, 400);
       chip = await chipOffered(c.get("db"), c.get("userId"), body.chip, new Date(), planDraftsOn(c.env));
-      if (!chip) return c.json({ error: "chip_gone", why: "That suggestion has changed: look at your coach again." }, 409);
+      if (!chip) return c.json({ error: "chip_gone", why: "That suggestion was changed: look at your coach again." }, 409);
     }
     try {
       const created = await createRun(

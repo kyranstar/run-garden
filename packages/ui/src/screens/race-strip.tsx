@@ -72,7 +72,7 @@ function TaperArc({ race }: { race: NonNullable<RaceHubResponse["race"]> }) {
   const taperPct = pct(race.taperStartDate);
   const todayPct = Math.min(100, Math.max(0, 100 - (race.daysToRace / total) * 100));
   return (
-    <div className="race-arc" aria-label={`Race in ${race.daysToRace} days, taper starts ${race.taperStartDate}`}>
+    <div className="race-arc" aria-label={`Race in ${race.daysToRace} days, taper from ${race.taperStartDate}`}>
       <div className="race-arc-track">
         <i className="race-arc-taper" style={{ left: `${taperPct}%` }} />
         <b className="race-arc-today" style={{ left: `${todayPct}%` }} />
@@ -142,7 +142,7 @@ export function RaceStrip({ units }: { units: Units }) {
               {race.debrief.avgPaceSecPerKm ? ` · ${formatPace(race.debrief.avgPaceSecPerKm, units)}` : ""} — congratulations.
             </span>
           ) : (
-            <span> Once the run syncs, its result shows here.</span>
+            <span> Once the run is synced, Run Garden shows its result here.</span>
           )}
         </div>
         <RaceLine race={race} />
@@ -217,7 +217,7 @@ export function RaceStrip({ units }: { units: Units }) {
                   </div>
                 </>
               ) : (
-                <div className="faint">Arrives with your next COROS sync.</div>
+                <div className="faint">Run Garden adds it at your next COROS sync.</div>
               )}
               {race.terrain.comparison ? (
                 <div className="race-terrain faint">
@@ -244,7 +244,7 @@ export function RaceStrip({ units }: { units: Units }) {
                   </span>
                 </div>
               ) : race.stamina.length === 1 ? (
-                <div className="faint">Fitness trend starts plotting from today ({race.stamina[0]!.value}).</div>
+                <div className="faint">Run Garden plots the fitness trend from today ({race.stamina[0]!.value}).</div>
               ) : null}
             </div>
             <div className="race-col">

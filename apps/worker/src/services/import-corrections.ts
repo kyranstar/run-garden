@@ -329,7 +329,7 @@ export function correctionLine(o: { target: CorrectionTarget; field: string; bef
     case "reading":
       return `${FIELD_WORDS[`reading.${o.field}`] ?? o.field} for ${o.name}: ${valueWords(o.after)} (was ${valueWords(o.before)})`;
     case "insight":
-      if (o.field === "drop") return `Insight dropped${quoted}`;
+      if (o.field === "drop") return `Dropped the insight${quoted}`;
       if (o.field === "text") return `Insight reworded: ${valueWords(o.after)} (was ${valueWords(o.before)})`;
       if (o.field === "scope") return `Insight's scope: ${SCOPE_WORDS[o.after as InsightScope] ?? valueWords(o.after)} (was ${SCOPE_WORDS[o.before as InsightScope] ?? valueWords(o.before)})${quoted}`;
       return `Insight about ${o.name}${quoted}`;
@@ -396,7 +396,7 @@ export type CorrectionVerdict =
   | { status: "refused"; error: "stale" | "not_a_target" | "invalid"; why: string }
   | { status: "apply"; statements: AtomicStatement[]; lines: string[]; touches: "library" | "post" };
 
-export const STALE_WHY = "It changed since the coach suggested this — ask again.";
+export const STALE_WHY = "It was changed since the coach suggested this — ask again.";
 
 /** The new personal move a "not the same" correction makes: its id is the post's position's, so a retry finds it. */
 export const ownMoveIdOf = (userId: string, postId: string, position: number, name: string): string => newPersonalMoveId(userId, `${postId}:own`, position, name);

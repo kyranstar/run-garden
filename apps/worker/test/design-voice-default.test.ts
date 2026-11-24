@@ -24,7 +24,7 @@ describe("the coach's default voice, in the main coach's block", () => {
   });
 
   it("brisk and direct, leading with what changed or the answer; one next step the card doesn't show, unless there honestly is none", () => {
-    expect(voice).toContain("brisk and direct, leading with what changed or what the answer is; then");
+    expect(voice).toContain("brisk and direct, leading with the change you make (“I'll move…”, “I'll ease…”) or what the answer is; then");
     expect(voice).toContain("then one next step the card doesn't show — how to do it, what to watch for, or when — unless there honestly is none.");
   });
 

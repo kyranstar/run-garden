@@ -90,7 +90,7 @@ export function rejectionText(r: Rejection): string {
     case "full":
       return "That part is full.";
     case "invalid":
-      return "That move can't go in here.";
+      return "That move can't be added here.";
     case "missing":
       return "That part is gone.";
     case "unchanged":

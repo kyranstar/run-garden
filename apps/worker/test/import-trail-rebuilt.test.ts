@@ -138,7 +138,7 @@ describe("the rebuilt trail carries what was kept (§6.6)", () => {
 
   it("the batch: which one, and how it stands", async () => {
     const trail = (await readPostTrail(db, userId, await oldPost()))!;
-    expect(stepOf(trail.events, "batch")).toMatchObject({ summary: "Joined a batch — saved and fitted in", detail: { batchId: "batch-old", batch: "saved and fitted in" } });
+    expect(stepOf(trail.events, "batch")).toMatchObject({ summary: "Put in a batch — saved and fitted in", detail: { batchId: "batch-old", batch: "saved and fitted in" } });
   });
 
   it("each batch status in words", async () => {
@@ -155,11 +155,11 @@ describe("the rebuilt trail carries what was kept (§6.6)", () => {
       words[status] = stepOf(t.events, "batch").summary;
     }
     expect(words).toEqual({
-      released: "Joined a batch — waiting for you",
-      held: "Joined a batch — held back",
-      dismissed: "Joined a batch — put aside",
-      superseded: "Joined a batch — a later one replaced it",
-      saved: "Joined a batch — saved, not yet fitted in",
+      released: "Put in a batch — waiting for you",
+      held: "Put in a batch — held back",
+      dismissed: "Put in a batch — put aside",
+      superseded: "Put in a batch — a later one replaced it",
+      saved: "Put in a batch — saved, not yet fitted in",
     });
   });
 
@@ -175,7 +175,7 @@ describe("the rebuilt trail carries what was kept (§6.6)", () => {
   it("what was saved: each move with the note it was saved with", async () => {
     const trail = (await readPostTrail(db, userId, await oldPost()))!;
     expect(stepOf(trail.events, "save")).toMatchObject({
-      summary: "Saved: 2 moves joined your library",
+      summary: "Saved: added 2 moves to your library",
       detail: { moves: [{ position: 0, name: "Zorbex hip lift", note: "Opens the hips after a run" }, { position: 1, name: "Zorbex knee sway", note: "Loosens the knees" }] },
     });
   });
@@ -210,9 +210,9 @@ describe("a rebuilt step never doubles one the trail recorded itself", () => {
   it("saved and fitted after the trail began: its own batch, choice and save steps stand alone", async () => {
     const id = await oldPost();
     await db.insert(importEvents).values([
-      { id: "b1", userId, postId: id, batchId: "batch-old", stage: "batch", source: "worker", status: "info", summary: "Joined a batch of saved moves (oldest waiting first)", at: RELEASED },
+      { id: "b1", userId, postId: id, batchId: "batch-old", stage: "batch", source: "worker", status: "info", summary: "Put in a batch of saved moves (oldest waiting first)", at: RELEASED },
       { id: "c1", userId, postId: id, batchId: "batch-old", stage: "choice", source: "owner", status: "info", summary: "You chose Fit them in", at: SAVED },
-      { id: "s1", userId, postId: id, batchId: "batch-old", stage: "save", source: "worker", status: "ok", summary: "Saved: its new moves joined your library", at: SAVED },
+      { id: "s1", userId, postId: id, batchId: "batch-old", stage: "save", source: "worker", status: "ok", summary: "Saved: added its new moves to your library", at: SAVED },
     ]);
     const trail = (await readPostTrail(db, userId, id))!;
     expect(trail.events.map((e) => [e.stage, e.rebuilt])).toEqual([

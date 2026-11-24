@@ -22,14 +22,14 @@ const plan = (over: Partial<PlanSummaryDto> = {}): PlanSummaryDto => ({
 
 describe("planSheetWords", () => {
   it("says how each ending works, in the athlete's words", () => {
-    expect(planSheetWords(plan({ onEnd: "ask" })).ending).toBe("Asks you when it ends");
-    expect(planSheetWords(plan({ onEnd: "continue" })).ending).toBe("Continues on its own");
-    expect(planSheetWords(plan({ onEnd: "finish" })).ending).toBe("Ends when its sessions do");
+    expect(planSheetWords(plan({ onEnd: "ask" })).ending).toBe("You'll be asked what's next at its end");
+    expect(planSheetWords(plan({ onEnd: "continue" })).ending).toBe("Extended at its end");
+    expect(planSheetWords(plan({ onEnd: "finish" })).ending).toBe("Finished after its last session");
   });
   it("carries the purpose, the brief and the pause as written; a blank purpose or brief is none", () => {
     expect(planSheetWords(plan({ purpose: "Keep the habit", brief: "Ten sessions, then easier.", pausedUntil: "2026-12-01" }))).toEqual({
       purpose: "Keep the habit",
-      ending: "Asks you when it ends",
+      ending: "You'll be asked what's next at its end",
       brief: "Ten sessions, then easier.",
       pausedUntil: "2026-12-01",
     });

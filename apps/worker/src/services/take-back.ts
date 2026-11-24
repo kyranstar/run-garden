@@ -267,13 +267,13 @@ export interface TakeBackAnswer {
 /** The words of each refusal (the phone shows them as they are). */
 export const REFUSAL_WORDS: Readonly<Record<Refusal, string>> = {
   expired: "It's too late to take this back from the phone: change it on your plan instead.",
-  past: "Its day has gone, so it stays as it is.",
+  past: "Its day is past, so it stays as it is.",
   executed: "You've started or done this session, so it stays as it is.",
   ineligible: "This session can't be taken back from the phone: change it on the laptop.",
-  cant_restore: "Its earlier version can't go back on that day now: change it on the laptop.",
+  cant_restore: "Its earlier version can't be put back on that day now: change it on the laptop.",
   has_dependents: "Something added after it relies on it: take that back first, or with it.",
-  group_incomplete: "These were added together, so they go back together: take them back at once.",
-  changed_since: "It changed after it was added, so it stays as it is now.",
+  group_incomplete: "These were added together, so they can only be taken back together: take them back at once.",
+  changed_since: "It was changed after it was added, so it stays as it is now.",
   group_refused: "It was added with another change that can't be taken back, so neither was.",
   not_attempted: "It was added with a change that couldn't be taken back just now, so it stays as it is.",
 };

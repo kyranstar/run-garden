@@ -35,10 +35,10 @@ describe("the sync line", () => {
   it("an expired sleep connection says so, briefly, where a clean sync would — a COROS outage still leads", () => {
     const render = (s: SyncStatusDto) => renderToStaticMarkup(createElement(SyncStatusLine, { status: s }));
     const sleepless = (error: string | null): SyncStatusDto => ({ ...status(error), sleepNeedsReconnect: true });
-    expect(render(sleepless(null))).toContain("Sleep sync stopped — reconnect in Settings");
+    expect(render(sleepless(null))).toContain("Sleep sync is off — reconnect in Settings");
     expect(render(sleepless(null))).not.toContain("Synced with COROS");
     expect(render(sleepless("api_error"))).toContain("COROS unreachable — retrying");
-    expect(render({ ...sleepless(null), cloud: null })).toContain("Sleep sync stopped — reconnect in Settings");
+    expect(render({ ...sleepless(null), cloud: null })).toContain("Sleep sync is off — reconnect in Settings");
     expect(render({ ...status(null), sleepNeedsReconnect: false })).not.toContain("Sleep");
   });
 
@@ -47,12 +47,12 @@ describe("the sync line", () => {
   // one, or an older server that doesn't say why, keeps today's words.
   it("a refused sleep connection says to check the COROS app's sign-in, then reconnect; any other reason keeps its words", () => {
     const render = (s: SyncStatusDto) => renderToStaticMarkup(createElement(SyncStatusLine, { status: s }));
-    const refused = "Sleep sync stopped — check the COROS app on your phone is signed in, then reconnect in Settings";
+    const refused = "Sleep sync is off — check the COROS app on your phone is signed in, then reconnect in Settings";
     expect(render({ ...status(null), sleepNeedsReconnect: true, sleepRefused: true })).toContain(refused);
     expect(render({ ...status(null), cloud: null, sleepNeedsReconnect: true, sleepRefused: true })).toContain(refused);
     for (const other of [{ sleepRefused: false }, {}]) {
       const said = render({ ...status(null), sleepNeedsReconnect: true, ...other });
-      expect(said).toContain("Sleep sync stopped — reconnect in Settings");
+      expect(said).toContain("Sleep sync is off — reconnect in Settings");
       expect(said).not.toContain("COROS app");
     }
     // Healthy, it says nothing of sleep whatever the flag.
@@ -61,7 +61,7 @@ describe("the sync line", () => {
 });
 
 /**
- * THE WATCH CATCHING UP (the watch mirrors the plan §3.9): "N sessions updating on your watch" while sessions have a push
+ * THE WATCH CATCHING UP (the watch mirrors the plan §3.9): "N sessions being updated on your watch" while sessions have a push
  * or a delete on its way — and nothing of it once they have run. A COROS outage, a write that couldn't sync and an
  * expired sleep connection still lead.
  */
@@ -69,8 +69,8 @@ describe("the account line while the watch catches up", () => {
   const render = (s: SyncStatusDto) => renderToStaticMarkup(createElement(SyncStatusLine, { status: s }));
 
   it("says how many sessions are updating — one, or several — in place of Synced", () => {
-    expect(render({ ...status(null), watchUpdatingCount: 1 })).toContain("1 session updating on your watch");
-    expect(render({ ...status(null), watchUpdatingCount: 3 })).toContain("3 sessions updating on your watch");
+    expect(render({ ...status(null), watchUpdatingCount: 1 })).toContain("1 session being updated on your watch");
+    expect(render({ ...status(null), watchUpdatingCount: 3 })).toContain("3 sessions being updated on your watch");
     expect(render({ ...status(null), watchUpdatingCount: 3 })).not.toContain("Synced with COROS");
   });
 
@@ -83,13 +83,13 @@ describe("the account line while the watch catches up", () => {
   it("louder things lead: COROS unreachable, a change that couldn't sync, the sleep connection", () => {
     expect(render({ ...status("api_error"), watchUpdatingCount: 2 })).toContain("COROS unreachable — retrying");
     expect(render({ ...status(null), state: "sync_issue", issueCount: 1, watchUpdatingCount: 2 })).toContain("1 change couldn&#x27;t sync");
-    expect(render({ ...status(null), sleepNeedsReconnect: true, watchUpdatingCount: 2 })).toContain("Sleep sync stopped");
+    expect(render({ ...status(null), sleepNeedsReconnect: true, watchUpdatingCount: 2 })).toContain("Sleep sync is off");
   });
 
   it("without a cloud connection's line (an older server's shape): in place of in sync and of Syncing N changes", () => {
     const plain = { ...status(null), cloud: null };
-    expect(render({ ...plain, watchUpdatingCount: 2 })).toContain("2 sessions updating on your watch");
-    expect(render({ ...plain, state: "syncing", pendingCount: 3, watchUpdatingCount: 2 })).toContain("2 sessions updating on your watch");
+    expect(render({ ...plain, watchUpdatingCount: 2 })).toContain("2 sessions being updated on your watch");
+    expect(render({ ...plain, state: "syncing", pendingCount: 3, watchUpdatingCount: 2 })).toContain("2 sessions being updated on your watch");
     expect(render({ ...plain, state: "syncing", pendingCount: 3, watchUpdatingCount: 0 })).toContain("Syncing 3 changes…");
   });
 

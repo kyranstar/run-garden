@@ -118,7 +118,7 @@ export function guardRefusal(row: Guarded, today: string): GuardRefusal | null {
 /** A guarded write lost to a save or a Start that landed since the guard's read: why, as the row stands now. */
 export async function refusalNow(db: Db, userId: string, id: string, today: string): Promise<GuardRefusal | { error: "session_changed"; why: string }> {
   const row = await readGuarded(db, userId, id);
-  return (row && guardRefusal(row, today)) ?? { error: "session_changed", why: "This session changed just now. Try again." };
+  return (row && guardRefusal(row, today)) ?? { error: "session_changed", why: "This session was changed just now. Try again." };
 }
 
 /** Of these sessions, the ones the guard refuses today (one statement a `chunkIds` chunk; none for no ids). */

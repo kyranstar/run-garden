@@ -114,7 +114,7 @@ export function makeMusicRoutes(deps: MusicDeps = {}): Hono<AppContext> {
   r.get("/spotify/callback", async (c) => {
     const at = now();
     const bound = await verifySpotifyState(c.env.SESSION_SECRET, c.req.query("state"), at);
-    if (!bound) return c.text("This Spotify sign-in has expired. Start it again from Run Garden.", 400);
+    if (!bound) return c.text("This Spotify sign-in is out of date. Start it again from Run Garden.", 400);
     const code = c.req.query("code");
     if (c.req.query("error") || !code) return c.redirect(backToApp(c.env.APP_URL, "error"), 302);
     const db = c.get("db");

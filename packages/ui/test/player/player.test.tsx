@@ -353,10 +353,10 @@ describe("moving on when a timer ends, on a phone too (ruling 2b-R8)", () => {
     expect([...settings.classList]).toEqual(["player-icon"]);
     await click("Settings");
     await until(() => !!document.querySelector('[role="dialog"]'), "the sheet");
-    const toggle = control("Move on when a timer ends")!;
+    const toggle = control("Move on when a timer is done")!;
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
-    await click("Move on when a timer ends");
-    expect(control("Move on when a timer ends")!.getAttribute("aria-pressed")).toBe("false");
+    await click("Move on when a timer is done");
+    expect(control("Move on when a timer is done")!.getAttribute("aria-pressed")).toBe("false");
     expect(localStorage.getItem("rg-player-auto-advance")).toBe("0");
     await press("Escape");
     // Opened again later: still off.
@@ -366,7 +366,7 @@ describe("moving on when a timer ends, on a phone too (ruling 2b-R8)", () => {
     await until(() => text().includes("1 of 9"), "the same step");
     await click("Settings");
     await until(() => !!document.querySelector('[role="dialog"]'), "the sheet again");
-    expect(control("Move on when a timer ends")!.getAttribute("aria-pressed")).toBe("false");
+    expect(control("Move on when a timer is done")!.getAttribute("aria-pressed")).toBe("false");
   });
 
   it("? still opens it from the keyboard", async () => {
@@ -375,7 +375,7 @@ describe("moving on when a timer ends, on a phone too (ruling 2b-R8)", () => {
     await until(() => text().includes("1 of 9"), "the first step");
     await press("?");
     await until(() => !!document.querySelector('[role="dialog"]'), "the sheet");
-    expect(control("Move on when a timer ends")).toBeDefined();
+    expect(control("Move on when a timer is done")).toBeDefined();
     expect(document.querySelector('[role="dialog"] .player-keylist dl')).not.toBeNull();
   });
 });
@@ -599,7 +599,7 @@ describe("a paused session (Stage 2 minors)", () => {
     mount();
     await until(() => text().includes("1 of 9"), "the first step");
     await click("Settings");
-    await click("Move on when a timer ends");
+    await click("Move on when a timer is done");
     await press("Escape");
     await at(T0 + 60 * S);
     expect(actions()).toEqual([["Next", true]]);
@@ -789,7 +789,7 @@ describe("the session's cues", () => {
 });
 
 describe("the sound settings in the player's Settings", () => {
-  it("sound on/off, the volume (live) and the sounds, each with a preview — above \"Move on when a timer ends\"", async () => {
+  it("sound on/off, the volume (live) and the sounds, each with a preview — above \"Move on when a timer is done\"", async () => {
     await storedStart();
     const { cues, calls } = recordingCues();
     mount({ cues });
@@ -798,7 +798,7 @@ describe("the sound settings in the player's Settings", () => {
     await until(() => !!document.querySelector('[role="dialog"]'), "the sheet");
     const sound = document.querySelector<HTMLElement>('[role="dialog"] [role="switch"]')!;
     expect(sound.getAttribute("aria-checked")).toBe("true");
-    expect(sound.compareDocumentPosition(control("Move on when a timer ends")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sound.compareDocumentPosition(control("Move on when a timer is done")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const radios = [...document.querySelectorAll<HTMLElement>('[role="dialog"] [role="radio"]')];
     expect(radios.map((r) => [r.textContent!.replace(/\s+/g, " ").trim(), r.getAttribute("aria-checked")])).toEqual([
       ["Automatic Soft keys; bowls for calm sessions", "true"],
@@ -942,7 +942,7 @@ describe("the player, by touch (the sound pass's quality of life)", () => {
     mount({ cues: recordingCues(() => true).cues });
     await until(() => text().includes("1 of 9"), "the first step");
     await click("Settings");
-    await click("Move on when a timer ends");
+    await click("Move on when a timer is done");
     await press("Escape");
     await at(T0 + 60 * S);
     await act(async () => stage());

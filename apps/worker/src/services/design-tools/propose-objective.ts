@@ -64,7 +64,7 @@ const input = z
   })
   .strict();
 
-const NEXT = "It goes to the athlete as a card, before → after: applied only on Approve. A second propose_objective for the same target replaces it.";
+const NEXT = "It is sent to the athlete as a card, before → after: applied only on Approve. A second propose_objective for the same target replaces it.";
 
 /** A figure: a reason on where the athlete stands names the number it rests on. */
 const FIGURE = /\d/;
@@ -267,7 +267,7 @@ export const proposeObjective: DesignTool = {
     };
     const ops = held ? all.map((o) => (o === held ? op : o)) : [...all, op];
     if (!(await upsertProposal(ctx, proposalId, ops, opsText, at))) {
-      return refuse("proposal_changed", "The proposal changed while the change was being stored.", "Call propose_objective again with the same change.");
+      return refuse("proposal_changed", "The proposal was changed while the change was being stored.", "Call propose_objective again with the same change.");
     }
     return storedAnswer(proposalId, op, { replaced: !!held });
   },

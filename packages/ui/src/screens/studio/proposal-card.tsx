@@ -59,7 +59,7 @@ export function cardHeader(
   const outcomes = [...changes.map((c) => c.outcome), ...lines.map((l) => l.outcome)];
   if (outcomes.length === 0 || outcomes.some(isOpen)) return changesPart ? "Each change" : "The coach suggests";
   const added = outcomes.filter((o) => o?.status === "applied").length;
-  if (changesPart) return added === outcomes.length ? "Changed" : added === 0 ? LEFT_AS_PLANNED : "Some changed";
+  if (changesPart) return added === outcomes.length ? "Changed" : added === 0 ? LEFT_AS_PLANNED : "Some were changed";
   return added === outcomes.length ? "Added to your plan" : added === 0 ? "Not added" : "Some added";
 }
 
@@ -69,7 +69,7 @@ export const LEFT_AS_PLANNED = "Left as planned";
 export const YOUR_VERSION = "(your version)";
 
 /** A line whose time the approve would refuse (the manifest's `timePassed`): Edit is beside it (the re-review). */
-export const TIME_PASSED_LINE = "That time has passed — pick another";
+export const TIME_PASSED_LINE = "That time is past — pick another";
 /** A now design the approve can't place: no time is left today (round 2, Minor 2). Edit is beside it. */
 export const NO_TIME_LEFT_LINE = "No time left today — pick a time";
 
@@ -209,7 +209,7 @@ export function decisionError(e: unknown, words: { inFlight?: string; unfinished
     if (error === "not_pending" || error === "not_yet") return "This suggestion isn't open any more.";
     // Read as an answer wherever it names its ops (`inFlightOf`); this is one that named none.
     if (error === "in_flight") return words.inFlight ?? "One of these is being changed right now — look again in a moment.";
-    if (error === "proposal_changed") return "This suggestion changed meanwhile — look again and try once more.";
+    if (error === "proposal_changed") return "This suggestion was changed meanwhile — look again and try once more.";
   }
   if (e instanceof Error && e.message === "approve_unfinished") return words.unfinished ?? "Not everything was added yet — try again.";
   return "Couldn't reach the coach — try again.";
@@ -343,7 +343,7 @@ export function ProposalCard({
           {f}
         </p>
       ))}
-      {data.status === "expired" ? <p className="coach-pc-flag">This suggestion's day has passed.</p> : null}
+      {data.status === "expired" ? <p className="coach-pc-flag">This suggestion's day is past.</p> : null}
       <ul className="coach-pc-list">
         {items.map(({ change: c, line: l, context: x }, i) =>
           x ? (
@@ -664,7 +664,7 @@ function ReviewDetail({ review: r }: { review: NonNullable<DesignLineDto["review
         </dl>
       ) : null}
       {([
-        ["What changed", r.changes],
+        ["What the coach changed", r.changes],
         ["Must fix", r.mustFix],
         ["Kept as you asked", r.accepted],
         // Neutral (round 2, I3): after an amend, an idea the coach applied is listed here still.

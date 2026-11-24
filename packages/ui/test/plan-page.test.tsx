@@ -352,8 +352,8 @@ describe("Your plans", () => {
     };
     // Deliberately out of order — the list sorts by start date.
     expect(planEntries([upcoming, runPlan], [], undefined, "2026-09-02").live.map((e) => (e.kind === "plan" ? e.plan.name : ""))).toEqual(["Fall Half Block", "Post-10K block"]);
-    expect(planRowState({ kind: "plan", plan: upcoming }, "2026-09-02").state).toBe("Starts Oct 24");
-    expect(planRowState({ kind: "plan", plan: runPlan }, "2026-09-02").state).toBe("Week 8 of 12 · ends Oct 4");
+    expect(planRowState({ kind: "plan", plan: upcoming }, "2026-09-02").state).toBe("From Oct 24");
+    expect(planRowState({ kind: "plan", plan: runPlan }, "2026-09-02").state).toBe("Week 8 of 12 · until Oct 4");
   });
 
   // ── Training lines (2026-10-20): one row per line, no one-off buckets, Past plans a tap down ──
@@ -400,17 +400,17 @@ describe("Your plans", () => {
 
   it("a line that has not started says when it starts; a goal-less line has no goal", () => {
     const l = mkLine([phase("b1", "Base block", "2026-10-05", "2026-11-01")]);
-    expect(lineRowState(l, "2026-09-02")).toEqual({ kind: "Running plan", state: "Starts Oct 5", goal: null });
+    expect(lineRowState(l, "2026-09-02")).toEqual({ kind: "Running plan", state: "From Oct 5", goal: null });
   });
 
   it("a many-phase line that has not started says when the line starts", () => {
     const l = mkLine([phase("f1", "Base block", "2026-10-05", "2026-11-01"), phase("f2", "Build block", "2026-11-02", "2026-12-12")]);
-    expect(lineRowState(l, "2026-09-02").state).toBe("Starts Oct 5");
+    expect(lineRowState(l, "2026-09-02").state).toBe("From Oct 5");
   });
 
   it("a one-phase line reads as a block's row does", () => {
     const l = mkLine([phase("b1", "Fall block", "2026-07-13", "2026-10-04")]);
-    expect(lineRowState(l, "2026-09-02").state).toBe("Week 8 of 12 · ends Oct 4");
+    expect(lineRowState(l, "2026-09-02").state).toBe("Week 8 of 12 · until Oct 4");
     expect(lineRowState(l, "2026-09-02").state).toBe(planRowState({ kind: "plan", plan: asPlan(l.phases[0]!) }, "2026-09-02").state);
   });
 
@@ -420,8 +420,8 @@ describe("Your plans", () => {
     const monday = "2026-10-19";
     const week = { weekStart: monday, days: [{ date: monday, workouts: [{ id: "w1", planId: "d2", category: "easy" } as unknown as WorkoutDto] }] };
     // A one-phase line reads as a block does.
-    expect(lineRowState(mkLine([sat]), monday).state).toBe("Week 2 of 5 · ends Nov 13");
-    expect(planRowState({ kind: "plan", plan: asPlan(sat) }, monday).state).toBe("Week 2 of 5 · ends Nov 13");
+    expect(lineRowState(mkLine([sat]), monday).state).toBe("Week 2 of 5 · until Nov 13");
+    expect(planRowState({ kind: "plan", plan: asPlan(sat) }, monday).state).toBe("Week 2 of 5 · until Nov 13");
     expect(weekPlan([asPlan(sat)], monday, week).planWeekOf).toBe("week 2 of 5");
     // The second phase of a line, the same.
     const two = mkLine([phase("d1", "First block", "2026-09-21", "2026-10-16"), sat], { currentPhaseId: "d2" });
@@ -508,7 +508,7 @@ describe("Your plans", () => {
     const lineHtml = render(createElement(YourPlans, { plans: [], lines: [l], programs: undefined, today: "2026-09-02", onOpenPlan: noop, onOpenLine: noop }));
     const blockHtml = render(createElement(YourPlans, { plans: [asPlan(l.phases[0]!)], programs: undefined, today: "2026-09-02", onOpenPlan: noop, onOpenLine: noop }));
     expect(lineHtml).toContain('<span class="plan-row-name">Fall block</span>');
-    expect(lineHtml).toContain("Running plan · Week 8 of 12 · ends Oct 4");
+    expect(lineHtml).toContain("Running plan · Week 8 of 12 · until Oct 4");
     const row = (h: string) => h.match(/<button type="button" class="plan-row"[\s\S]*?<\/button>/)![0];
     expect(row(lineHtml)).toBe(row(blockHtml));
   });

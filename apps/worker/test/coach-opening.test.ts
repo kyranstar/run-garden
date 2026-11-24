@@ -111,9 +111,9 @@ describe("the words, in the athlete's units", () => {
   });
 
   it("the coach's read of it, already paid for: its glance instead, said about the session", () => {
-    const read = sessionOpening(run({ glance: "HR drifted 6% late — fueling, not fitness" }), "2026-10-18", "km");
+    const read = sessionOpening(run({ glance: "6% HR drift late — fueling, not fitness" }), "2026-10-18", "km");
     expect(read.source).toBe("read");
-    expect(read.line).toBe("Saturday's long run: HR drifted 6% late — fueling, not fitness.");
+    expect(read.line).toBe("Saturday's long run: 6% HR drift late — fueling, not fitness.");
     // The chip still says the session in figures.
     expect(read.chips[0]!.request).toBe("Plan today around Saturday's long run — 16 km at 5:40 /km, mostly easy.");
     expect(sessionOpening(run({ glance: "A steady one!" }), "2026-10-18", "km").line).toBe("Saturday's long run: A steady one!");

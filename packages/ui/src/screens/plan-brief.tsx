@@ -31,20 +31,20 @@ export function headlineContext(week: PlanWeekResponse): string | null {
     case "resting":
       return "A deliberately lighter week — absorbing training is training too.";
     case "ahead":
-      return "Sessions are landing and load is nudging up — a strong stretch.";
+      return "You're getting your sessions done and building load — a strong stretch.";
     case "on_track":
       return pct !== null
-        ? `Planned sessions have been landing (${pct}% over the last four weeks) — keep the rhythm.`
-        : "Planned sessions have been landing — keep the rhythm.";
+        ? `You've been doing your planned sessions (${pct}% over the last four weeks) — keep the rhythm.`
+        : "You've been doing your planned sessions — keep the rhythm.";
     case "behind":
       return pct !== null
-        ? `A few planned sessions slipped over the last four weeks (${pct}%) — one normal week brings it back.`
-        : "A few planned sessions slipped lately — one normal week brings it back.";
+        ? `A few planned sessions weren't done over the last four weeks (${pct}%) — one normal week brings it back.`
+        : "A few planned sessions weren't done lately — one normal week brings it back.";
     case "rebuilding":
       // ≥2: a weekend trip is exactly the case this line exists for (the
       // audit's real example produced 2 adventure days and missed the copy).
       if (week.adventureDays >= 2) {
-        return `The plan mostly paused for adventures lately (${week.adventureDays} day${week.adventureDays === 1 ? "" : "s"} in the last four weeks) — those never count against you. This week is about finding the rhythm again.`;
+        return `The plan was mostly paused for adventures lately (${week.adventureDays} day${week.adventureDays === 1 ? "" : "s"} in the last four weeks) — those never count against you. This week is about finding the rhythm again.`;
       }
       if (pct === null) {
         return "Not enough recent plan history to judge — this week starts the record.";

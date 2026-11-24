@@ -83,7 +83,7 @@ const WHY_MAX = 300;
 /** A `where` the coach may still send (it is ignored: the tool writes where — audit fixes, E7), at most. */
 const WHERE_MAX = 80;
 /** Where a pinned move goes, and one already in rotation (E7): the card says what Approve does. */
-export const JOINS_ROTATION = "joins your rotation";
+export const JOINS_ROTATION = "will be added to your rotation";
 export const IN_ROTATION = "already in rotation";
 /** A workout part's purpose in the athlete's words. */
 const PART_WORDS: Readonly<Record<string, string>> = {
@@ -279,7 +279,7 @@ function storedAnswer(proposalId: string, op: MovePinsOp, o: { replaced?: boolea
       pin: op.pin,
       unpin: op.unpin,
       ...(op.batchId ? { batchId: op.batchId } : {}),
-      next: "It goes to the athlete as one card — Approve or Not now — never reviewed. A second pin_moves replaces it. Call finish when the rest is done.",
+      next: "It is sent to the athlete as one card — Approve or Not now — never reviewed. A second pin_moves replaces it. Call finish when the rest is done.",
     },
     summary: `Moves for the engine's pool: ${op.pin.length} to pin, ${op.unpin.length} to unpin`,
     receipt: { proposalId, opId: op.id },
@@ -614,7 +614,7 @@ export const pinMoves: DesignTool = {
     };
     const ops = held ? all.map((o) => (o === held ? op : o)) : [...all, op];
     if (!(await upsertProposal(ctx, proposalId, ops, opsText, at))) {
-      return refuse("proposal_changed", "The proposal changed while the moves were being stored.", "Call pin_moves again with the same moves.");
+      return refuse("proposal_changed", "The proposal was changed while the moves were being stored.", "Call pin_moves again with the same moves.");
     }
     return storedAnswer(proposalId, op, { replaced: !!held });
   },

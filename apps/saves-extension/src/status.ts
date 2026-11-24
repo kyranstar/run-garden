@@ -144,7 +144,7 @@ export function lastCheckDied(input: PopupInput): boolean {
 }
 
 export const CHECKING = "Checking…";
-export const CHECK_DIED = "The last check did not finish — Check now starts a new one";
+export const CHECK_DIED = "The extension didn't finish the last check — Check now starts a new one";
 
 const HEADLINES: Record<Exclude<SavesStatusDto["state"], "error">, string> = {
   ok: "Up to date",
@@ -266,7 +266,7 @@ export function popupModel(input: PopupInput): PopupModel {
           ? `${c.found} found · ${c.fresh} new · ${c.filtered} filtered · ${c.extracted} extracted · ${c.failed} failed`
           : i === 0 && checking
             ? "in progress"
-            : "did not finish",
+            : "not finished",
       error: c.errorCode,
     })),
     posts,
@@ -315,7 +315,7 @@ export function addAnswerLine(a: AddLinkAnswer): string {
 }
 
 /** A link added while the app can't be reached: it waits here, and goes once the app answers. */
-export const KEPT_LINE = "Kept here — it goes to the app once the app can be reached.";
+export const KEPT_LINE = "Kept here — the extension sends it to the app once it can reach it.";
 
 /**
  * Why the links the extension still holds aren't moving, while the app can't be asked: the token refused or missing,

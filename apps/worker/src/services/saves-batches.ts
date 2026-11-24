@@ -370,7 +370,7 @@ export async function assembleBatch(db: Db, env: Env, userId: string, now: strin
     // The near-duplicates, as one map (move → the move it is like): its keys pick the links, its values fill them.
     ...(marks.size ? [likeWrite(db, userId, id, JSON.stringify(Object.fromEntries(marks)))] : []),
     // Each post's trail: it joined this batch (design 2026-11-05 §4).
-    batchTrailStatement(db, userId, id, { stage: "batch", status: "info", summary: "Joined a batch of saved moves (oldest waiting first)", detail: { batchId: id } }, now),
+    batchTrailStatement(db, userId, id, { stage: "batch", status: "info", summary: "Put in a batch of saved moves (oldest waiting first)", detail: { batchId: id } }, now),
   ]);
   return id;
 }
@@ -668,7 +668,7 @@ export async function saveBatch(db: Db, userId: string, batchId: string, now: st
   const thisBatch = and(eq(saveBatches.id, batchId), eq(saveBatches.userId, userId));
   // Each post's trail: saved, its new moves now the athlete's; and, by Fit them in, the owner's choice (design §4).
   const trail = [
-    batchTrailStatement(db, userId, batchId, { stage: "save", status: "ok", summary: "Saved: its new moves joined your library", detail: { batchId } }, now, { gate, savedLinks: true }),
+    batchTrailStatement(db, userId, batchId, { stage: "save", status: "ok", summary: "Saved: added its new moves to your library", detail: { batchId } }, now, { gate, savedLinks: true }),
     ...(fit ? [batchTrailStatement(db, userId, batchId, { stage: "choice", source: "owner", status: "info", summary: "You chose Fit them in", detail: { batchId } }, now, { gate })] : []),
   ];
   if (fit && gate) {

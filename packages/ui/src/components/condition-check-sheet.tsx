@@ -238,7 +238,7 @@ export function ConditionCheckSheet({
           <FeelingOffToggle on={off} onToggle={() => setOff((v) => !v)} />
         </div>
         {save.isError ? <Banner kind="warn">Couldn't save that — try again.</Banner> : null}
-        {unrecorded ? <Banner kind="warn">Not saved — a restore is running. Try again once it finishes.</Banner> : null}
+        {unrecorded ? <Banner kind="warn">Not saved — a restore is running. Try again once it's done.</Banner> : null}
       </div>
     </Sheet>
   );

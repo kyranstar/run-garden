@@ -27,7 +27,7 @@ const LATER = "2026-10-24T13:00:00.000Z";
 const at = (hours: number) => new Date(Date.parse(T0) + hours * 3_600_000).toISOString();
 const SRC = "testsrc";
 const HIP_SWITCH = EXERCISES.find((e) => e.name === "90/90 hip switches")!;
-const CARD_LINE = "Two new moves came in from your saves: 1 hip and 1 neck. Want me to fit them into the week, or choose first?";
+const CARD_LINE = "Run Garden found two new moves in your saves: 1 hip and 1 neck. Want me to fit them into the week, or choose first?";
 
 let db: Db;
 let userId: string;

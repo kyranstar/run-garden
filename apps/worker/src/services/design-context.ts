@@ -204,7 +204,7 @@ export interface DesignRun {
 /** What heads a plan's draft's request in its main run's opening message (plans with a purpose §4.2): the app's, not the
  * athlete's — and what the main coach is to do with it. */
 export const DRAFT_REQUEST_LINE =
-  "The app's request, sent for the athlete as one of their plans that continues comes near its end — not their words, and they aren't here to answer. Read the plan's purpose and brief, propose its next stretch and finish; nothing changes until they approve it:";
+  "The app's request, sent for the athlete as one of their plans that continues is near its end — not their words, and they aren't here to answer. Read the plan's purpose and brief, propose its next stretch and finish; nothing is changed until they approve it:";
 
 /**
  * A draft's main run's line (R62; spec §4.1(3): a next phase is the route): `DRAFT_REQUEST_LINE` with the plan's last day
@@ -215,9 +215,9 @@ export const DRAFT_REQUEST_LINE =
 export function draftRequestLine(planId: string | null | undefined, lastDay: string | null | undefined, today: string): string {
   if (!planId || !lastDay || !isLocalDate(lastDay)) return DRAFT_REQUEST_LINE;
   return [
-    "The app's request, sent for the athlete as one of their plans that continues comes near its end — not their words, and they aren't here to answer.",
+    "The app's request, sent for the athlete as one of their plans that continues is near its end — not their words, and they aren't here to answer.",
     `The plan (id ${planId}) ends with its last session on ${dayWords(lastDay, today)} (${lastDay}).`,
-    "Read its purpose and brief, and propose what comes after that day as the plan's next phase, with propose_plan (a new block continuing it) — not the sessions before it again — then finish; nothing changes until they approve it:",
+    "Read its purpose and brief, and propose what comes after that day as the plan's next phase, with propose_plan (a new block continuing it) — not the sessions before it again — then finish; nothing is changed until they approve it:",
   ].join(" ");
 }
 /** The same request in a sub-run's opening (a set's designer, a reviewer): only whose words they are — its brief, or its
@@ -888,7 +888,7 @@ function conditionsSection(r: Reads, role: Role): string[] {
     .map(([doc, profile]) => `"${doc}" counts as ${PROFILE_FORMAT_WORDS[profile]}`)
     .join("; ");
   const out = [
-    `Conditions on: ${r.activeProfiles.map((id) => profileById(id).label).join(", ")}. Each profile's lines below are generated from the profile itself. validate_workout refuses what a line marks refused and shows what it marks a cost; the guide lines are how the app's own sessions dose — no tool checks them, so apply them yourself from read_history. A workout's mode is its effort's: ${modes}. A part's format meets the profile's format caps as the validator reads it: ${formats}; every other format as itself. A rule that reads the check uses today's answer; on a later day the check isn't known yet, so a move such a rule could close needs an alternate that passes in recovery mode. The app asks each profile's check itself when a session starts and when it ends: never remind the athlete to log it.`,
+    `Conditions on: ${r.activeProfiles.map((id) => profileById(id).label).join(", ")}. Each profile's lines below are generated from the profile itself. validate_workout refuses what a line marks refused and shows what it marks a cost; the guide lines are how the app's own sessions dose — no tool checks them, so apply them yourself from read_history. A workout's mode is its effort's: ${modes}. A part's format meets the profile's format caps as the validator reads it: ${formats}; every other format as itself. A rule that reads the check uses today's answer; on a later day the check isn't known yet, so a move such a rule could close needs an alternate that passes in recovery mode. The app asks each profile's check itself at a session's start and at its end: never remind the athlete to log it.`,
   ];
   const day = readingsOfDay(r.checks, r.activeProfiles);
   for (const id of r.activeProfiles) {

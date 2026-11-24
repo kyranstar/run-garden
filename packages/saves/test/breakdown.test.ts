@@ -52,10 +52,10 @@ describe("the open card's copy", () => {
   });
   it("savesCardLine writes the card copy", () => {
     expect(savesCardLine({ new: 9, linked: 4 }, [{ group: "upper back", count: 3 }, { group: "neck", count: 2 }, { group: "core", count: 2 }, { group: "hip", count: 1 }, { group: "leg", count: 1 }]))
-      .toBe("Nine new moves came in from your saves: 3 upper back, 2 neck, 2 core, 1 hip and 1 more. Want me to fit them into the week, or choose first?");
+      .toBe("Run Garden found nine new moves in your saves: 3 upper back, 2 neck, 2 core, 1 hip and 1 more. Want me to fit them into the week, or choose first?");
     expect(savesCardLine({ new: 4, linked: 0 }, [{ group: "hip", count: 2 }, { group: "neck", count: 1 }, { group: "jump", count: 1 }]))
-      .toBe("Four new moves came in from your saves: 2 hip, 1 neck and 1 jump. Want me to fit them into the week, or choose first?");
-    expect(savesCardLine({ new: 1, linked: 2 }, [{ group: "hip", count: 1 }])).toBe("One new move came in from your saves: hip. Want me to fit it into the week, or choose first?");
-    expect(savesCardLine({ new: 0, linked: 3 }, [])).toBe("Three saved moves you already have came in. Want me to fit them into the week, or choose first?");
+      .toBe("Run Garden found four new moves in your saves: 2 hip, 1 neck and 1 jump. Want me to fit them into the week, or choose first?");
+    expect(savesCardLine({ new: 1, linked: 2 }, [{ group: "hip", count: 1 }])).toBe("Run Garden found one new move in your saves: hip. Want me to fit it into the week, or choose first?");
+    expect(savesCardLine({ new: 0, linked: 3 }, [])).toBe("You saved three moves you already have. Want me to fit them into the week, or choose first?");
   });
 });

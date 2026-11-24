@@ -195,7 +195,7 @@ describe("Settings → Coach & AI (the new shape: no time frame up front, one sp
     expect(line(3.2)).toBe("AI this week: $3.20 of $20.00");
     expect(line(5.07)).toBe("AI this week: $5.07 of $20.00 — past $5, the coach keeps going until $20.");
     expect(line(5)).toBe("AI this week: $5.00 of $20.00");
-    expect(line(20)).toBe("AI this week: $20.00 of $20.00 — paused until the week clears.");
+    expect(line(20)).toBe("AI this week: $20.00 of $20.00 — paused until next week.");
     // Without the coach's own count, the settings' answer for the same week.
     expect(spendLine(spendOf(null, { spentDollars: 1.2, cutoffDollars: 20, warn: false, cutoff: false })!)).toBe("AI this week: $1.20 of $20.00");
     expect(spendOf(null, null)).toBeNull();

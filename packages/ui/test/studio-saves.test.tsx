@@ -608,12 +608,12 @@ describe("a move's sheet", () => {
     expect(dialog(NECK.name)!.textContent).toContain(HOSTILE);
   });
 
-  it("How it came in opens the post's trail over the move's sheet (import trail); a row from before the post's id has none", async () => {
+  it("How it was saved opens the post's trail over the move's sheet (import trail); a row from before the post's id has none", async () => {
     const calls = serve();
     mount("/studio/saves/b1");
     await until(() => !!rowOf(QUAD.name), "the rows");
     await openRow(QUAD.name);
-    await click(buttons(dialog(QUAD.name)!).find((b) => b.textContent?.startsWith("How it came in")), "How it came in");
+    await click(buttons(dialog(QUAD.name)!).find((b) => b.textContent?.startsWith("How it was saved")), "How it was saved");
     await until(() => text().includes("From coach_a · Instagram"), "the trail");
     expect(calls.map((c) => c.path)).toContain("/api/my-saves/posts/post-a/trail");
     await click(button("Close", dialog("coach_a")!), "the trail's Close");
@@ -621,7 +621,7 @@ describe("a move's sheet", () => {
     expect(dialog(QUAD.name)).not.toBeNull();
     await click(button("Close", dialog(QUAD.name)!), "Close");
     await openRow(CALF.name);
-    expect(buttons(dialog(CALF.name)!).some((b) => b.textContent?.startsWith("How it came in"))).toBe(false);
+    expect(buttons(dialog(CALF.name)!).some((b) => b.textContent?.startsWith("How it was saved"))).toBe(false);
   });
 
   it("shows the move's ratings per profile (folded, a tap opens them) and its cues; Check this says why, as data (verbatim audit gap 5)", async () => {

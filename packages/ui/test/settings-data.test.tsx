@@ -222,7 +222,7 @@ describe("Settings → Your data → Restore from file", () => {
     expect(t).toContain("Garden days1");
     expect(t).toContain("All tables");
     expect(t).toContain(
-      "COROS and Google Calendar will be disconnected, and changes waiting to go to your watch won't be sent.",
+      "COROS and Google Calendar will be disconnected, and changes not yet sent to your watch won't be sent.",
     );
     expect(button("Replace everything in this account")!.disabled).toBe(false);
   });
@@ -265,7 +265,7 @@ describe("Settings → Your data → Restore from file", () => {
       /Reconnect COROS and Google Calendar, then run Backfill history to bring back activities since [A-Za-z]+, September 20\./,
     );
     // The file held 3 workouts; finish counted 2 — named, not "Restored" alone.
-    expect(text()).toContain("Some tables came back short: planned_workouts (2 of 3).");
+    expect(text()).toContain("Some tables weren't fully restored: planned_workouts (2 of 3).");
     expect(removed.mock.calls.some(([type]) => type === "beforeunload")).toBe(true);
     expect(invalidate).toHaveBeenCalled();
     await click("Done");
@@ -278,22 +278,22 @@ describe("Settings → Your data → Restore from file", () => {
     await choose(exportFile());
     await until(() => !!button("Replace everything in this account"), "the confirm step");
     await click("Replace everything in this account");
-    await until(() => text().includes("The restore stopped at activities row 2."), "the failure");
+    await until(() => text().includes("Run Garden stopped the restore at activities row 2."), "the failure");
     expect(worker.calls).not.toContain("POST /api/settings/restore/finish");
     expect(invalidate).toHaveBeenCalled();
 
     worker.calls.length = 0;
     await click("Try again");
-    await until(() => text().includes("The restore stopped"), "the second failure");
+    await until(() => text().includes("Run Garden stopped the restore"), "the second failure");
     expect(worker.calls[0]).toBe("POST /api/settings/restore/begin");
   });
 
   it("an expired check, an incomplete one and a restore running elsewhere each say what happened (M6, M10)", async () => {
     for (const [error, says] of [
-      ["check_expired", "The check expired — it lasts a day. Choose the file again to check it."],
+      ["check_expired", "The check is out of date — it lasts a day. Choose the file again to check it."],
       ["check_incomplete", "The check didn't cover the whole file. Choose it again."],
       ["restore_running", "A restore is already running on another device. Let it finish, or try again in a couple of minutes."],
-      ["check_required", "The file changed after it was checked. Choose it again."],
+      ["check_required", "The file was changed after it was checked. Choose it again."],
     ] as const) {
       stubWorker({ beginError: error });
       mount();
@@ -322,7 +322,7 @@ describe("Settings → Your data → Restore from file", () => {
     await choose(exportFile());
     await until(() => !!button("Replace everything in this account"), "the confirm step");
     await click("Replace everything in this account");
-    await until(() => text().includes("The restore stopped at activities row 2."), "the failure");
+    await until(() => text().includes("Run Garden stopped the restore at activities row 2."), "the failure");
     await until(() => !!button("Start fresh"), "the notice");
     await click("Start fresh");
     await click("Delete everything and start fresh");

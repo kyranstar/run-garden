@@ -103,7 +103,7 @@ describe("coach routes", () => {
     };
     expect(body.pendingProposals.map((p) => p.id)).toEqual(["p-live"]);
     expect(body.wakeAdvised).toBe(true); // no coach message yet → stale briefing
-    expect(body.messages.some((m) => m.role === "receipt" && m.body.includes("Expired"))).toBe(true);
+    expect(body.messages.some((m) => m.role === "receipt" && m.body.includes("Out of date — its moment is past"))).toBe(true);
     const [stale] = await db
       .select()
       .from(schema.coachProposals)
@@ -207,7 +207,7 @@ describe("coach routes", () => {
     const [p] = await db.select().from(schema.coachProposals).where(eq(schema.coachProposals.id, "p-old"));
     expect(p!.status).toBe("expired");
     const msgs = await db.select().from(schema.coachMessages).where(eq(schema.coachMessages.userId, userId));
-    expect(msgs.map((m) => m.body)).toEqual(["Expired — the moment passed: Ease tomorrow"]);
+    expect(msgs.map((m) => m.body)).toEqual(["Out of date — its moment is past: Ease tomorrow"]);
   });
 
   it("the approve receipt says when an op did nothing — no success for a plan that isn't there", async () => {
@@ -408,9 +408,9 @@ describe("coach routes", () => {
     expect((await client().post("/api/coach/plans/ln2/retire?stop=more")).status).toBe(200);
     expect(await receipts()).toEqual([]);
     expect((await client().post("/api/coach/plans/ln3/retire?stop=last")).status).toBe(200);
-    expect(await receipts()).toEqual(["Plan stopped — completed history stays."]);
+    expect(await receipts()).toEqual(["Stopped the plan — completed history stays."]);
     expect((await client().post("/api/coach/plans/solo/retire")).status).toBe(200);
-    expect((await receipts()).sort()).toEqual(["Plan retired — completed history stays.", "Plan stopped — completed history stays."]);
+    expect((await receipts()).sort()).toEqual(["Retired the plan — completed history stays.", "Stopped the plan — completed history stays."]);
     const statuses = await db.select({ id: schema.coachPlans.id, status: schema.coachPlans.status }).from(schema.coachPlans).where(eq(schema.coachPlans.userId, userId));
     expect(statuses.every((p) => p.status === "retired")).toBe(true);
   });
@@ -439,7 +439,7 @@ describe("coach routes", () => {
       );
       expect(Object.fromEntries(status)).toEqual({ base: "active", build: "retired", solo: "retired" });
       const receipts = (await db.select().from(schema.coachMessages).where(eq(schema.coachMessages.userId, userId))).filter((m) => m.role === "receipt").map((m) => m.body);
-      expect(receipts.sort()).toEqual(["Plan retired — completed history stays.", "Plan stopped — completed history stays."]);
+      expect(receipts.sort()).toEqual(["Retired the plan — completed history stays.", "Stopped the plan — completed history stays."]);
     } finally {
       vi.useRealTimers();
     }
@@ -1433,7 +1433,7 @@ describe("question expiry + dismiss (audit finding 9)", () => {
       messages: Array<{ role: string; body: string }>;
     };
     expect(body.openQuestion).toBeNull();
-    expect(body.messages.some((m) => m.role === "receipt" && m.body.includes("Question expired"))).toBe(true);
+    expect(body.messages.some((m) => m.role === "receipt" && m.body.includes("This question is out of date"))).toBe(true);
   });
 
   it("dismiss closes an open question without minting a memory", async () => {

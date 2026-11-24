@@ -2105,12 +2105,12 @@ describe("stopping another kind of plan: the path it has always had", () => {
       expect((await row(today)).archiveReason).toBe("user_removed");
       expect((await row(ahead)).archiveReason).toBe("user_removed");
       const receipts = async () => (await db.select().from(coachMessages).where(eq(coachMessages.userId, userId))).map((m) => m.body);
-      expect(await receipts()).toEqual(["Plan stopped — completed history stays."]);
+      expect(await receipts()).toEqual(["Stopped the plan — completed history stays."]);
       expect((await planOf("line")).status).toBe("retired");
       expect((await planOf("other-line")).status).toBe("active");
       // Sent again, nothing is left to stop and nothing is said twice.
       expect((await stop("line")).body).toEqual({ more: false });
-      expect(await receipts()).toEqual(["Plan stopped — completed history stays."]);
+      expect(await receipts()).toEqual(["Stopped the plan — completed history stays."]);
     });
 
     it("short of a chunk's room, or part way through a block: more, and no receipt until the last has gone", async () => {
@@ -2125,7 +2125,7 @@ describe("stopping another kind of plan: the path it has always had", () => {
       expect((await rowsOf("now")).filter((r) => r.archivedAt === null).length).toBeLessThan(30);
       expect(said).toEqual([]);
       expect(await stopBlocks(db, userId, ["now", "next"], prefs, 400, receipt)).toEqual({ more: false });
-      expect(said).toEqual(["Plan stopped — completed history stays."]);
+      expect(said).toEqual(["Stopped the plan — completed history stays."]);
     });
 
     it("what one block spends comes out of what the next may: no room for a chunk's own reads, and it waits", async () => {

@@ -350,7 +350,7 @@ describe("notable_read (2026-08-11 rework §3)", () => {
       nextAttemptAt: completedAt,
       claimToken: null,
       claimedAt: null,
-      glance: "HR drifted 6% late — fueling, not fitness.",
+      glance: "6% HR drift late — fueling, not fitness.",
       body: "…",
       flags,
       model: "m",

@@ -2,7 +2,7 @@
  * The invariant behind a measured regression: **a chart's text never lands on
  * a chart's data.**
  *
- * What went wrong. Charts used to build a fixed 560-unit viewBox that CSS then
+ * The error. Charts used to build a fixed 560-unit viewBox that CSS then
  * scaled to the container, so a phone got the desktop picture at 0.58× —
  * illegible, but never overlapping. The sizing layer made the viewBox equal the
  * container, which fixed legibility (every label is now exactly
