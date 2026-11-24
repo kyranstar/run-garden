@@ -24,7 +24,7 @@ const CONTINUE_LINE = "To continue a plan, propose its next phase (createPlan), 
 /** Beside it: which phase "Extend / Wind down my running plan" means while the line is live (final review, I4). */
 const EXTEND_LINE = "Extend or wind down a line through its last phase.";
 /** A block the athlete stopped, in propose_plan's own words (final review, I2). */
-const STOPPED = "The athlete stopped this plan (retired). Leave it stopped: propose a new plan (createPlan) only if the athlete asks for one.";
+const STOPPED = "The athlete stopped this plan (retired). It stays stopped: propose a new plan (createPlan) only if the athlete asks for one.";
 
 /** A line whose plan has no row yet: nothing said, the kind's own ending. */
 const NO_ROW = (onEnd: string) => ({ kind: "coach", purpose: null, brief: null, onEnd, pausedUntil: null, objectiveIds: [], planId: null });

@@ -292,6 +292,13 @@ describe("describeOps — every op kind is described", () => {
     expect(lines[2]!.date).toBeNull();
   });
 
+  it("says a race conflict's outcome under its \"Resolved\" badge, a passive either way (R1.8 re-check, MINOR 1 and 2)", () => {
+    const [settings] = describeOps([coachOpSchema.parse(SAMPLES.resolveRaceConflict)]);
+    expect([settings!.summary, settings!.change]).toEqual(["Your race day stands", "the plan's race-labelled session is made a hard session"]);
+    const [plan] = describeOps([coachOpSchema.parse({ ...SAMPLES.resolveRaceConflict, keep: "plan" })]);
+    expect([plan!.summary, plan!.change]).toEqual(["Race day set to the plan's race date", "the date in your settings is matched to the plan"]);
+  });
+
   it("describes both sides of a swap and both ends of a move", () => {
     const swap = describeOps([coachOpSchema.parse(SAMPLES.swap)]);
     expect(swap.map((l) => l.date)).toEqual(["2026-08-19", "2026-08-21"]);

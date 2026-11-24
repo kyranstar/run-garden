@@ -421,8 +421,8 @@ export function describeOps(ops: CoachOp[], planned?: ReadonlyMap<string, Planne
           was: null,
           change:
             op.keep === "settings"
-              ? "the plan's race-labelled session made a hard session"
-              : "the date in your settings matched to the plan",
+              ? "the plan's race-labelled session is made a hard session"
+              : "the date in your settings is matched to the plan",
           detail: [],
           kind: op.kind,
         });

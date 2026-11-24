@@ -500,7 +500,7 @@ describe("a plan's draft in the conversation (plans with a purpose §4.2)", () =
 
 describe("a run asked from the phone (R1, DESIGN-3 §3.10)", () => {
   it("says From LifeOS, and the day frame's lines when one came — the athlete's words still theirs", async () => {
-    const lines = ["Thu 19 Nov · energy low · free 17:30–19:30 · day ends 23:00 · a full day"];
+    const lines = ["Thu 19 Nov · energy low · free 17:30–19:30 · day's end 23:00 · a full day"];
     server(conversation([turn({ runId: "run-p", words: "Make today's 18:00 run easier.", via: "lifeos", frameLines: lines }), turn({ runId: "run-q", words: "And tomorrow?", via: "lifeos" }), turn({ runId: "run-l", words: "From the laptop" })]));
     mount();
     await openCoach();

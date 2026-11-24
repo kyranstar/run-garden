@@ -159,7 +159,7 @@ describe("the day frame: built, and off until the owner turns it on", () => {
     const s = await settingsOf(a.json.run.id);
     expect(Object.keys(s.frame as object).sort()).toEqual([...FRAME_KEYS].sort());
     expect([s.consent, s.via]).toEqual(["2026-11-19.1", "lifeos"]);
-    expect(a.json.run.frameLines).toEqual(["Thu 19 Nov · energy low · free 17:30–19:30 · day ends 23:00 · a full day"]);
+    expect(a.json.run.frameLines).toEqual(["Thu 19 Nov · energy low · free 17:30–19:30 · day's end 23:00 · a full day"]);
     const read = await w.call("GET", `/api/coach/runs/${a.json.run.id}`, { bearer: v5.token });
     expect(read.json.run.frameLines).toEqual(a.json.run.frameLines);
     // The opening context: the frame as data, with its source and how far to trust it.
@@ -171,7 +171,7 @@ describe("the day frame: built, and off until the owner turns it on", () => {
 
   it("the lines say only typed values: every word in them is the code's or the frame's own", () => {
     const lines = frameLines(frame({ days: [T, addDays(T, 1)], free: { [T]: [], [addDays(T, 1)]: [{ from: "07:00", to: "08:00" }] }, load: { [T]: "light" } }));
-    expect(lines).toEqual(["Thu 19 Nov · energy low · no free time · day ends 23:00 · a light day", "Fri 20 Nov · free 07:00–08:00 · day ends 23:00"]);
+    expect(lines).toEqual(["Thu 19 Nov · energy low · no free time · day's end 23:00 · a light day", "Fri 20 Nov · free 07:00–08:00 · day's end 23:00"]);
   });
 });
 

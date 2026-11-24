@@ -685,7 +685,7 @@ describe("the readers that switch over the kinds", () => {
       op({ kind: "objective_change", id: "g", title: "Strong legs", line: "x" }) as never,
       op({ kind: "plan_change", id: "h", title: "Base block: new brief" }) as never,
     ]);
-    expect(line).toBe("Its day was past before it could be suggested, so it was left out: “Zorbex hip lift” (Thu 1 Oct), “Strong legs” (Thu 1 Oct), “Base block: new brief” (Thu 1 Oct).");
+    expect(line).toBe("Their days were past before they could be suggested, so they were left out: “Zorbex hip lift” (Thu 1 Oct), “Strong legs” (Thu 1 Oct), “Base block: new brief” (Thu 1 Oct).");
   });
 
   it("the thread's dossier says what a designed proposal holds, never “0 changes” for corrections or objectives alone", () => {

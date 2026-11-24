@@ -1193,7 +1193,10 @@ export function pastDayLine(ops: readonly DesignOp[]): string {
         : isPlanAdjustOp(op)
           ? describeChange(op).title
           : (op as DocWorkoutOp).doc.title;
-  return `Its day was past before it could be suggested, so it was left out: ${ops.map((op) => `“${named(op)}” (${dayLabel(op.date)})`).join(", ")}.`;
+  const list = ops.map((op) => `“${named(op)}” (${dayLabel(op.date)})`).join(", ");
+  return ops.length === 1
+    ? `Its day was past before it could be suggested, so it was left out: ${list}.`
+    : `Their days were past before they could be suggested, so they were left out: ${list}.`;
 }
 
 /**

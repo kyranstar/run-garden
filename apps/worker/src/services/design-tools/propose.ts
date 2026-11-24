@@ -273,7 +273,7 @@ function invalidFix(errors: readonly CoachIssue[], today: boolean, noCheck: bool
 function invalidFixOf(errors: readonly CoachIssue[], today: boolean, noCheck: boolean): string {
   const closedToday = errors.some((e) => e.code === "condition_gate" || e.code === "condition_pattern");
   if ((closedToday || errors.some((e) => e.code === "condition_never")) && today) {
-    return `Swap each move the day closes for one it allows, in this draft (an alternate doesn't stand in on a proposal), then propose again${closedToday && noCheck ? `; or, ${ASK_FOR_CHECK}` : ""}.`;
+    return `Swap each move the day doesn't allow for one it does, in this draft (an alternate doesn't stand in on a proposal), then propose again${closedToday && noCheck ? `; or, ${ASK_FOR_CHECK}` : ""}.`;
   }
   return "Fix each error (validate_workout lists them all, with fixes), then propose again.";
 }

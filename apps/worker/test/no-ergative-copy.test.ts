@@ -46,7 +46,7 @@ const SKIPPED_FILES: Readonly<Record<string, string>> = {
  * What may follow a verb to make it transitive, with an agent and an object ("It moved your long run to Sunday", "This
  * changed how you train", "`${coach}` started a new design"): never ergative.
  */
-const OBJECT_NEXT = String.raw`(?!\s+(?:it|its|the|this|that|these|those|your|my|our|their|them|him|her|a|an|how|what|when|where|why|any|anything|everything|some|one|all|every|each|both)\b)`;
+const OBJECT_NEXT = String.raw`(?!\s+(?:it|its|the|this|that|these|those|your|my|our|their|them|him|her|a|an|how|what|when|where|why|any|anything|everything|nothing|some|one|all|every|each|both)\b)`;
 
 /** A verb a value from data can't do by itself in the app's words. */
 const CHANGE_VERB =
@@ -54,7 +54,7 @@ const CHANGE_VERB =
 
 /** Things that can't pass, expire, end or stop by themselves in the app's words. */
 const TIMED_THING =
-  "(?:day|days|week|weeks|time|moment|check|code|sign-in|pairing|connection|restore|design|draft|plan|block|phase|suggestion|proposal|question|note|window|timer|stream|tab|race|session|run|review|it|this|that)";
+  "(?:(?:day|week|time|moment|check|code|sign-in|pairing|connection|restore|design|draft|plan|programme|course|block|phase|suggestion|proposal|question|note|window|timer|stream|tab|race|session|run|workout|review|slot|sync|sketch|line)s?|mirroring|it|this|that)";
 
 /** A base form at the head of a sentence is an imperative ("Come back tomorrow…", "Go to Settings"): the athlete's to do. */
 const imperative = (m: RegExpMatchArray, text: string): boolean =>
@@ -92,6 +92,12 @@ export const ERGATIVE_FAMILIES: ReadonlyArray<{ name: string; rx: RegExp; skip?:
     name: "time passing",
     rx: new RegExp(String.raw`\b` + TIMED_THING + String.raw`\s+(?:today\s+|now\s+)?(?:has\s+|had\s+|have\s+)?(?:already\s+)?(?:passed|expired|ended|finished|gone by|went by|ran out|run out|stalled|began|grew|has gone|hasn't come|never started|did not finish|didn't finish|did not start|didn't start)\b` + OBJECT_NEXT, "i"),
   },
+  {
+    name: "a thing ending",
+    rx: new RegExp(String.raw`\b` + TIMED_THING + String.raw`\s+(?:today\s+|now\s+|still\s+)?(?:(?:stops|stopped|ends|closes|closed)\b` + OBJECT_NEXT + String.raw`|(?:wraps up|wrapped up|drops off|dropped off)\b)`, "i"),
+  },
+  // "becomes" takes a complement, not an object: "A planned session becomes 30 min", "…becomes a hard session".
+  { name: "a thing becoming", rx: new RegExp(String.raw`\b` + TIMED_THING + String.raw`\s+(?:becomes|became)\b`, "i") },
   { name: "when it ends", rx: /\b(?:when|once|after|until|before)\s+(?:it|the timer|a timer|the stream|the restore|the run|the week|the day)\s+(?:ends|finishes|syncs|clears|expires|passes)\b/i },
   // 6. Things that appear, show or land by themselves ("Too long to show here" is the app's own showing).
   { name: "shows up here", rx: /\b(?<!to\s)(?:appears?|shows?|lands?|land|come in|comes in|came in|syncs in|flow)\s+(?:here|directly|in from|on your calendar)\b/i },
@@ -252,7 +258,21 @@ describe("the checker", () => {
     '"the design finished without a workout"',
     '" — 3 days had passed and were left out"',
   );
+  // The re-check's (r1-8/REVIEW.md, Re-check, MINOR 1).
+  REVIEW_ERGATIVE.push(
+    '"the plan\'s race-labelled session becomes a hard session"',
+    '"A planned session becomes 30 min"',
+    '"The plan stopped on Friday."',
+    '"Your plan ends on Sunday."',
+    '"The window closed at 9:00."',
+    '"Two sessions dropped off this week."',
+    '"The block wraps up on Sunday."',
+    '"The time slot passed."',
+  );
   REVIEW_LEGIT.push(
+    '"It changed nothing on your plan."',
+    '"the plan\'s race-labelled session is made a hard session"',
+    '"You stopped the plan on Friday."',
     '"Its day is past — ask the coach for it again."',
     "`${dayLabel(s.date)} is past: ask the coach for the plan again.`",
     '" — 3 past days were left out"',

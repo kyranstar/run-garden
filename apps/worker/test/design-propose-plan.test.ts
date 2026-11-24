@@ -409,7 +409,7 @@ describe("propose_plan: refused in words, nothing written", () => {
       const err = refused((await propose(run, { change, why: "x" })).res);
       expect(err.error).toBe("not_running");
       expect(err.why).toBe("The athlete stopped this plan (retired).");
-      expect(err.fix).toBe("Leave it stopped: propose a new plan (createPlan) only if the athlete asks for one.");
+      expect(err.fix).toBe("It stays stopped: propose a new plan (createPlan) only if the athlete asks for one.");
     }
   });
 

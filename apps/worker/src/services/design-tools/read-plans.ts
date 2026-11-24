@@ -184,7 +184,7 @@ export const EXTEND_LINE = "Extend or wind down a line through its last phase.";
 /** A block the athlete stopped (retired): read_plans' `why` and propose_plan's refusal, in the same words. */
 export const STOPPED = {
   why: "The athlete stopped this plan (retired).",
-  fix: "Leave it stopped: propose a new plan (createPlan) only if the athlete asks for one.",
+  fix: "It stays stopped: propose a new plan (createPlan) only if the athlete asks for one.",
 } as const;
 
 /** Whether a plan's registry row (as `planSql` gives it) is retired or archived: the athlete stopped it, so it is not continued. */

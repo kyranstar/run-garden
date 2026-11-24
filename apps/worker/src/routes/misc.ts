@@ -1269,7 +1269,7 @@ insightRoutes.get("/", async (c) => {
         value: delta === 0 ? "even" : delta > 0 ? `+${delta} s/km late` : `${delta} s/km late`,
         meaning:
           "How your second half typically compares with your first on steady runs — positive means you faded, " +
-          `negative means you finished faster. ${v.negativePct}% of those runs finished faster than they started. ` +
+          `negative means you finished faster. You finished faster than you started on ${v.negativePct}% of those runs. ` +
           "Descriptive, not a target: a fade on a hilly or hot run says more about the day than about you.",
       };
     }),
