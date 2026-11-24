@@ -1435,7 +1435,7 @@ describe("a run past its window, wherever it is found (fix round 2)", () => {
     expect(created.run.id).not.toBe(old);
     expect(await runRow(old)).toMatchObject({ status: "expired", error: "expired" });
     expect((await runRow(child)).status).toBe("expired");
-    expect((await events(old)).map((e) => e.summary).slice(-2)).toEqual([expect.stringMatching(/day that has passed/), LINES.nothingProposed]);
+    expect((await events(old)).map((e) => e.summary).slice(-2)).toEqual([expect.stringMatching(/for a past day/), LINES.nothingProposed]);
   });
 
   it("a create finds the live run still open: it answers it as before", async () => {
@@ -1450,7 +1450,7 @@ describe("a run past its window, wherever it is found (fix round 2)", () => {
     await drive(runId, deps(model.callModel, [askTool()]));
     const r = ok(await runStep(db, env, runId, userId, at(14 * 3600), deps(model.callModel)));
     expect(r).toMatchObject({ status: "expired", nextDue: null });
-    expect(r.events.map((e) => e.summary)).toEqual([expect.stringMatching(/day that has passed/), LINES.nothingProposed]);
+    expect(r.events.map((e) => e.summary)).toEqual([expect.stringMatching(/for a past day/), LINES.nothingProposed]);
     expect(await runRow(runId)).toMatchObject({ status: "expired", error: "expired" });
   });
 

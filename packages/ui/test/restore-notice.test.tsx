@@ -32,7 +32,7 @@ function render(el: React.ReactElement, path = "/"): string {
 describe("RestorePendingNotice", () => {
   it("says a restore didn't finish, with Restore again and Start fresh", () => {
     const html = render(createElement(RestorePendingNotice, { restore, onRestoreAgain: () => undefined }));
-    expect(html).toContain("A restore didn&#x27;t finish.");
+    expect(html).toContain("A restore wasn&#x27;t finished.");
     expect(html).toContain(">Restore again<");
     expect(html).toContain(">Start fresh<");
     expect(html).toContain('role="alert"');
@@ -48,7 +48,7 @@ describe("RestorePendingNotice", () => {
 
   it("the device whose own restore just failed may start fresh at once", () => {
     const html = render(createElement(RestorePendingNotice, { restore: running, onRestoreAgain: () => undefined, ownRestoreId: "r1" }));
-    expect(html).toContain("A restore didn&#x27;t finish.");
+    expect(html).toContain("A restore wasn&#x27;t finished.");
     expect(html).toContain(">Start fresh<");
     const other = render(createElement(RestorePendingNotice, { restore: running, onRestoreAgain: () => undefined, ownRestoreId: "r0" }));
     expect(other).toContain("A restore is running");
@@ -62,7 +62,7 @@ describe("RestorePendingNotice", () => {
 describe("the shell banner", () => {
   it("shows on every screen but Settings while a restore is unfinished", () => {
     for (const path of ["/", "/plan", "/runs"]) {
-      expect(render(createElement(AppShell, { restore, children: null }), path), path).toContain("A restore didn&#x27;t finish.");
+      expect(render(createElement(AppShell, { restore, children: null }), path), path).toContain("A restore wasn&#x27;t finished.");
     }
     expect(render(createElement(AppShell, { restore, children: null }), "/settings")).not.toContain("A restore didn");
     expect(render(createElement(AppShell, { restore: null, children: null }), "/plan")).not.toContain("A restore didn");

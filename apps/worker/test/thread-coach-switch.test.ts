@@ -159,7 +159,7 @@ describe("the thread coach off (production)", () => {
     expect(body.coachThinking).toBe(false);
     expect(await triggerRows()).toEqual([]);
     expect(body.pendingProposals.map((p) => p.id)).toEqual(["p-live"]);
-    expect(body.messages.some((m) => m.role === "receipt" && m.body.includes("Expired"))).toBe(true);
+    expect(body.messages.some((m) => m.role === "receipt" && m.body.includes("Out of date — its moment is past"))).toBe(true);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 

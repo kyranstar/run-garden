@@ -251,7 +251,8 @@ describe("through the coach's change_plan, and its approve", () => {
     // The next two (fix round 2), and every placed session it takes off: Friday's, and next week's two.
     expect(op.lines).toEqual(["Days Mon · Fri → Mon", "Every week → Every 2 weeks", "Next TRE Mon 5 Oct, then Mon 19 Oct", "Taken off: Fri 9 Oct · Mon 12 Oct · Fri 16 Oct"]);
     expect(op.summary).toBe("Mon · every 2 weeks · 18:15 · Ending: Continue");
-    expect((res.data as { lines: string[] }).lines).toEqual(op.lines);
+    // The model's copy of the lines is marked: they hold a race's name, the athlete's words (R1.7 review, MINOR 2).
+    expect((res.data as { lines: unknown[] }).lines).toEqual(op.lines.map((text) => ({ untrusted: true, text })));
     // Nothing is written until the athlete approves.
     expect(await live(p)).toEqual([MON, day(0, 4), day(1, 0), day(1, 4)]);
   });

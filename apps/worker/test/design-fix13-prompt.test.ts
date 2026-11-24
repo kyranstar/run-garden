@@ -163,7 +163,8 @@ describe("compact (the cached prefix grew 3k tokens since the pre-live audit)", 
     // ≥ 100 tokens headroom.
     // REBASED 2026-11-06 (audit fixes, safety, on fix-evidence's main): a sore area among the hard rules and the fatal ones, record_answer a safety step, the designer's sore-area line, the first exposure's cap a cost when insisted (S1, S5) — measured 7,387; ≥ 100 tokens headroom.
     // REBASED 2026-11-06 (the merge of plans with a purpose and the safety audit; nothing new is said): shared 29,946 — measured 7,486.5; ≥ 100 tokens headroom.
-    expect(SHARED_PROMPT.length / 4).toBeLessThanOrEqual(7590);
+    // REBASED R1.8 (the owner's copy rule in Tone, every role reads it): measured 7,627.5, as design-prompt.test.ts.
+    expect(SHARED_PROMPT.length / 4).toBeLessThanOrEqual(7710);
     // The main coach's block, REBASED 2026-10-18 for the decision guidance (a run's length on the watch, plan_set or
     // propose_plan, a plan's timed sessions, a programme's settings) — measured 1,488 — and 2026-10-19 for the owner's
     // voice (the coach's last words) — measured 1,634; REBASED 2026-10-25 (saved-posts fix wave: pin_moves among the

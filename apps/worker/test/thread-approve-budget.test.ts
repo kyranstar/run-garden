@@ -267,7 +267,7 @@ describe("the Plan's Retire answers within 45 a request, `remaining` until the p
     expect(plan!.status).toBe("retired");
     const live = (await db.select().from(schema.plannedWorkouts).where(eq(schema.plannedWorkouts.planId, planId))).filter((w) => !w.archivedAt);
     expect(live).toEqual([]);
-    const receipts = (await db.select().from(schema.coachMessages).where(eq(schema.coachMessages.userId, userId))).filter((m) => m.body.startsWith("Plan retired"));
+    const receipts = (await db.select().from(schema.coachMessages).where(eq(schema.coachMessages.userId, userId))).filter((m) => m.body.startsWith("Retired the plan"));
     expect(receipts).toHaveLength(1);
   });
 

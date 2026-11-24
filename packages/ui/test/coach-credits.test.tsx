@@ -177,7 +177,7 @@ describe("Settings → Coach & AI: the automatic reads paused (audit C1)", () =>
     host?.remove();
     settingsWorker({ spentDollars: 20.1, cutoff: true, autoReadsPaused: true });
     mount(createElement(CoachAiSection, { prefs: DEFAULT_USER_PREFERENCES }));
-    await until(() => text().includes("paused until the week clears"), "the cutoff's line");
+    await until(() => text().includes("paused until next week"), "the cutoff's line");
     expect(text()).not.toContain(AUTO_READS_PAUSED_LINE);
   });
 });

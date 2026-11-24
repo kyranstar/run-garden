@@ -454,7 +454,7 @@ describe("coach routes", () => {
     expect(gone.status).toBe(404);
     const after = await db.select().from(schema.coachMessages).where(eq(schema.coachMessages.userId, userId));
     expect(after.length).toBe(before.length);
-    expect(after.some((m) => m.body.includes("Plan retired"))).toBe(false);
+    expect(after.some((m) => m.body.includes("Retired the plan"))).toBe(false);
   });
 });
 

@@ -310,7 +310,7 @@ describe("the approve: declared from the card, applied when the rule finds it ag
     const before = await rowOf("cw-t-1");
     const res = await invoke(`/api/coach/proposals/${id}/approve`);
     // Its own cause, the words as they were (review-L minor 5).
-    expect(res.json.refused).toEqual([{ opId: planAdjustId("cw-t-1"), error: "changed_since_suggested", why: "A session it re-times has changed since it was suggested, so it is as it was." }]);
+    expect(res.json.refused).toEqual([{ opId: planAdjustId("cw-t-1"), error: "changed_since_suggested", why: "A session it re-times was changed since it was suggested, so it was left as it was." }]);
     expect(await rowOf("cw-t-1")).toEqual(before);
     expect(await db.select().from(corosWriteJobs).where(eq(corosWriteJobs.kind, "coach_update_workout"))).toEqual([]);
   });
