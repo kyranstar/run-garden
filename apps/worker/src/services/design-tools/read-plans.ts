@@ -138,6 +138,16 @@ const nextSql = (userId: string, planId: SQL, from: string) => sql`(select json_
         and ${pw.completionState} = 'scheduled' and ${pw.effectiveDate} >= ${from}
       order by ${pw.effectiveDate}, ${pw.effectiveTime}, ${pw.id} limit ${NEXT_SESSIONS + 5}) n)`;
 
+/**
+ * The dates a course's sessions sit on, done or still to come (R1.7 review, MINOR 1): every row of the plan not archived,
+ * scheduled or completed, from a day before the UTC day to the end of the held-back scan — so read_plans' heldBack never
+ * names a date that holds one (a session done today, a course paused after it; one moved past the first few next). A
+ * scalar subselect: the read stays one statement.
+ */
+const sessionDatesSql = (userId: string, planId: SQL, from: string) => sql`(select json_group_array(s.d) from (
+      select distinct ${pw.effectiveDate} as d from ${pw} where ${pw.userId} = ${userId} and ${pw.planId} = ${planId} and ${pw.archivedAt} is null
+        and ${pw.completionState} in ('scheduled', 'completed') and ${pw.effectiveDate} >= ${from} and ${pw.effectiveDate} <= ${addDays(from, HELD_BACK_DAYS + 2)}) s)`;
+
 /** A plan's registry row as one JSON object (or null when there is none), found by `where` (a condition on `programs`
  * aliased `pr`): what the plan is for and how it ends. A scalar subselect, so the read stays one statement. */
 const planSql = (userId: string, where: SQL) => sql`json((select json_object('id', pr.id, 'kind', pr.kind, 'purpose', pr.purpose, 'brief', pr.brief,
@@ -161,6 +171,8 @@ interface Row {
   config?: unknown;
   weeks?: unknown;
   next?: unknown;
+  /** A course's: the dates its sessions sit on, done or to come (`sessionDatesSql`). */
+  sessionDates?: unknown;
 }
 
 const KIND_WORDS = { block: "coach block", programme: "programme", course: "course", watch: "watch plan", studio: "Studio plan" } as const;
@@ -321,8 +333,9 @@ function planOf(r: Row, today: string, room: Room, caring: readonly Caring[], li
       };
       const raceDate = race.prefs.raceDate;
       if (race.near && raceDate) out.raceQuiet = quiet === null ? "none" : { from: addDays(raceDate, -quiet), to: raceDate };
-      // The dates of its rhythm a rule holds back, but one a session stays on (its next ones, as read).
-      const kept = new Set((parsedArray(r.next) as Array<{ date?: unknown }>).flatMap((n) => (typeof n.date === "string" ? [n.date] : [])));
+      // The dates of its rhythm a rule holds back, but one a session sits on: every live or done session of the plan (R1.7
+      // review, MINOR 1), not only its next few.
+      const kept = new Set((parsedArray(r.sessionDates) as unknown[]).filter((d): d is string => typeof d === "string"));
       const held = rhythmHeldBack(c.data, { today, pausedUntil: fields.pausedUntil, prefs: race.prefs, kept });
       if (held.length > 0) {
         const told = heldBackForModel(r.name, held, { pausedUntil: fields.pausedUntil, quietDays: quiet, raceName: race.name }).heldBack;
@@ -423,7 +436,8 @@ export const readPlans: DesignTool = {
           'discipline', (select group_concat(value, ', ') from json_each(case when json_valid(g.disciplines) then g.disciplines else '[]' end)),
           'start', g.start_date, 'end', g.end_date, 'race', g.race_date, 'config', g.config,
           'plan', ${planSql(ctx.userId, sql`pr.id = g.id`)},
-          'next', json(${nextSql(ctx.userId, sql`g.id`, from)}))) from (
+          'next', json(${nextSql(ctx.userId, sql`g.id`, from)}),
+          'sessionDates', json(${sessionDatesSql(ctx.userId, sql`g.id`, from)}))) from (
           select * from ${programs} where ${programs.userId} = ${ctx.userId} and ${programs.kind} = 'course' and ${programs.status} = 'active' and ${programs.archivedAt} is null
           order by ${programs.createdAt} desc, ${programs.id} limit ${PLANS_MAX}) g)`,
       watch: sql`(select json_group_array(json_object('kind', 'watch', 'id', t.id, 'name', t.name, 'status', t.status, 'discipline', 'run',
