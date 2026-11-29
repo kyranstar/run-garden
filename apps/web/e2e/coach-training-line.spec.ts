@@ -95,7 +95,7 @@ test("two abutting run blocks are one Running line: its row, its phases, Stop th
   await confirm.getByRole("button", { name: "Stop the plan" }).click();
   await expect(confirm).toHaveCount(0, { timeout: 30_000 });
   const said = sheet.getByRole("status").filter({ hasText: /^Stopped\./ });
-  await expect(said).toHaveText(`Stopped. ${n} sessions left your calendar.`, { timeout: 20_000 });
+  await expect(said).toHaveText(`Stopped. ${n} sessions were taken off your calendar.`, { timeout: 20_000 });
   await expect(said).toBeFocused();
 
   // Gone from Your plans, and Past plans as it was.
