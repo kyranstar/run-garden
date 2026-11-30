@@ -347,6 +347,16 @@ function pagesOf(content: ContentBlock[]): string[] {
   return out;
 }
 
+/** The pages a run's searches returned so far, as stored; none when the value doesn't read. */
+function pagesSeen(text: string | null): string[] {
+  try {
+    const v: unknown = JSON.parse(text ?? "[]");
+    return Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Limit what the result can carry (the spec review §3, injection): sources an https page this run's searches returned, no
  * link in its words, a prompt's links only to a site they returned. What breaks a rule is dropped, with its warning. */
 export function checkResult(result: ResearchResult, seen: readonly string[]): { result: ResearchResult; warnings: string[] } {
@@ -691,7 +701,7 @@ export async function researchStep(
     while (kept.length > 0 && kept.at(-1)!.type === "thinking" && !(kept.at(-1) as { signature?: string }).signature) kept.pop();
     content = kept;
   }
-  const seen = [...new Set([...(JSON.parse(claimed.seen ?? "[]") as string[]), ...pagesOf(content)])];
+  const seen = [...new Set([...pagesSeen(claimed.seen), ...pagesOf(content)])];
   const uses = content.filter((b): b is Extract<ContentBlock, { type: "tool_use" }> => b.type === "tool_use");
   const submitted = uses.find((b) => b.name === "submit_result");
   const read = submitted ? researchResultSchema.safeParse(submitted.input) : null;
