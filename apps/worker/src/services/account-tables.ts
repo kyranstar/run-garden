@@ -91,6 +91,7 @@ import {
   gardenVisitors,
   gardenWildlife,
   keyResults,
+  lifeosResearchRuns,
   llmUsage,
   locations,
   motivationEvidence,
@@ -250,6 +251,8 @@ const ENTRIES: ReadonlyArray<readonly [SQLiteTable, TableScope]> = [
   [importEvents, USER],
   [importBlobs, USER],
   [importCorrections, USER],
+  // LifeOS research runs (0041): the account's own, deleted with it; their content is kept at most 7 days anyway
+  [lifeosResearchRuns, USER],
 
   // children — reached only through a parent's ids
   [trainingPlanVersions, child("training_plans", "plan_id")],

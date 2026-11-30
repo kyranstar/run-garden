@@ -38,9 +38,16 @@
  * Workers Free: an alarm's wall time is 15 minutes (the model's own deadline is 10); its CPU is a Worker invocation's,
  * which the step already meets (design-cpu-bench.test.ts measures it through the alarm too); 100,000 object requests and
  * 13,000 GB-s a day. Each client read is one request to the object and one row written.
+ *
+ * A LIFEOS RESEARCH RUN (LifeOS build 2b-A, services/lifeos-research.ts) is stepped here too: its record says `kind:
+ * "lifeos_research"` (its object is named `lifeos_research:<runId>`, apart from any coach run's), its alarm runs
+ * `researchStep` in place of `runStep`, and its lease — from the create, past the run's 30-minute window — lets it run to
+ * its end with nobody watching, as a plan draft's does. Everything else here is the same for both: the claim on record,
+ * the retry's takeback, the deaths, the forgetting. A word naming another kind than the record's is refused.
  */
 import { stagingEnabled, type Env } from "../env.js";
 import { defaultRunDeps, LIVE_STATUSES, MAX_TAKEOVERS, runStep, type RunDeps, type StepOutcome } from "./coach-runs.js";
+import { defaultResearchDeps, RESEARCH_KIND, researchStep, type ResearchDeps, type ResearchStepOutcome } from "./lifeos-research.js";
 import { COACH_RUN_STEP_STALE_MINUTES } from "./cron-limits.js";
 import { makeDb, type Db } from "./db.js";
 import { designModelTimeoutMs } from "./llm-messages.js";
@@ -90,10 +97,15 @@ export interface StepperAnswer {
   refused?: boolean;
 }
 
+/** A run the object steps that isn't a coach run: LifeOS research's. */
+export type StepperKind = typeof RESEARCH_KIND;
+
 /** What the object keeps of its run (one key; one row written per word). */
 interface StepperRecord {
   runId: string;
   userId: string;
+  /** Absent: a coach run. */
+  kind?: StepperKind;
   /** The last client request (ms): the lease runs from it. */
   touchedAt: number;
   /** How long the lease holds (§2.12: by the run's scope, from the routes); absent, the old watching rule. */
@@ -120,12 +132,12 @@ export interface StepperHint {
 const KEY = "run";
 
 /** Tell `runId`'s object: one request to it, with what the route read of the run (`hint`). Throws when it can't be
- * reached or answers an error. */
-export async function tellStepper(env: Env, runId: string, userId: string, op: StepperOp, hint: StepperHint = {}): Promise<StepperAnswer> {
+ * reached or answers an error. A research run's (`kind`) object has a name of its own. */
+export async function tellStepper(env: Env, runId: string, userId: string, op: StepperOp, hint: StepperHint = {}, kind?: StepperKind): Promise<StepperAnswer> {
   const ns = env.COACH_RUN_STEPPER!;
-  const res = await ns.get(ns.idFromName(runId)).fetch(`https://coach-run-stepper/${op}`, {
+  const res = await ns.get(ns.idFromName(kind ? `${kind}:${runId}` : runId)).fetch(`https://coach-run-stepper/${op}`, {
     method: "POST",
-    body: JSON.stringify({ runId, userId, ...hint }),
+    body: JSON.stringify({ runId, userId, ...(kind ? { kind } : {}), ...hint }),
   });
   if (!res.ok) throw new Error(`coach run stepper: ${op} answered ${res.status}`);
   return (await res.json()) as StepperAnswer;
@@ -134,11 +146,18 @@ export async function tellStepper(env: Env, runId: string, userId: string, op: S
 /** Tests' seams: a scripted model, the test database, a clock. Unset in the Worker: the real ones. */
 export interface StepperOptions {
   deps?: () => RunDeps;
+  researchDeps?: () => ResearchDeps;
   db?: Db;
   clock?: () => number;
 }
 
 const isLive = (status: string): boolean => (LIVE_STATUSES as readonly string[]).includes(status);
+
+/** A research step's outcome as `settle` reads a step's: live and due at its time, or over. */
+const researchOutcome = (o: ResearchStepOutcome, runId: string): StepOutcome =>
+  o.kind !== "ok"
+    ? o
+    : { kind: "ok", result: { status: o.live ? "active" : "finished", nextDue: o.live && o.nextAt ? { runId, role: "main", at: o.nextAt } : null, events: [] } };
 
 export class CoachRunStepper implements DurableObject {
   /**
@@ -177,23 +196,24 @@ export class CoachRunStepper implements DurableObject {
   async fetch(request: Request): Promise<Response> {
     const op = new URL(request.url).pathname.slice(1);
     if (op !== "arm" && op !== "touch" && op !== "forget") return Response.json({ error: "not_found" }, { status: 404 });
-    const body = (await request.json().catch(() => null)) as { runId?: unknown; userId?: unknown; stepping?: unknown; leaseMs?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as { runId?: unknown; userId?: unknown; kind?: unknown; stepping?: unknown; leaseMs?: unknown } | null;
     if (!body || typeof body.runId !== "string" || typeof body.userId !== "string") return Response.json({ error: "bad_request" }, { status: 400 });
+    if (body.kind !== undefined && body.kind !== RESEARCH_KIND) return Response.json({ error: "bad_request" }, { status: 400 });
     const hint: StepperHint = {
       ...(typeof body.stepping === "boolean" ? { stepping: body.stepping } : {}),
       // A lease within the old rule's and a set's (the routes send `stepperLeaseMs`).
       ...(typeof body.leaseMs === "number" && Number.isFinite(body.leaseMs) ? { leaseMs: Math.min(STEPPER_LEASE_SET_MS, Math.max(STEPPER_LEASE_MS, body.leaseMs)) } : {}),
     };
-    return Response.json(await this.tell(op, body.runId, body.userId, hint));
+    return Response.json(await this.tell(op, body.runId, body.userId, hint, body.kind === RESEARCH_KIND ? RESEARCH_KIND : undefined));
   }
 
   /** A client's word: the lease stamped; a step asked for is due now (never before a due time already known); a step
    * that is due — or one that died with nothing left to retry it — is armed unless an alarm is set or at work. A run the
    * route found not stepping holds no claim (R18): a step on record is cleared and a deferred stop stepped, both now. */
-  private async tell(op: StepperOp, runId: string, userId: string, hint: StepperHint = {}): Promise<StepperAnswer> {
+  private async tell(op: StepperOp, runId: string, userId: string, hint: StepperHint = {}, kind?: StepperKind): Promise<StepperAnswer> {
     const now = this.now();
     let record = await this.load();
-    if (record && (record.runId !== runId || record.userId !== userId)) return { armed: false, working: this.working, nextAt: null, refused: true };
+    if (record && (record.runId !== runId || record.userId !== userId || record.kind !== kind)) return { armed: false, working: this.working, nextAt: null, refused: true };
     if (op === "forget") {
       // The run is over (a cancel): nothing of it is kept. A step at work finds it over and stops on its own.
       if (record) await this.forget();
@@ -202,7 +222,7 @@ export class CoachRunStepper implements DurableObject {
     if (!record) {
       // A read of a run nobody asked to step: nothing to keep.
       if (op === "touch") return { armed: false, working: false, nextAt: null };
-      record = { runId, userId, touchedAt: now, nextAt: null, step: null, deaths: 0 };
+      record = { runId, userId, ...(kind ? { kind } : {}), touchedAt: now, nextAt: null, step: null, deaths: 0 };
     }
     record.touchedAt = now;
     if (hint.leaseMs !== undefined) record.leaseMs = hint.leaseMs;
@@ -269,10 +289,12 @@ export class CoachRunStepper implements DurableObject {
       const { deferred: _d, ...rest } = record;
       await this.save({ ...rest, step, deaths });
       // Nobody watching: the dead claim is taken back, and no model is called for nobody (the sweep's own step).
-      outcome = await runStep(this.opts.db ?? makeDb(this.env.DB), this.env, record.runId, record.userId, at, (this.opts.deps ?? defaultRunDeps)(), {
-        ...(watched ? {} : { model: false }),
-        ...(dead ? { ownClaim: dead.claimAt } : {}),
-      });
+      const db = this.opts.db ?? makeDb(this.env.DB);
+      const stepOpts = { ...(watched ? {} : { model: false }), ...(dead ? { ownClaim: dead.claimAt } : {}) };
+      outcome =
+        record.kind === RESEARCH_KIND
+          ? researchOutcome(await researchStep(db, this.env, record.runId, record.userId, at, (this.opts.researchDeps ?? defaultResearchDeps)(), stepOpts), record.runId)
+          : await runStep(db, this.env, record.runId, record.userId, at, (this.opts.deps ?? defaultRunDeps)(), stepOpts);
     } catch (e) {
       // A step that threw has ended (R2): marked so, a word during the platform's retry backoff arms it at once rather
       // than at its takeback time. The record stays: the retry takes its claim back.

@@ -48,6 +48,11 @@ export interface Env {
    * (llm-messages.ts `designModelTimeoutMs`), so the e2e's takeover of a step that died waits seconds, not 11 minutes.
    * Ignored outside fixture mode; never set in wrangler.toml (pinned). Var. */
   FIXTURE_MODEL_TIMEOUT_MS?: string;
+  /** "1" lets the owner's phone ask this server to research a request (LifeOS build 2b-A; services/lifeos-research.ts): the
+   * `/api/native/research` routes answer and a run's steps go in the run stepper's alarm, so it needs the step alarm too
+   * (`researchOn`). Anything else, absent everywhere until the owner's go: every research route is a 404, a live run fails
+   * at its next step (`switch_off`) and the phone falls back to its own research. Var. */
+  LIFEOS_RESEARCH?: string;
   /** The music dock's Spotify app (2026-10-17): the owner's Client ID (public in a PKCE flow, so a var, not a secret).
    * Empty or unset, every `/api/music` route is a 404 and the dock draws nothing (routes/music.ts). Var. */
   SPOTIFY_CLIENT_ID?: string;

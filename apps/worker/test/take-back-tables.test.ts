@@ -58,8 +58,8 @@ describe("migration 0040: additive only", () => {
       "CREATE INDEX `native_device_sharing_user_idx` ON `native_device_sharing`",
     ]);
     for (const s of statements) expect(s).not.toMatch(/\b(ALTER|DROP|RENAME|DELETE|UPDATE|INSERT|REPLACE)\b/i);
-    // The export's stamp follows the newest migration.
-    expect(SCHEMA_VERSION).toBe("0040");
+    // The export's stamp follows the newest migration: 0041 since LifeOS research (lifeos-research-tables.test.ts).
+    expect(SCHEMA_VERSION >= "0040").toBe(true);
   });
 
   it("applies to a database at 0039 that holds rows, and changes none of them (a copy of the current schema)", () => {

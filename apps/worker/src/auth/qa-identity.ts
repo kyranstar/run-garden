@@ -45,6 +45,7 @@ export function qaEnv<E extends Env>(env: E): E {
     COACH_RUN_STEPPER: undefined,
     PLAN_DRAFTS: undefined,
     THREAD_COACH: undefined,
+    LIFEOS_RESEARCH: undefined,
     AI_GATEWAY_API_KEY: undefined,
     // Harmless with no key, and gone too (the review's question 4): no model URL of any kind.
     FIXTURE_MODEL_URL: undefined,
