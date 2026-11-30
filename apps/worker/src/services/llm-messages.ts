@@ -134,10 +134,15 @@ export interface MessagesUsage {
   cacheWriteTokens: number;
   /** Includes the model's thinking, billed as output. */
   outputTokens: number;
+  /** Claude's web searches the answer made (`usage.server_tool_use.web_search_requests`), when it made any. */
+  webSearches?: number;
 }
 
+/** What one web search costs, on top of its tokens: $10 per 1,000 (LifeOS 2b-A, the spec review §1.6). */
+export const WEB_SEARCH_MICROS = 10_000;
+
 /** Whole micro-dollars, rounded up. $1 per 1M tokens is 1 µ$ per token; the sum is taken in integer µ$-per-1M
- * units so 0.2 µ$ × 3 is 1 µ$, not 0.6000000000000001 → 1 by luck. */
+ * units so 0.2 µ$ × 3 is 1 µ$, not 0.6000000000000001 → 1 by luck. Each web search adds WEB_SEARCH_MICROS. */
 export function messagesCostMicros(model: string, usage: MessagesUsage): number {
   const p = MODEL_PRICES[model] ?? PRICE_CEILING;
   const perMillion = (usd: number) => Math.round(usd * 1_000_000);
@@ -146,7 +151,7 @@ export function messagesCostMicros(model: string, usage: MessagesUsage): number 
     usage.cacheReadTokens * perMillion(p.cacheRead) +
     usage.cacheWriteTokens * perMillion(p.cacheWrite) +
     usage.outputTokens * perMillion(p.output);
-  return Math.ceil(total / 1_000_000);
+  return Math.ceil(total / 1_000_000) + (usage.webSearches ?? 0) * WEB_SEARCH_MICROS;
 }
 
 // ── Wire shapes (Anthropic Messages) ────────────────────────────────────
@@ -191,7 +196,9 @@ export interface RedactedThinkingBlock {
   data: string;
 }
 /** What the model answers with. Blocks of any other type pass through verbatim (the turn must echo unchanged); the
- * designer, which sends no server tools, meets these four. */
+ * designer, which sends no server tools, meets these four. LifeOS research meets Claude's web search too: `server_tool_use`
+ * (its streamed input assembled as a tool's) and the result blocks, echoed as they came. A text block's citations are not
+ * kept (no `citations_delta` is read): echoed back they were refused (`char_location`, probed 2026-11-30). */
 export type ContentBlock = TextBlock | ToolUseBlock | ThinkingBlock | RedactedThinkingBlock;
 
 export interface ToolResultBlock {
@@ -424,7 +431,15 @@ function usageOf(raw: RawUsage, requestBody: string, content: ContentBlock[]): M
     cacheReadTokens: num(raw.cache_read_input_tokens) ?? 0,
     cacheWriteTokens: num(raw.cache_creation_input_tokens) ?? 0,
     outputTokens: num(raw.output_tokens) ?? Math.ceil(JSON.stringify(content).length / 4),
+    ...searchesOf(raw),
   };
+}
+
+/** The web searches a usage reports, as `MessagesUsage.webSearches` — nothing when none. */
+function searchesOf(raw: RawUsage): { webSearches?: number } {
+  const tool = raw.server_tool_use;
+  const n = tool && typeof tool === "object" ? num((tool as Record<string, unknown>).web_search_requests) : null;
+  return n ? { webSearches: n } : {};
 }
 
 /** An answer that began (the gateway said 200) and then failed: the reason, with what the stream had said so far. */
@@ -471,6 +486,7 @@ function cutUsage(cut: Cut, requestBody: string, elapsedMs: number, maxTokens: n
     cacheReadTokens: num(raw.cache_read_input_tokens) ?? 0,
     cacheWriteTokens: num(raw.cache_creation_input_tokens) ?? 0,
     outputTokens,
+    ...searchesOf(raw),
   };
 }
 
@@ -689,7 +705,7 @@ export async function readStream(
           case "content_block_start":
             if (i >= 0 && event.content_block) {
               blocks[i] = { ...event.content_block };
-              if (event.content_block.type === "tool_use") toolJson[i] = "";
+              if (event.content_block.type === "tool_use" || event.content_block.type === "server_tool_use") toolJson[i] = "";
             }
             break;
           case "content_block_delta": {
@@ -705,7 +721,7 @@ export async function readStream(
           case "content_block_stop": {
             const block = blocks[i];
             const json = toolJson[i];
-            if (block?.type === "tool_use" && json) {
+            if ((block?.type === "tool_use" || block?.type === "server_tool_use") && json) {
               try {
                 block.input = JSON.parse(json);
               } catch {
@@ -718,6 +734,8 @@ export async function readStream(
           case "message_delta":
             if (typeof event.delta?.stop_reason === "string") stopReason = event.delta.stop_reason as StopReason;
             for (const [k, v] of Object.entries(event.usage ?? {})) if (num(v) !== null) usage[k] = v;
+            // The searches made so far (an object, not a count): the latest report stands.
+            if (event.usage?.server_tool_use && typeof event.usage.server_tool_use === "object") usage.server_tool_use = event.usage.server_tool_use;
             if (num(event.usage?.output_tokens) !== null) outputReported = true;
             break;
           case "message_stop":
