@@ -42,7 +42,8 @@ beforeEach(async () => {
 describe("the import budget", () => {
   it("refuses a reservation that would pass the cap, and takes one that fits", async () => {
     await row(IMPORT_KINDS.extract, 4_990_000, NOW);
-    expect(await importSpend(db, userId, NOW)).toEqual({ spentMicros: 4_990_000, capMicros: IMPORT_BUDGET_MICROS });
+    // The month over every lane (LifeOS 2b-A, llm.ts LLM_MONTH_CAP) is read with it.
+    expect(await importSpend(db, userId, NOW)).toEqual({ spentMicros: 4_990_000, capMicros: IMPORT_BUDGET_MICROS, monthSpentMicros: 4_990_000, monthCapMicros: 30_000_000 });
     expect(await reserveImport(db, userId, IMPORT_KINDS.match, MODEL, 20_000, 2_000, NOW)).toEqual({ ok: false, reason: "budget_paused" });
     const ok = await reserveImport(db, userId, IMPORT_KINDS.match, MODEL, 10_000, 1_000, NOW);
     expect(ok.ok).toBe(true);

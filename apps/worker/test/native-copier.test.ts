@@ -44,7 +44,7 @@ const COPIED_BEFORE = [
   "condition_checks", "user_conditions", "locations", "exercise_prefs", "exercise_provenance",
   "workout_doc_revisions", "athlete_profiles", "objectives", "key_results", "athlete_answers",
   "workout_templates", "coach_runs", "coach_run_events", "saved_posts", "save_checks", "save_batches",
-  "personal_moves", "saved_post_moves", "saved_links", "import_events", "import_blobs", "import_corrections",
+  "personal_moves", "saved_post_moves", "saved_links", "import_events", "import_blobs", "import_corrections", "lifeos_research_runs",
   "training_plan_versions", "planned_workout_stages", "schedule_overrides", "workout_completion_matches",
   "calendar_event_links", "calendar_event_suppressions", "coros_write_attempts", "activity_laps",
   "activity_source_links", "activity_stream_summaries", "studio_plan_pushes", "coach_plan_weeks",

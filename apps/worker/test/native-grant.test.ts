@@ -52,6 +52,8 @@ const V2 = "training-v2";
 const V3 = "training-v3";
 const V4 = "training-v4";
 const V5 = "training-v5";
+/** LifeOS 2b-A: research on run-garden's server, the newest rung. */
+const V6 = "training-v6";
 const D = "2026-11-18";
 const instant = (date: string, hhmm: string) => DateTime.fromISO(`${date}T${hhmm}`, { zone: LA }).toUTC().toISO()!;
 const EXPIRES = "2026-12-10T08:00:00.000Z";
@@ -159,7 +161,7 @@ describe("a grant moves an active device to its next scope, in place", () => {
     expect([deviceRow(d.id).scope, audits()]).toEqual([V2, []]);
   });
 
-  it("the ladder is one step a grant: v1 → v2, then v2 → v3, then v3 → v4, then v4 → v5", async () => {
+  it("the ladder is one step a grant: v1 → v2, then v2 → v3, then v3 → v4, then v4 → v5, then v5 → v6", async () => {
     const d = await phone({ scope: V1 });
     expect((await grant(d.id, { scope: V3 })).json).toEqual({ error: "not_next_scope", scope: V1, next: V2 });
     expect((await grant(d.id, { scope: V2 })).json).toEqual({ ok: true, scope: V2, granted: true });
@@ -168,11 +170,14 @@ describe("a grant moves an active device to its next scope, in place", () => {
     expect((await grant(d.id, { scope: V5 })).json).toEqual({ error: "not_next_scope", scope: V3, next: V4 });
     expect((await grant(d.id, { scope: V4 })).json).toEqual({ ok: true, scope: V4, granted: true });
     expect((await grant(d.id, { scope: V5 })).json).toEqual({ ok: true, scope: V5, granted: true });
-    expect(audits().map((a) => [a.detail.from, a.detail.to])).toEqual([[V1, V2], [V2, V3], [V3, V4], [V4, V5]]);
-    // At the top there is no next: v5 asking v5 is the idempotent answer, never a refusal.
+    // v5 asking v5 is the idempotent answer, never a refusal; v5 asking v4 is refused: a grant never moves a phone down.
     expect((await grant(d.id, { scope: V5 })).json).toEqual({ ok: true, scope: V5, granted: false });
-    // And v5 asking v4 is refused: a grant never moves a phone down.
-    expect((await grant(d.id, { scope: V4 })).json).toEqual({ error: "not_next_scope", scope: V5, next: null });
+    expect((await grant(d.id, { scope: V4 })).json).toEqual({ error: "not_next_scope", scope: V5, next: V6 });
+    expect((await grant(d.id, { scope: V6 })).json).toEqual({ ok: true, scope: V6, granted: true });
+    expect(audits().map((a) => [a.detail.from, a.detail.to])).toEqual([[V1, V2], [V2, V3], [V3, V4], [V4, V5], [V5, V6]]);
+    // At the top there is no next: v6 asking v6 is the idempotent answer, and v6 asking v5 is refused.
+    expect((await grant(d.id, { scope: V6 })).json).toEqual({ ok: true, scope: V6, granted: false });
+    expect((await grant(d.id, { scope: V5 })).json).toEqual({ error: "not_next_scope", scope: V6, next: null });
   });
 
   it("the laptop's list says each device's scope and the grant it can offer (none while pending, none at the top)", async () => {
@@ -181,6 +186,7 @@ describe("a grant moves an active device to its next scope, in place", () => {
     await phone({ scope: V3, label: "New phone" });
     await phone({ scope: V4, label: "Newer phone" });
     await phone({ scope: V5, label: "Newest phone" });
+    await phone({ scope: V6, label: "Top phone" });
     await phone({ scope: V2, label: "Pending phone", state: "pending", confirmedAt: null });
     await phone({ scope: "training-v0", label: "Odd phone" });
     const listed = (await w.call("GET", "/api/native/devices")).json.devices as Array<{ label: string; scope: string; nextScope: string | null }>;
@@ -189,23 +195,24 @@ describe("a grant moves an active device to its next scope, in place", () => {
       "Running phone": [V2, V3],
       "New phone": [V3, V4],
       "Newer phone": [V4, V5],
-      "Newest phone": [V5, null],
+      "Newest phone": [V5, V6],
+      "Top phone": [V6, null],
       "Pending phone": [V2, null],
       "Odd phone": ["training-v0", null],
     });
   });
 
-  it("a new pairing's code says what a phone paired now can do: the mint answers the scope a redeem writes (the newest, v5)", async () => {
+  it("a new pairing's code says what a phone paired now can do: the mint answers the scope a redeem writes (the newest, v6)", async () => {
     const minted = await w.call("POST", "/api/native/pairings", { body: {} });
-    expect([minted.status, minted.json.scope]).toEqual([200, V5]);
+    expect([minted.status, minted.json.scope]).toEqual([200, V6]);
     const paired = await w.call("POST", "/api/native/pair", { body: { code: minted.json.code, label: "Fresh phone" }, cookie: false });
     expect(paired.status, paired.text).toBe(200);
-    expect(q(`select scope from native_devices where label = 'Fresh phone'`)).toEqual([{ scope: V5 }]);
+    expect(q(`select scope from native_devices where label = 'Fresh phone'`)).toEqual([{ scope: V6 }]);
     // Nothing to grant it at the top; the laptop can step it down in place.
     const id = q(`select id from native_devices where label = 'Fresh phone'`)[0].id as string;
     expect((await w.call("POST", `/api/native/devices/${id}/confirm`, { body: { check: paired.json.check } })).status).toBe(200);
     const listed = (await w.call("GET", "/api/native/devices")).json.devices.find((d: { id: string }) => d.id === id);
-    expect([listed.scope, listed.nextScope, listed.previousScope]).toEqual([V5, null, V4]);
+    expect([listed.scope, listed.nextScope, listed.previousScope]).toEqual([V6, null, V5]);
   });
 });
 
