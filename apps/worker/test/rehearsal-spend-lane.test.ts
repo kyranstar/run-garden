@@ -82,7 +82,8 @@ describe("the athlete's week and the rehearsal lane are counted apart", () => {
     await prodWeek();
     expect((await llmBudgetStatus(db, userId)).spentMicros).toBe(6_400_000);
     // `sharesDay` (R1.5): switch A never on for this account.
-    expect(await devBudgetStatus(db, userId)).toEqual({ spentMicros: 11_790_000, capMicros: DEV_BUDGET.capMicros, over: false, sharesDay: false });
+    // The month over every lane (LifeOS 2b-A, llm.ts LLM_MONTH_CAP) is read with it: the athlete's $6.40 and the lane's $11.79.
+    expect(await devBudgetStatus(db, userId)).toEqual({ spentMicros: 11_790_000, capMicros: DEV_BUDGET.capMicros, over: false, sharesDay: false, monthSpentMicros: 18_190_000, monthCapMicros: 30_000_000 });
     expect(DEV_BUDGET.capMicros).toBe(15_000_000);
   });
 

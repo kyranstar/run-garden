@@ -39,12 +39,30 @@ export const LLM_BUDGET = {
   absoluteMaxMicros: 25_000_000, // never exceeded
 };
 
+/**
+ * ONE MONTHLY CAP OVER EVERY LANE (LifeOS build 2b-A; the owner's decision 8: one budget counted in two places, the LifeOS
+ * worker's monthly cap the other). The account's model spend in a UTC calendar month — the athlete's, the rehearsal lane's,
+ * the import's and LifeOS research, all of it — stops here; each lane's own rolling cutoff stays inside it. Read in the same
+ * statement as the lane's week (`weekSpentMicros`, `importSpend`): a call is made only when its worst case fits both.
+ */
+export const LLM_MONTH_CAP = { capMicros: 30_000_000 };
+
+/** The first instant of `now`'s UTC calendar month. */
+export const monthStartIso = (now: Date): string => `${now.toISOString().slice(0, 7)}-01T00:00:00.000Z`;
+
+/** LifeOS research's calls (services/lifeos-research.ts): the athlete's own lane, so the week counts them too. */
+export const LIFEOS_RESEARCH_USAGE_KIND = "lifeos_research";
+
 export interface LlmBudgetStatus {
   spentMicros: number;
   warn: boolean;
+  /** The week's cutoff, or the month's cap, reached. */
   cutoff: boolean;
   /** Switch A has been on for the account (device-sharing.ts `sharesDaySql`): its coach calls are Anthropic's only. */
   sharesDay: boolean;
+  /** Every lane's spend this UTC month, and its cap (`LLM_MONTH_CAP`). */
+  monthSpentMicros: number;
+  monthCapMicros: number;
 }
 
 /** The voice workshop's replay calls' kind in `llm_usage` (coach-replay.ts). */
@@ -111,50 +129,67 @@ export const REPLAY_RESERVATION_STALE_MINUTES = 15;
 export function weekCostSql(now: Date): SQL {
   const stale = new Date(now.getTime() - REPLAY_RESERVATION_STALE_MINUTES * 60_000).toISOString();
   const mark = sql`instr(${llmUsage.requestFingerprint}, ${RESERVATION_MARK})`;
-  return sql`(CASE WHEN (${llmUsage.kind} = ${REPLAY_USAGE_KIND} OR ${importUsageSql()}) AND ${mark} > 0 AND ${llmUsage.createdAt} < ${stale}
+  return sql`(CASE WHEN (${llmUsage.kind} = ${REPLAY_USAGE_KIND} OR ${llmUsage.kind} = ${LIFEOS_RESEARCH_USAGE_KIND} OR ${importUsageSql()}) AND ${mark} > 0 AND ${llmUsage.createdAt} < ${stale}
     THEN CAST(substr(${llmUsage.requestFingerprint}, ${mark} + ${RESERVATION_MARK.length}) AS INTEGER)
     ELSE ${llmUsage.costMicros} END)`;
 }
 
+/** The account's spend this UTC month over every lane (`LLM_MONTH_CAP`), as a scalar subquery for a lane's one statement. */
+export function monthSpentSql(userId: string, now: Date): SQL {
+  return sql`(SELECT coalesce(sum(${weekCostSql(now)}), 0) FROM ${llmUsage} WHERE ${llmUsage.userId} = ${userId} AND ${llmUsage.createdAt} >= ${monthStartIso(now)})`;
+}
+
 /**
- * The rolling week's spend of one lane — the athlete's, or the rehearsal lane's (`DEV_BUDGET`) — and whether switch A has
- * ever been on for the account (R1.5, device-sharing.ts `sharesDaySql`), which every coach model call reads here before it
- * is sent. ONE statement.
+ * The rolling week's spend of one lane — the athlete's, or the rehearsal lane's (`DEV_BUDGET`) — the month's over every lane,
+ * and whether switch A has ever been on for the account (R1.5, device-sharing.ts `sharesDaySql`), which every coach model
+ * call reads here before it is sent. ONE statement.
  */
-async function weekSpentMicros(db: Db, userId: string, dev: boolean): Promise<{ spentMicros: number; sharesDay: boolean }> {
+async function weekSpentMicros(db: Db, userId: string, dev: boolean): Promise<{ spentMicros: number; sharesDay: boolean; monthSpentMicros: number }> {
   const now = new Date(Date.now());
   const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
   const lane = dev ? devUsageSql() : ownerUsageSql();
   const [row] = await db
-    .select({ spent: sql<number | null>`sum(${weekCostSql(now)})`, sharesDay: sql<number>`${sharesDaySql(userId)}` })
+    .select({ spent: sql<number | null>`sum(${weekCostSql(now)})`, sharesDay: sql<number>`${sharesDaySql(userId)}`, month: sql<number | null>`${monthSpentSql(userId, now)}` })
     .from(llmUsage)
     .where(and(eq(llmUsage.userId, userId), gte(llmUsage.createdAt, since), lane));
-  return { spentMicros: Math.round(Number(row?.spent ?? 0)), sharesDay: Number(row?.sharesDay ?? 0) === 1 };
+  return { spentMicros: Math.round(Number(row?.spent ?? 0)), sharesDay: Number(row?.sharesDay ?? 0) === 1, monthSpentMicros: Math.round(Number(row?.month ?? 0)) };
 }
 
-/** The athlete's week: every call but the rehearsal lane's. */
+/** The athlete's week: every call but the rehearsal lane's and the import's; cut off at the week's cutoff or the month's cap. */
 export async function llmBudgetStatus(db: Db, userId: string): Promise<LlmBudgetStatus> {
-  const { spentMicros, sharesDay } = await weekSpentMicros(db, userId, false);
+  const { spentMicros, sharesDay, monthSpentMicros } = await weekSpentMicros(db, userId, false);
   return {
     spentMicros,
     warn: spentMicros >= LLM_BUDGET.warnMicros,
-    cutoff: spentMicros >= LLM_BUDGET.cutoffMicros,
+    cutoff: spentMicros >= LLM_BUDGET.cutoffMicros || monthSpentMicros >= LLM_MONTH_CAP.capMicros,
     sharesDay,
+    monthSpentMicros,
+    monthCapMicros: LLM_MONTH_CAP.capMicros,
   };
 }
 
 export interface DevBudgetStatus {
   spentMicros: number;
   capMicros: number;
+  /** The lane's week, or the month over every lane, spent. */
   over: boolean;
   /** As `LlmBudgetStatus.sharesDay`: a rehearsal's and a replay's calls are the account's coach too. */
   sharesDay: boolean;
+  monthSpentMicros: number;
+  monthCapMicros: number;
 }
 
-/** The rehearsal lane's week: rehearsals' and replays' calls, against `DEV_BUDGET`. ONE statement. */
+/** The rehearsal lane's week: rehearsals' and replays' calls, against `DEV_BUDGET`, and the month's cap. ONE statement. */
 export async function devBudgetStatus(db: Db, userId: string): Promise<DevBudgetStatus> {
-  const { spentMicros, sharesDay } = await weekSpentMicros(db, userId, true);
-  return { spentMicros, capMicros: DEV_BUDGET.capMicros, over: spentMicros >= DEV_BUDGET.capMicros, sharesDay };
+  const { spentMicros, sharesDay, monthSpentMicros } = await weekSpentMicros(db, userId, true);
+  return {
+    spentMicros,
+    capMicros: DEV_BUDGET.capMicros,
+    over: spentMicros >= DEV_BUDGET.capMicros || monthSpentMicros >= LLM_MONTH_CAP.capMicros,
+    sharesDay,
+    monthSpentMicros,
+    monthCapMicros: LLM_MONTH_CAP.capMicros,
+  };
 }
 
 type Units = UserPreferences["units"];

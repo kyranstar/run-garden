@@ -74,7 +74,7 @@ export function statusWord(run: Pick<CoachRunDto, "status" | "error" | "scope">,
       return "expired";
     case "stopped_cap":
     case "failed":
-      return run.error === "run_ceiling" || run.error === "weekly_cap" ? "ran out of budget" : "stopped";
+      return run.error === "run_ceiling" || run.error === "weekly_cap" || run.error === "monthly_cap" ? "ran out of budget" : "stopped";
     default:
       // A status a newer server sends: its own words, plainly ("thinking_hard" → "thinking hard").
       return String(run.status ?? "").replace(/[_-]+/g, " ").trim().toLowerCase() || "working";
@@ -812,6 +812,8 @@ function failureWords(run: Pick<CoachRunDto, "status" | "error">): Failure | nul
       return { what: "The AI account is out of credits.", next: "The coach can design again once credits are added.", credits: true };
     case "weekly_cap":
       return { what: "This week's AI budget is used up.", next: "The coach can design again next week.", credits: false };
+    case "monthly_cap":
+      return { what: "This month's AI budget is used up.", next: "The coach can design again next month.", credits: false };
     case "run_ceiling":
       return { what: "The coach stopped this design at its spending limit.", next: "Start a new one when you're ready.", credits: false };
     case "step_cap":

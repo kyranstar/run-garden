@@ -12,7 +12,7 @@
  *
  * The model is a stub: no key, no network. Synthetic data only.
  */
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { schema } from "@rg/database";
 import { newId } from "@rg/domain";
@@ -36,7 +36,7 @@ import { buildDesignContext, designContextBuilder } from "../src/services/design
 import { REVIEW_DIMENSIONS } from "../src/services/design-prompt.js";
 import { allTools } from "../src/services/design-tools/index.js";
 import { designProposalId } from "../src/services/design-tools/propose.js";
-import { DEV_BUDGET, devBudgetStatus, LLM_BUDGET, llmBudgetStatus, REHEARSAL_USAGE_PREFIX, REPLAY_RESERVATION_STALE_MINUTES } from "../src/services/llm.js";
+import { DEV_BUDGET, devBudgetStatus, LLM_BUDGET, LLM_MONTH_CAP, llmBudgetStatus, REHEARSAL_USAGE_PREFIX, REPLAY_RESERVATION_STALE_MINUTES } from "../src/services/llm.js";
 import { callMessages, DESIGN_MODEL_TIMEOUT_MS, messagesCostMicros, sendMessagesBody, type ContentBlock, type MessagesOk, type MessagesResult } from "../src/services/llm-messages.js";
 import { NOW, seedRichAthlete, TODAY } from "./design-read-fixture.js";
 import { calmDoc } from "./doc-workout-fixture.js";
@@ -783,6 +783,11 @@ describe("a replay's reservations", () => {
   });
 
   it(`an orphaned replay never blocks the live coach — its step, nor a new ask — and stops blocking the next replay once ${REPLAY_RESERVATION_STALE_MINUTES} minutes have passed`, async () => {
+    // Both lanes near their own caps hold more than the month's cap over every lane (LifeOS 2b-A, llm.ts LLM_MONTH_CAP), which
+    // would stop all three: this is about the lanes, so the month is set out of the way here.
+    const monthCap = LLM_MONTH_CAP.capMicros;
+    LLM_MONTH_CAP.capMicros = 100_000_000;
+    onTestFinished(() => void (LLM_MONTH_CAP.capMicros = monthCap));
     const orphans = (at: string) => Array.from({ length: 7 }, () => reservation({ costMicros: 380_000, est: 20_000, at })); // $2.66 at worst
     const spent = { id: newId(), userId, kind: "design_main", model: "m", inputTokens: 1, outputTokens: 1, costMicros: LLM_BUDGET.cutoffMicros - 2_150_000, createdAt: minutesAgo(60) };
     const rehearsed = { id: newId(), userId, kind: `${REHEARSAL_USAGE_PREFIX}design_main`, model: "m", inputTokens: 1, outputTokens: 1, costMicros: DEV_BUDGET.capMicros - 2_150_000, createdAt: minutesAgo(60) };

@@ -38,7 +38,7 @@ import {
   type KeyLine,
   type SetEstimate,
 } from "./design-orchestrate.js";
-import { DEV_BUDGET, devBudgetStatus, devUsageSql, LLM_BUDGET, llmBudgetStatus, ownerUsageSql, REHEARSAL_USAGE_PREFIX, weekCostSql } from "./llm.js";
+import { DEV_BUDGET, devBudgetStatus, devUsageSql, LLM_BUDGET, LLM_MONTH_CAP, llmBudgetStatus, monthSpentSql, ownerUsageSql, REHEARSAL_USAGE_PREFIX, weekCostSql } from "./llm.js";
 import { utf8Bytes } from "./utf8.js";
 import {
   callMessages,
@@ -273,14 +273,15 @@ const USAGE_KIND: Readonly<Record<ToolRole, string>> = {
 export const usageKindOf = (role: ToolRole, rehearsal: boolean | undefined): string => `${rehearsal ? REHEARSAL_USAGE_PREFIX : ""}${USAGE_KIND[role]}`;
 
 /** What a run's lane may spend in the rolling week, and what it has: the athlete's (the cutoff) or a rehearsal's (the
- * rehearsal lane's cap: rehearsals and replays together). ONE statement. */
-async function laneWeek(db: Db, userId: string, rehearsal: boolean): Promise<{ spentMicros: number; cutoffMicros: number; sharesDay: boolean }> {
-  if (rehearsal) {
-    const dev = await devBudgetStatus(db, userId);
-    return { spentMicros: dev.spentMicros, cutoffMicros: dev.capMicros, sharesDay: dev.sharesDay };
+ * rehearsal lane's cap: rehearsals and replays together) — or, when it has less room, the month's over every lane
+ * (`monthly`: llm.ts `LLM_MONTH_CAP`). ONE statement. */
+async function laneWeek(db: Db, userId: string, rehearsal: boolean): Promise<{ spentMicros: number; cutoffMicros: number; sharesDay: boolean; monthly: boolean }> {
+  const lane = rehearsal ? await devBudgetStatus(db, userId) : await llmBudgetStatus(db, userId);
+  const cutoffMicros = rehearsal ? DEV_BUDGET.capMicros : LLM_BUDGET.cutoffMicros;
+  if (lane.monthCapMicros - lane.monthSpentMicros < cutoffMicros - lane.spentMicros) {
+    return { spentMicros: lane.monthSpentMicros, cutoffMicros: lane.monthCapMicros, sharesDay: lane.sharesDay, monthly: true };
   }
-  const athlete = await llmBudgetStatus(db, userId);
-  return { spentMicros: athlete.spentMicros, cutoffMicros: LLM_BUDGET.cutoffMicros, sharesDay: athlete.sharesDay };
+  return { spentMicros: lane.spentMicros, cutoffMicros, sharesDay: lane.sharesDay, monthly: false };
 }
 
 // ── The budget ──────────────────────────────────────────────────────────
@@ -1374,6 +1375,7 @@ async function weekCanPay(
   const lane = rehearsal ? devUsageSql() : ownerUsageSql();
   const [row] = (await db.all(sql`
     SELECT (SELECT coalesce(sum(${weekCostSql(now)}), 0) FROM ${llmUsage} WHERE ${llmUsage.userId} = ${userId} AND ${llmUsage.createdAt} >= ${since} AND ${lane}) AS spent,
+      ${monthSpentSql(userId, now)} AS month,
       (SELECT json_group_array(c) FROM (
         SELECT ${tree} AS c FROM coach_runs m
         WHERE m.user_id = ${userId} AND m.parent_id IS NULL AND m.created_at >= ${measuredSince}
@@ -1381,8 +1383,9 @@ async function weekCanPay(
           AND json_valid(m.scope) AND ${kindOf} = ${set ? "set" : "single"}
           AND coalesce(CASE WHEN json_valid(m.state) THEN json_extract(m.state, '$.settings.rehearsal') END, 0) = ${rehearsal ? 1 : 0}
         ORDER BY m.created_at DESC LIMIT ${START_MEDIAN_RUNS})) AS costs
-  `)) as Array<{ spent: number | null; costs: string | null }>;
+  `)) as Array<{ spent: number | null; month: number | null; costs: string | null }>;
   const spentMicros = Math.round(Number(row?.spent ?? 0));
+  const monthSpentMicros = Math.round(Number(row?.month ?? 0));
   const costs = numbersOf(row?.costs ?? null)
     .map((usd) => Math.round(usd * 1_000_000))
     .sort((a, b) => a - b);
@@ -1391,6 +1394,10 @@ async function weekCanPay(
   const mid = costs.length >> 1;
   const need = costs.length < START_MEDIAN_MIN ? estimate : costs.length % 2 === 1 ? costs[mid]! : Math.round((costs[mid - 1]! + costs[mid]!) / 2);
   const cutoffMicros = rehearsal ? DEV_BUDGET.capMicros : LLM_BUDGET.cutoffMicros;
+  // The month over every lane (llm.ts `LLM_MONTH_CAP`) when it has less room than the lane's week.
+  if (LLM_MONTH_CAP.capMicros - monthSpentMicros < cutoffMicros - spentMicros) {
+    return { ok: monthSpentMicros + need <= LLM_MONTH_CAP.capMicros, spentMicros: monthSpentMicros, cutoffMicros: LLM_MONTH_CAP.capMicros };
+  }
   return { ok: spentMicros + need <= cutoffMicros, spentMicros, cutoffMicros };
 }
 
@@ -2330,6 +2337,7 @@ const usd = (micros: number): string => `$${(micros / 1_000_000).toFixed(2)}`;
 export const LINES = {
   context: "Read your request and today's plan.",
   weeklyCap: "The weekly AI budget is used up — the coach stopped here.",
+  monthlyCap: "This month's AI budget is used up — the coach stopped here.",
   stepCap: "The coach stopped this design at its step limit.",
   stateCap: "This design was too long to continue, so the coach stopped.",
   outOfCredits: "The AI account is out of credits — the coach stopped here.",
@@ -2405,6 +2413,7 @@ function windowIsADay(settings: Pick<RunSettings, "window" | "setCeilingMicros" 
 /** A stop's own line, by its reason (`CoachRunDto.error`): what the loop wrote when it stopped. */
 const STOP_LINES: Readonly<Record<string, string>> = {
   weekly_cap: LINES.weeklyCap,
+  monthly_cap: LINES.monthlyCap,
   step_cap: LINES.stepCap,
   state_cap: LINES.stateCap,
   [OUT_OF_CREDITS_REASON]: LINES.outOfCredits,
@@ -2733,7 +2742,7 @@ const DESIGN_STOP_LINES = new Set<string>([
  * the design stopped becomes "The review couldn't finish: <why>." — its draft goes back to its designer, who goes on.
  */
 function reviewerLines(due: RunNode, end: StepEnd): NewEvent[] {
-  const ownLine = ["run_ceiling", "weekly_cap", OUT_OF_CREDITS_REASON, "no_key", "review_unreadable", "step_cap"];
+  const ownLine = ["run_ceiling", "weekly_cap", "monthly_cap", OUT_OF_CREDITS_REASON, "no_key", "review_unreadable", "step_cap"];
   if (due.role !== "reviewer" || isLive(end.status) || end.status === "finished" || ownLine.includes(end.error ?? "")) return end.events;
   return end.events.map((e) => (DESIGN_STOP_LINES.has(e.summary) ? { ...e, summary: `The coach couldn't finish the review: ${unavailableWhy(end.error)}.` } : e));
 }
@@ -2744,7 +2753,7 @@ function reviewerLines(due: RunNode, end: StepEnd): NewEvent[] {
  * that the rest of the set goes on (design-orchestrate.ts `designerStopLine`).
  */
 function designerLines(due: RunNode, end: StepEnd, events: NewEvent[]): NewEvent[] {
-  const ownLine = ["run_ceiling", "weekly_cap", OUT_OF_CREDITS_REASON, "no_key"];
+  const ownLine = ["run_ceiling", "weekly_cap", "monthly_cap", OUT_OF_CREDITS_REASON, "no_key"];
   if (due.role !== "designer" || isLive(end.status) || end.status === "finished" || ownLine.includes(end.error ?? "")) return events;
   return events.map((e) => (DESIGN_STOP_LINES.has(e.summary) ? { ...e, summary: designerStopLine(end.error) } : e));
 }
@@ -2991,7 +3000,9 @@ async function modelStep(s: StepCtx): Promise<Advance> {
   // a run may pass its own by one call's cost (its last): the week's is the account's guard rail, and is never passed.
   // A rehearsal's week is the rehearsal lane's, against its own cap (audit C1): never the athlete's, nor theirs it.
   const week = await laneWeek(db, userId, settings.rehearsal === true);
-  if (week.spentMicros + worstMicros > week.cutoffMicros) return end({ ...stop(state, "stopped_cap", "weekly_cap", LINES.weeklyCap), stopTree: true });
+  if (week.spentMicros + worstMicros > week.cutoffMicros) {
+    return end({ ...stop(state, "stopped_cap", week.monthly ? "monthly_cap" : "weekly_cap", week.monthly ? LINES.monthlyCap : LINES.weeklyCap), stopTree: true });
+  }
   s.week = { spentMicros: week.spentMicros, worstMicros, cutoffMicros: week.cutoffMicros };
 
   // ── The newest (unsent) message: the time now if the frozen clock has drifted, the last-turn note at a cap ──

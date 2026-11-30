@@ -272,6 +272,8 @@ function stoppedWhy(d: DesignerEnd): string {
       return "the coach stopped its design at its size limit";
     case "weekly_cap":
       return "the week's AI budget was used up";
+    case "monthly_cap":
+      return "this month's AI budget was used up";
     default:
       return "the coach stopped its design";
   }

@@ -1160,6 +1160,7 @@ export async function closeUnreviewed(db: Db, userId: string, proposalId: string
 export const STOPPED_NOTES: Readonly<Record<string, string>> = {
   run_ceiling: "The coach stopped at this design's spending limit; this is what had been reviewed by then.",
   weekly_cap: "The coach stopped at the week's AI spending limit; this is what had been reviewed by then.",
+  monthly_cap: "The coach stopped at this month's AI spending limit; this is what had been reviewed by then.",
   step_cap: "The coach stopped at its step limit; this is what had been reviewed by then.",
   state_cap: "The coach stopped when this design was too long to continue; this is what had been reviewed by then.",
   gateway_402: "The coach stopped when the AI account was out of credits; this is what had been reviewed by then.",

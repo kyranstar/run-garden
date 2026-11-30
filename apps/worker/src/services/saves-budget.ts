@@ -2,13 +2,14 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import { llmUsage } from "@rg/database";
 import { newId } from "@rg/domain";
 import type { Db } from "./db.js";
-import { IMPORT_USAGE_PREFIX, importUsageSql, RESERVATION_MARK, weekCostSql } from "./llm.js";
+import { IMPORT_USAGE_PREFIX, importUsageSql, LLM_MONTH_CAP, monthSpentSql, RESERVATION_MARK, weekCostSql } from "./llm.js";
 
 /**
  * THE IMPORT'S BUDGET, kept apart from the coach's. The saved-posts import's model calls (filter, extract, match) are
  * rows in `llm_usage` under `import_*` kinds; llm.ts leaves that prefix out of the athlete's week (`ownerUsageSql`), and
- * this file counts only it, over 30 days, against a $5 cap. A call is reserved at its worst case before it is made and
- * settled to what it cost after (a reservation left unsettled for 15 minutes counts at its estimate: `weekCostSql`).
+ * this file counts only it, over 30 days, against a $5 cap — inside the month's cap over every lane (llm.ts `LLM_MONTH_CAP`).
+ * A call is reserved at its worst case before it is made and settled to what it cost after (a reservation left unsettled for
+ * 15 minutes counts at its estimate: `weekCostSql`).
  */
 export const IMPORT_KINDS = {
   filter: `${IMPORT_USAGE_PREFIX}filter`,
@@ -20,14 +21,23 @@ export type ImportKind = (typeof IMPORT_KINDS)[keyof typeof IMPORT_KINDS];
 export const IMPORT_BUDGET_MICROS = 5_000_000;
 export const IMPORT_WINDOW_DAYS = 30;
 
-/** The import's spend in the rolling window. ONE statement. */
-export async function importSpend(db: Db, userId: string, now: Date): Promise<{ spentMicros: number; capMicros: number }> {
+/** The import's spend in the rolling window, and the month's over every lane. ONE statement. */
+export async function importSpend(
+  db: Db,
+  userId: string,
+  now: Date,
+): Promise<{ spentMicros: number; capMicros: number; monthSpentMicros: number; monthCapMicros: number }> {
   const since = new Date(now.getTime() - IMPORT_WINDOW_DAYS * 86_400_000).toISOString();
   const [row] = await db
-    .select({ spent: sql<number | null>`sum(${weekCostSql(now)})` })
+    .select({ spent: sql<number | null>`sum(${weekCostSql(now)})`, month: sql<number | null>`${monthSpentSql(userId, now)}` })
     .from(llmUsage)
     .where(and(eq(llmUsage.userId, userId), gte(llmUsage.createdAt, since), importUsageSql()));
-  return { spentMicros: Math.round(Number(row?.spent ?? 0)), capMicros: IMPORT_BUDGET_MICROS };
+  return {
+    spentMicros: Math.round(Number(row?.spent ?? 0)),
+    capMicros: IMPORT_BUDGET_MICROS,
+    monthSpentMicros: Math.round(Number(row?.month ?? 0)),
+    monthCapMicros: LLM_MONTH_CAP.capMicros,
+  };
 }
 
 /**
@@ -45,8 +55,8 @@ export async function reserveImport(
   estimateMicros: number,
   now: Date,
 ): Promise<{ ok: true; usageId: string } | { ok: false; reason: "budget_paused" }> {
-  const { spentMicros, capMicros } = await importSpend(db, userId, now);
-  if (spentMicros + worstMicros > capMicros) return { ok: false, reason: "budget_paused" };
+  const { spentMicros, capMicros, monthSpentMicros, monthCapMicros } = await importSpend(db, userId, now);
+  if (spentMicros + worstMicros > capMicros || monthSpentMicros + worstMicros > monthCapMicros) return { ok: false, reason: "budget_paused" };
   const usageId = newId();
   await db.insert(llmUsage).values({
     id: usageId,
