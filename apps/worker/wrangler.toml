@@ -93,6 +93,9 @@ COACH_DESIGNER = "1"
 # at most DRAFT_CEILING_USD a draft. Needs COACH_STEP_ALARM and COACH_DESIGNER. Only "1" is on; remove it and no draft starts
 # and every plan reads as it did. Staging keeps it absent; wrangler-config.test.ts pins both.
 PLAN_DRAFTS = "1"
+# LifeOS research on this server (LifeOS build 2b-A, services/lifeos-research.ts): off while absent — every
+# /api/native/research route is a 404 and a live run fails at its next step. Turned on as LIFEOS_RESEARCH = "1" only
+# after migration 0041 and a deploy with it off; it needs COACH_STEP_ALARM. Staging keeps it absent.
 # The music dock (2026-10-17): the owner's Spotify app Client ID (public in a PKCE flow, so a var). Empty, every
 # /api/music route is a 404 and the dock draws nothing. The app's redirect URI to register with Spotify is
 # APP_URL + /api/music/spotify/callback (and http://127.0.0.1:8787/api/music/spotify/callback for local dev).

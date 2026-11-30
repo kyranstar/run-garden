@@ -69,6 +69,7 @@ const {
   deviceNudgesQuery,
   deviceRunAnswerBody,
   deviceRunCreateBody,
+  deviceResearchCreateBody,
   deviceUndoAnswerBody,
   noQuery,
   deviceBuildBody,
@@ -143,6 +144,14 @@ const V5_PAIRS = [
   "GET /api/coach/nudges",
   "GET /api/coach/spend",
 ];
+/** v6: v5 and LifeOS 2b-A's research on this server: create, read, stop, pick up. */
+const V6_PAIRS = [
+  ...V5_PAIRS,
+  "POST /api/native/research",
+  "GET /api/native/research/:id",
+  "POST /api/native/research/:id/stop",
+  "POST /api/native/research/:id/acknowledge",
+];
 /** Each scope's pairs. */
 const DEVICE_PAIRS: Record<Scope, readonly string[]> = {
   "training-slice-v1": V1_PAIRS,
@@ -150,6 +159,7 @@ const DEVICE_PAIRS: Record<Scope, readonly string[]> = {
   "training-v3": V3_PAIRS,
   "training-v4": V4_PAIRS,
   "training-v5": V5_PAIRS,
+  "training-v6": V6_PAIRS,
 };
 /**
  * A probe's body where `{}` is outside the pair's body rule: a move in its grammar (the route then answers 404), and the
@@ -168,6 +178,8 @@ const PROBE_BODIES: Record<string, string> = {
   "POST /api/native/take-back": JSON.stringify({ receiptIds: ["probe-receipt"], requestId: "probe-request" }),
   "PUT /api/native/sharing": JSON.stringify({ toTraining: false, disclosureVersion: "probe" }),
   "POST /api/coach/memory": JSON.stringify({ kind: "rule", body: "Probe.", clientId: "probe-memory", consent: "probe-1" }),
+  // v6's create in its grammar (the route then answers 404 `research_off`: this test's env has no model key).
+  "POST /api/native/research": JSON.stringify({ runId: "probe_run_0000001", ref: "probe", task: "Probe", details: "", deadline: "", today: "2026-11-30" }),
 };
 /**
  * A probe's query where a pair's query rule refuses none (DESIGN-2c §2.5): `/days` takes exactly `from` and `to` (the route
@@ -205,6 +217,14 @@ beforeAll(async () => {
     APP_URL: "https://app.test",
     FIXTURE_MODE: "1",
     COACH_DESIGNER: "1",
+    // LifeOS research's switch needs AI on for the Worker and the step alarm with its binding (a stand-in object here).
+    LIFEOS_RESEARCH: "1",
+    AI_DEFAULT_ENABLED: "1",
+    COACH_STEP_ALARM: "1",
+    COACH_RUN_STEPPER: {
+      idFromName: () => ({}),
+      get: () => ({ fetch: async () => Response.json({ armed: true, working: false, nextAt: null }) }),
+    } as unknown as DurableObjectNamespace,
     PARITY_ENABLED: "1",
     SAVES_IMPORT: "1",
     IMPORT_ENABLED: "1",
@@ -366,6 +386,28 @@ describe("every mounted route is classified", () => {
     ]);
     // Every v5 pair of its own holds a rule: none is reached with a query or a body it doesn't name.
     for (const r of v5.slice(v4.length)) expect([String(r.pattern), r.body !== undefined || r.query !== undefined]).toEqual([String(r.pattern), true]);
+  });
+});
+
+describe("v6 (LifeOS 2b-A): v5's list, the very same entries, then research's four", () => {
+  it("holds v5 exactly and adds create, read, stop and pickup, each with its rule", () => {
+    const v5 = DEVICE_SCOPES["training-v5"];
+    const v6 = DEVICE_SCOPES["training-v6"];
+    v5.forEach((r, i) => expect(v6[i]).toBe(r));
+    expect(v6.slice(v5.length).map((r) => [r.method, String(r.pattern), r.body ?? null, r.query ?? null])).toEqual([
+      ["POST", String(/^\/api\/native\/research$/), deviceResearchCreateBody, null],
+      ["GET", String(/^\/api\/native\/research\/[^/]+$/), null, noQuery],
+      ["POST", String(/^\/api\/native\/research\/[^/]+\/stop$/), emptyBody, null],
+      ["POST", String(/^\/api\/native\/research\/[^/]+\/acknowledge$/), emptyBody, null],
+    ]);
+  });
+  it("a create is exactly the scrubbed record and the phone's two ids, each a string: nothing else of the phone's rides along", () => {
+    const ok = { runId: "r_0123456789", ref: "todo-1", task: "Compare", details: "", deadline: "", today: "2026-11-30" };
+    expect(deviceResearchCreateBody(JSON.stringify(ok))).toBe(true);
+    for (const bad of [{ ...ok, package: "x" }, { ...ok, journal: "MARKER" }, { ...ok, frame: {} }, { ...ok, task: 1 }, { ...ok, deadline: null }, (({ today: _t, ...rest }) => rest)(ok), [], "x"]) {
+      expect([JSON.stringify(bad), deviceResearchCreateBody(JSON.stringify(bad))]).toEqual([JSON.stringify(bad), false]);
+    }
+    expect(deviceResearchCreateBody("not json")).toBe(false);
   });
 });
 

@@ -19,6 +19,10 @@
  *    until the owner turns it on, on the phone), and the coach designer's own routes — runs, the conversation, proposals
  *    approved only by their ops and version, the watch drain, what it remembers, its nudges and the week's spend. Every
  *    training write is run-garden's own route and rules; nothing writes the plan but an approve naming its ops.
+ *  - `training-v6` (LifeOS build 2b-A, research on this server): v5's entries, the very same, then LifeOS research's four —
+ *    a run created from the request's scrubbed words (exactly `{runId, ref, task, details, deadline, today}`), read, stopped
+ *    and picked up (`/api/native/research`, routes/lifeos-research.ts). It writes nothing of the plan; it is its own named
+ *    consent because the request's words rest on this server for up to 7 days and the research is paid for here.
  *
  * Exact (method, anchored pattern) pairs, matched against `c.req.path` (the same decoded path the router matches) and
  * `c.req.method`, for every method: HEAD is its own method here and is on no pair, so a device's HEAD is refused like any
@@ -45,14 +49,22 @@ export const DEVICE_SCOPE_V2 = "training-v2";
 export const DEVICE_SCOPE_V3 = "training-v3";
 export const DEVICE_SCOPE_V4 = "training-v4";
 export const DEVICE_SCOPE_V5 = "training-v5";
-export type DeviceScope = typeof DEVICE_SCOPE_V1 | typeof DEVICE_SCOPE_V2 | typeof DEVICE_SCOPE_V3 | typeof DEVICE_SCOPE_V4 | typeof DEVICE_SCOPE_V5;
+export const DEVICE_SCOPE_V6 = "training-v6";
+export type DeviceScope =
+  | typeof DEVICE_SCOPE_V1
+  | typeof DEVICE_SCOPE_V2
+  | typeof DEVICE_SCOPE_V3
+  | typeof DEVICE_SCOPE_V4
+  | typeof DEVICE_SCOPE_V5
+  | typeof DEVICE_SCOPE_V6;
 
 /** The newest scope this Worker knows. */
-export const NEWEST_DEVICE_SCOPE: DeviceScope = DEVICE_SCOPE_V5;
+export const NEWEST_DEVICE_SCOPE: DeviceScope = DEVICE_SCOPE_V6;
 
 /**
  * THE SCOPE A NEW PAIRING IS MINTED AT: the newest, v5 (stage 2b RG-NOTES §3.5, §8; DESIGN-2c §3; DESIGN-3 §3.5): one
- * pairing gets everything, and a phone paired again after its 30-day expiry needs no grant each time. The laptop's code
+ * pairing gets everything, and a phone paired again after its 30-day expiry needs no grant each time — v6 since LifeOS
+ * research (2b-A), whose routes are a 404 while `LIFEOS_RESEARCH` is off. The laptop's code
  * says what it allows. It rests on the release precondition: this Worker ships only once the installed LifeOS is at or
  * after `12e86ca8`, which reads scopes as ordered levels (`training-v<N>` is level N: v5 includes v4, v4 includes v3), so a
  * fresh v5 pairing on a build without 3a's screens keeps every v2–v4 ability and simply never asks the new routes. (LifeOS
@@ -70,7 +82,8 @@ export const NEXT_DEVICE_SCOPE: Readonly<Record<DeviceScope, DeviceScope | null>
   [DEVICE_SCOPE_V2]: DEVICE_SCOPE_V3,
   [DEVICE_SCOPE_V3]: DEVICE_SCOPE_V4,
   [DEVICE_SCOPE_V4]: DEVICE_SCOPE_V5,
-  [DEVICE_SCOPE_V5]: null,
+  [DEVICE_SCOPE_V5]: DEVICE_SCOPE_V6,
+  [DEVICE_SCOPE_V6]: null,
 };
 
 /**
@@ -85,6 +98,7 @@ export const PREVIOUS_DEVICE_SCOPE: Readonly<Record<DeviceScope, DeviceScope | n
   [DEVICE_SCOPE_V3]: DEVICE_SCOPE_V2,
   [DEVICE_SCOPE_V4]: DEVICE_SCOPE_V3,
   [DEVICE_SCOPE_V5]: DEVICE_SCOPE_V4,
+  [DEVICE_SCOPE_V6]: DEVICE_SCOPE_V5,
 };
 
 /** True when the body, as raw text, is within the scope. */
@@ -413,6 +427,16 @@ export const deviceMemoryBody: BodyRule = (raw) => {
   );
 };
 
+/**
+ * A research run from the phone (v6; LifeOS 2b-A): exactly `{runId, ref, task, details, deadline, today}`, each a string —
+ * the scrubbed record, today and the phone's two ids, and nothing else of the phone's (the route checks every value, 400).
+ */
+export const deviceResearchCreateBody: BodyRule = (raw) => {
+  const p = parsed(raw);
+  const keys = ["runId", "ref", "task", "details", "deadline", "today"];
+  return p.ok && isPlainObject(p.value) && keysAre(p.value, keys) && keys.every((k) => typeof (p.value as Record<string, unknown>)[k] === "string");
+};
+
 /** One path segment, as Hono's `:param` matches one. */
 const SEG = "[^/]+";
 
@@ -511,6 +535,15 @@ const TRAINING_V5: readonly DeviceRoute[] = [
   { method: "GET", pattern: /^\/api\/coach\/spend$/, query: noQuery },
 ];
 
+/** LifeOS 2b-A: v5's entries, the very same objects in v5's order, then research's four, each with its body or query rule. */
+const TRAINING_V6: readonly DeviceRoute[] = [
+  ...TRAINING_V5,
+  { method: "POST", pattern: /^\/api\/native\/research$/, body: deviceResearchCreateBody },
+  { method: "GET", pattern: new RegExp(`^/api/native/research/${SEG}$`), query: noQuery },
+  { method: "POST", pattern: new RegExp(`^/api/native/research/${SEG}/stop$`), body: emptyBody },
+  { method: "POST", pattern: new RegExp(`^/api/native/research/${SEG}/acknowledge$`), body: emptyBody },
+];
+
 /** Each scope's list. Nothing else answers a device of that scope. */
 export const DEVICE_SCOPES: Readonly<Record<DeviceScope, readonly DeviceRoute[]>> = {
   [DEVICE_SCOPE_V1]: TRAINING_SLICE_V1,
@@ -518,6 +551,7 @@ export const DEVICE_SCOPES: Readonly<Record<DeviceScope, readonly DeviceRoute[]>
   [DEVICE_SCOPE_V3]: TRAINING_V3,
   [DEVICE_SCOPE_V4]: TRAINING_V4,
   [DEVICE_SCOPE_V5]: TRAINING_V5,
+  [DEVICE_SCOPE_V6]: TRAINING_V6,
 };
 
 /** Whether a device row's scope is one this Worker knows (any other is refused 403 `out_of_scope`). */

@@ -55,7 +55,11 @@ export const CAN: Readonly<Record<string, string>> = {
   "training-v3": "play, save, move and fit workouts, and record your feedback",
   "training-v4": "play, save, move and fit workouts, record your feedback, and read your plan and history",
   "training-v5": "play, save, move and fit workouts, record your feedback, read your plan and history, use your library, and work with your coach",
+  "training-v6": "play, save, move and fit workouts, record your feedback, read your plan and history, use your library, work with your coach, and ask for research",
 };
+
+/** LifeOS research (v6, 2b-A): what a phone sends this server for it, and how long this server keeps it. */
+const RESEARCH_SENDS = "For research, it sends this server only the words of what you asked about, which this server keeps for at most 7 days.";
 
 /**
  * What a phone of each scope is told at pairing beside `CAN` (review A MAJOR-1): v5's AI limit, what it never sees, and that
@@ -63,6 +67,7 @@ export const CAN: Readonly<Record<string, string>> = {
  */
 export const PAIRING_NOTES: Readonly<Record<string, string>> = {
   "training-v5": "Its coach use counts toward this account's weekly AI limit. It can read your coach's questions and what your coach remembers, which the coach writes and so can mention your training and how it's going; everything else is plain facts, never your health readings or conditions. It shares nothing about your day unless you turn that on on the phone.",
+  "training-v6": `Its coach use and research count toward this account's AI limits. It can read your coach's questions and what your coach remembers, which the coach writes and so can mention your training and how it's going; everything else is plain facts, never your health readings or conditions. ${RESEARCH_SENDS} It shares nothing about your day unless you turn that on on the phone.`,
 };
 
 /**
@@ -95,6 +100,11 @@ export const GRANTS: Readonly<Record<string, { button: string; line: string }>> 
     button: "Allow your library and coach",
     line: "It will also be able to browse your saved workouts and moves and put one on your plan; ask your coach to design or change workouts, answer its questions, and approve or decline what it suggests; take back a workout it put on your plan or a coach change it approved, until that day is over (8 days at most); and see, edit, add to and delete what your coach remembers. It can read your coach's questions to you, which the coach writes itself and so can mention your training and how it's going, and what your coach remembers. Everything else it sees of your coach is plain facts like days, times and minutes, never your health readings or conditions. Its coach use counts toward this account's weekly AI limit. This doesn't share anything about your day with your coach; that's a separate choice on the phone. You can stop it here any time.",
   },
+  // LifeOS 2b-A: what research sends and how long it stays, that it only reads the web, and what it costs.
+  "training-v6": {
+    button: "Allow research",
+    line: "It will also be able to ask this server to research something you asked LifeOS about, such as comparing ski trips for your dates, and to stop that research. It sends only the words of that request, never your journal, your other requests or your day, and this server keeps them for at most 7 days. The research only reads the web: nothing is sent, bought or booked. It counts toward this account's AI limits. You can stop it here any time.",
+  },
 };
 
 /**
@@ -117,6 +127,10 @@ export const STEP_DOWNS: Readonly<Record<string, { button: string; line: string 
   "training-v5": {
     button: "Stop library and coach",
     line: "It will no longer use your library or coach. What it already added stays on your plan. It stays paired.",
+  },
+  "training-v6": {
+    button: "Stop research",
+    line: "It will no longer ask this server for research. Any research it already asked for is stopped within 30 minutes. It stays paired.",
   },
 };
 

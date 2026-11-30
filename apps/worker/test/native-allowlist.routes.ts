@@ -8,7 +8,7 @@
  *    twelve and stage 2b's two document routes (kit v0.15: Build and the save widen their body rules, not their pairs); for
  *    `training-v4` v3's fourteen and stage 2c's three plan reads (kit v0.16, DESIGN-2c §3), each with its query rule; for
  *    `training-v5` v4's seventeen and R1's library, take-back, switch A and coach designer pairs (kit v0.20, DESIGN-3 §3.5),
- *    each with its body or query rule;
+ *    each with its body or query rule; for `training-v6` v5's and LifeOS research's four (2b-A);
  *  - `gated`: behind `requireUser`, so that scope's device token is 403 `out_of_scope`;
  *  - `open`: not behind `requireUser` — the device token is no credential there, and changes nothing;
  *  - `bearer`: behind its own bearer door (LifeOS, the saves extension), which the device token does not open.
@@ -20,20 +20,23 @@
 export type RouteClass = "device" | "gated" | "open" | "bearer";
 
 /** The device scopes, oldest first. */
-export const SCOPES = ["training-slice-v1", "training-v2", "training-v3", "training-v4", "training-v5"] as const;
+export const SCOPES = ["training-slice-v1", "training-v2", "training-v3", "training-v4", "training-v5", "training-v6"] as const;
 export type Scope = (typeof SCOPES)[number];
 
 /** A route's class: the same under every scope, or one per scope. */
 export type Classified = RouteClass | Readonly<Record<Scope, RouteClass>>;
 
 /** Stage 2a's plan edits and the watch drain: refused to a v1 device, reached by a v2 one (and a v3–v5 one: each holds v2). */
-const V2_DEVICE: Readonly<Record<Scope, RouteClass>> = { "training-slice-v1": "gated", "training-v2": "device", "training-v3": "device", "training-v4": "device", "training-v5": "device" };
+const V2_DEVICE: Readonly<Record<Scope, RouteClass>> = { "training-slice-v1": "gated", "training-v2": "device", "training-v3": "device", "training-v4": "device", "training-v5": "device", "training-v6": "device" };
 /** Stage 2b's document read and edit (kit v0.15, "Make it fit"): reached by a v3 device (and a v4 or v5 one: each holds v3). */
-const V3_DEVICE: Readonly<Record<Scope, RouteClass>> = { "training-slice-v1": "gated", "training-v2": "gated", "training-v3": "device", "training-v4": "device", "training-v5": "device" };
+const V3_DEVICE: Readonly<Record<Scope, RouteClass>> = { "training-slice-v1": "gated", "training-v2": "gated", "training-v3": "device", "training-v4": "device", "training-v5": "device", "training-v6": "device" };
 /** Stage 2c's plan reads (kit v0.16, DESIGN-2c §2): `/days`, `/history` and `/ahead`, reached by a v4 device (and a v5 one). */
-const V4_DEVICE: Readonly<Record<Scope, RouteClass>> = { "training-slice-v1": "gated", "training-v2": "gated", "training-v3": "gated", "training-v4": "device", "training-v5": "device" };
+const V4_DEVICE: Readonly<Record<Scope, RouteClass>> = { "training-slice-v1": "gated", "training-v2": "gated", "training-v3": "gated", "training-v4": "device", "training-v5": "device", "training-v6": "device" };
 /** R1's (kit v0.20, DESIGN-3 §3.5): the library, take-back, switch A and the coach designer, reached only by a v5 device. */
-const V5_DEVICE: Readonly<Record<Scope, RouteClass>> = { "training-slice-v1": "gated", "training-v2": "gated", "training-v3": "gated", "training-v4": "gated", "training-v5": "device" };
+const V5_DEVICE: Readonly<Record<Scope, RouteClass>> = { "training-slice-v1": "gated", "training-v2": "gated", "training-v3": "gated", "training-v4": "gated", "training-v5": "device", "training-v6": "device" };
+
+/** LifeOS 2b-A's research on run-garden's server: reached only by a v6 device. */
+const V6_DEVICE: Readonly<Record<Scope, RouteClass>> = { "training-slice-v1": "gated", "training-v2": "gated", "training-v3": "gated", "training-v4": "gated", "training-v5": "gated", "training-v6": "device" };
 
 /** The class of a classified route under `scope`. */
 export const classUnder = (classified: Classified, scope: Scope): RouteClass => (typeof classified === "string" ? classified : classified[scope]);
@@ -342,6 +345,12 @@ export const ROUTE_CLASSES: Record<string, Classified> = {
   "GET /api/native/sharing": V5_DEVICE,
   "PUT /api/native/sharing": V5_DEVICE,
   "POST /api/native/sign-out": "device",
+  // LifeOS 2b-A (routes/lifeos-research.ts): research on this server, behind its switch and requireUser.
+  "ALL /api/native/research/*": "gated",
+  "POST /api/native/research": V6_DEVICE,
+  "GET /api/native/research/:id": V6_DEVICE,
+  "POST /api/native/research/:id/stop": V6_DEVICE,
+  "POST /api/native/research/:id/acknowledge": V6_DEVICE,
   // The LifeOS QA account (routes/qa.ts): the owner's cookie only — a device of any scope, the QA account's own included,
   // is refused — and the harness token's own door, which no device token opens.
   "GET /api/qa/status": "gated",

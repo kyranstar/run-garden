@@ -510,6 +510,25 @@ describe("Settings → Devices", () => {
     expect([...after.querySelectorAll("button")].map(words)).toEqual(["Stop library and coach", "Revoke"]);
   });
 
+  it("LifeOS research (v6, 2b-A): a v5 phone offered it says what research sends and keeps, then can; its pairing code says so", async () => {
+    worker({ devices: [active({ label: "Coach phone", scope: "training-v5", nextScope: "training-v6" })] });
+    await mount();
+    await click(button("Allow research", rowOf("Coach phone")));
+    expect(calls.filter((c) => c.method === "POST")).toEqual([]);
+    expect(words(rowOf("Coach phone"))).toContain(
+      "It will also be able to ask this server to research something you asked LifeOS about, such as comparing ski trips for your dates, and to stop that research. It sends only the words of that request, never your journal, your other requests or your day, and this server keeps them for at most 7 days. The research only reads the web: nothing is sent, bought or booked. It counts toward this account's AI limits. You can stop it here any time.",
+    );
+    await click(button("Allow", rowOf("Coach phone")));
+    expect(calls.filter((c) => c.method === "POST")).toEqual([{ method: "POST", path: `/api/native/devices/${"b".repeat(64)}/grant`, body: { scope: "training-v6" } }]);
+    expect(words(rowOf("Coach phone"))).toContain("Can play, save, move and fit workouts, record your feedback, read your plan and history, use your library, work with your coach, and ask for research.");
+    act(() => root?.unmount());
+    host?.remove();
+    worker({ pairScope: "training-v6" });
+    await mount();
+    await click(button("Pair a phone"));
+    expect(words(host)).toContain("For research, it sends this server only the words of what you asked about, which this server keeps for at most 7 days.");
+  });
+
   it("a v5 phone's step-down: one line saying what stops, that what it added stays, and that it stays paired; Stop sends v4", async () => {
     worker({ devices: [active({ label: "Newest phone", scope: "training-v5" })] });
     await mount();
