@@ -396,9 +396,11 @@ describe("coach routes", () => {
   });
 
   it("a line's Stop writes one receipt: its phases before the last none (`stop=more`), its last \"Plan stopped\" (`stop=last`); a Retire its own", async () => {
+    // Running phases, by the account's own today (a Stop never retires one that has ended, B2): three weeks in, a week left.
+    const today = todayInZone(prefs.timezone);
     for (const id of ["ln1", "ln2", "ln3", "solo"]) {
       await db.insert(schema.coachPlans).values({
-        id, userId, discipline: "run", name: `Block ${id}`, status: "active", startDate: "2026-11-02", endDate: "2026-11-29", stampPrefix: id,
+        id, userId, discipline: "run", name: `Block ${id}`, status: "active", startDate: addDays(today, -21), endDate: addDays(today, 6), stampPrefix: id,
         createdAt: nowInstant(), updatedAt: nowInstant(),
       });
     }

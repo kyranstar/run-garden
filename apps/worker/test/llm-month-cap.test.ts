@@ -73,22 +73,26 @@ describe("the month", () => {
     expect(monthStartIso(NOW)).toBe("2026-11-01T00:00:00.000Z");
     expect(monthStartIso(new Date("2026-12-31T23:59:59.999Z"))).toBe("2026-12-01T00:00:00.000Z");
     expect(monthStartIso(new Date("2027-01-01T00:00:00.000Z"))).toBe("2027-01-01T00:00:00.000Z");
-    expect(LLM_MONTH_CAP.capMicros).toBe(30_000_000);
+    // The coordinator's split (2026-11-30): $60 here, $25 the LifeOS worker, $5 fixed — $90.
+    expect(LLM_MONTH_CAP.capMicros).toBe(60_000_000);
   });
 
-  it("the athlete's figure is cut off once the month is spent across every lane, though the week is quiet", async () => {
-    await usage("design_main", 12_000_000, EARLY_IN_MONTH);
-    await usage(`${REHEARSAL_USAGE_PREFIX}design_main`, 9_000_000, EARLY_IN_MONTH);
-    await usage(IMPORT_KINDS.extract, 4_000_000, EARLY_IN_MONTH);
-    await usage(LIFEOS_RESEARCH_USAGE_KIND, 4_000_000, EARLY_IN_MONTH);
-    await usage("design_main", 50_000_000, LAST_MONTH);
+  it("the athlete's figure is cut off once the month is spent across every lane, though the week is quiet — not a micro-dollar before", async () => {
+    const cap = LLM_MONTH_CAP.capMicros;
+    await usage("design_main", 20_000_000, EARLY_IN_MONTH);
+    await usage(`${REHEARSAL_USAGE_PREFIX}design_main`, 15_000_000, EARLY_IN_MONTH);
+    await usage(IMPORT_KINDS.extract, 5_000_000, EARLY_IN_MONTH);
+    await usage(LIFEOS_RESEARCH_USAGE_KIND, cap - 40_000_001, EARLY_IN_MONTH);
+    await usage("design_main", 90_000_000, LAST_MONTH);
+    // At the cap less one micro-dollar: not cut off.
     let status = await llmBudgetStatus(db, userId);
-    expect(status).toMatchObject({ spentMicros: 0, monthSpentMicros: 29_000_000, monthCapMicros: 30_000_000, cutoff: false });
-    await usage("weekly_review", 1_000_000, EARLY_IN_MONTH);
+    expect(status).toMatchObject({ spentMicros: 0, monthSpentMicros: cap - 1, monthCapMicros: cap, cutoff: false });
+    expect(await devBudgetStatus(db, userId)).toMatchObject({ spentMicros: 0, monthSpentMicros: cap - 1, over: false });
+    // At the cap exactly: cut off, and the rehearsal lane stops at the month too.
+    await usage("weekly_review", 1, EARLY_IN_MONTH);
     status = await llmBudgetStatus(db, userId);
-    expect(status).toMatchObject({ spentMicros: 0, monthSpentMicros: 30_000_000, cutoff: true, warn: false });
-    // The rehearsal lane stops at the month too.
-    expect(await devBudgetStatus(db, userId)).toMatchObject({ spentMicros: 0, monthSpentMicros: 30_000_000, over: true });
+    expect(status).toMatchObject({ spentMicros: 0, monthSpentMicros: cap, cutoff: true, warn: false });
+    expect(await devBudgetStatus(db, userId)).toMatchObject({ spentMicros: 0, monthSpentMicros: cap, over: true });
   });
 
   it("the week's own cutoff still stands inside the month", async () => {
@@ -105,12 +109,15 @@ describe("the month", () => {
     expect(await llmBudgetStatus(db, userId)).toMatchObject({ spentMicros: 2_800_000, monthSpentMicros: 2_800_000 });
   });
 
-  it("the import refuses a call the month can't pay, though its own 30 days could", async () => {
-    await usage("design_main", 29_500_000, EARLY_IN_MONTH);
-    expect(await importSpend(db, userId, NOW)).toMatchObject({ spentMicros: 0, monthSpentMicros: 29_500_000, monthCapMicros: 30_000_000 });
-    expect(await reserveImport(db, userId, IMPORT_KINDS.filter, "m", 600_000, 100_000, NOW)).toEqual({ ok: false, reason: "budget_paused" });
+  it("the import takes a call whose worst case lands exactly on the month's cap, and refuses one a micro-dollar over", async () => {
+    const cap = LLM_MONTH_CAP.capMicros;
+    await usage("design_main", cap - 500_000, EARLY_IN_MONTH);
+    expect(await importSpend(db, userId, NOW)).toMatchObject({ spentMicros: 0, monthSpentMicros: cap - 500_000, monthCapMicros: cap });
+    expect(await reserveImport(db, userId, IMPORT_KINDS.filter, "m", 500_001, 100_000, NOW)).toEqual({ ok: false, reason: "budget_paused" });
     const ok = await reserveImport(db, userId, IMPORT_KINDS.filter, "m", 500_000, 100_000, NOW);
     expect(ok.ok).toBe(true);
+    // Now the month is spent to the cap: nothing more, however small.
+    expect(await reserveImport(db, userId, IMPORT_KINDS.filter, "m", 1, 1, NOW)).toEqual({ ok: false, reason: "budget_paused" });
   });
 });
 

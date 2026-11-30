@@ -44,8 +44,10 @@ export const LLM_BUDGET = {
  * worker's monthly cap the other). The account's model spend in a UTC calendar month — the athlete's, the rehearsal lane's,
  * the import's and LifeOS research, all of it — stops here; each lane's own rolling cutoff stays inside it. Read in the same
  * statement as the lane's week (`weekSpentMicros`, `importSpend`): a call is made only when its worst case fits both.
+ * $60 (the coordinator's split, 2026-11-30): run-garden spent $31.29 in the 30 days before research, LifeOS research now
+ * runs here, and the LifeOS worker's own cap is $25 — with the $5 fixed cost, $90 in all.
  */
-export const LLM_MONTH_CAP = { capMicros: 30_000_000 };
+export const LLM_MONTH_CAP = { capMicros: 60_000_000 };
 
 /** The first instant of `now`'s UTC calendar month. */
 export const monthStartIso = (now: Date): string => `${now.toISOString().slice(0, 7)}-01T00:00:00.000Z`;
