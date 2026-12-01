@@ -58,7 +58,13 @@ beforeEach(async () => {
   cookie = `${SESSION_COOKIE}=${await createSession(db, userId)}`;
 });
 
-const hourAgo = () => new Date(Date.now() - 3_600_000).toISOString();
+/** An hour ago, but never before this calendar month's start (UTC): in a month's first hour, "an hour ago" was last month,
+ * and the month's total read 0 (CI, 2026-12-01 00:23 UTC). Still inside the rolling week either way. */
+const hourAgo = () => {
+  const now = new Date();
+  const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+  return new Date(Math.max(now.getTime() - 3_600_000, monthStart)).toISOString();
+};
 
 /** One usage row of `kind` costing `micros`, an hour ago. */
 async function usage(kind: string, micros: number) {
