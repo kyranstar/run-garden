@@ -3,11 +3,12 @@
  * phone's (auth/device-scope.ts), or the owner's cookie:
  *
  *   POST /                  {runId, ref, task, details, deadline, today} — the phone's run id (8–64 of A–Z a–z 0–9 _ -), its
- *                           opaque request ref (1–100 visible characters) and the scrubbed record (task 1–2,000, details
- *                           ≤ 4,000, deadline YYYY-MM-DD or "", today YYYY-MM-DD), exactly → 201 {run} made and its object
- *                           armed; 200 {run} for its id again (the same words). 400 `bad_request`; 409 `run_conflict` (the
- *                           id with other words), `request_busy` {runId} (a live run of the request), `too_many_runs`
- *                           (two live), `spend_cap` (the week or the month can't pay a first call), `ai_off` (AI off for
+ *                           opaque request ref (1–64 of the same: an id, never words; emptied at the purge) and the scrubbed
+ *                           record (task 1–2,000, details ≤ 4,000, deadline YYYY-MM-DD or "", today YYYY-MM-DD), exactly →
+ *                           201 {run} made and its object armed; 200 {run} for its id again (the same words). 400
+ *                           `bad_request`; 409 `run_conflict` (the id with other words), `request_busy` {runId} (a live run
+ *                           of the request), `too_many_runs` (two live), `spend_cap` (research's own week, $15, or the
+ *                           month can't pay a first call), `ai_off` (AI off for
  *                           the account); 423 `restore_in_progress`
  *   GET  /:id               {run}; 404 `not_found`. A live run's object is armed (the phone checking on open is its resume)
  *   POST /:id/stop          {} → {run}: stopped at once, or as it was when already over; its object told to forget it.

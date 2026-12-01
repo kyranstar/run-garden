@@ -433,6 +433,11 @@ async function dropSyncRun(db: Db, runId: string): Promise<void> {
 }
 
 export async function hourly(db: Db, env: Env): Promise<void> {
+  // FIRST (LifeOS 2b-A review, MINOR 6): research's retention — a run past its window expired, its content deleted a day after
+  // pickup or a week after it ended. Two statements for every account, whatever the switch, before anything heavy: an
+  // invocation that dies later (a CPU or subrequest ceiling) has still kept retention, and what one never reaches, the next
+  // hour's takes (its rules are times, never a window).
+  await sweepResearchRuns(db, new Date()).catch((e: unknown) => console.error(`research sweep failed: ${e instanceof Error ? e.name : "unknown"}`));
   await closeStrandedSyncRuns(db).catch(() => undefined);
   await sweepStaleSuppressions(db).catch(() => undefined);
   // Every plan gets its row in the registry (plans with a purpose): a few statements an account, what doesn't fit
@@ -463,9 +468,6 @@ export async function hourly(db: Db, env: Env): Promise<void> {
   // PLAN_DRAFTS (with the step alarm). Once an ending, one run an account at most; starting it is one step, and its alarm
   // does the rest — the pass never calls the model. Its failure stops nothing after it.
   await draftEndingPlans(db, env).catch((e: unknown) => console.error(`plan drafts failed: ${e instanceof Error ? e.name : "unknown"}`));
-  // LifeOS research (2b-A, lifeos-research.ts): a run past its window expired, and its content deleted a day after pickup or a
-  // week after it ended. Two statements for every account, whatever the switch: retention never waits on it.
-  await sweepResearchRuns(db, new Date()).catch((e: unknown) => console.error(`research sweep failed: ${e instanceof Error ? e.name : "unknown"}`));
   // Coach designer run steps taken in this invocation, across every account (COACH_RUN_SWEEP_MAX).
   let coachRunSteps = 0;
   for (const userId of await allUserIds(db)) {

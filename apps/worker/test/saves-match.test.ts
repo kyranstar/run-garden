@@ -642,8 +642,8 @@ describe("matchPost", () => {
     statements = 0;
     const out = await matchPost(db, env(), userId, id, NOW, judge({ matches: [{ move: 11, id: HIP_SWITCH.id }] }).fetchImpl);
     expect(out).toEqual({ newMoves: 11, linked: 1 });
-    // post 1, personal moves 1, judge (reserve 2, credits note 2, settle 1), writes: 2 move inserts + 2 link inserts + the post
-    expect(statements).toBe(15); // REBASED 2026-11-05 (import trail): + the check and match events (one insert), the judge's raw reply, the prompt version
+    // post 1, personal moves 1, judge (reserve 1, credits note 2, settle 1), writes: 2 move inserts + 2 link inserts + the post
+    expect(statements).toBe(14); // REBASED 2026-11-05 (import trail): + the check and match events (one insert), the judge's raw reply, the prompt version; LifeOS 2b-A review MINOR 1: the reserve is one conditional statement, was 2
     const links = await linksOf(id);
     expect(links.map((l) => l.likeMoveId)).toEqual([nod, cobra, ...Array(10).fill(null)]);
   });
@@ -659,11 +659,11 @@ describe("matchPost", () => {
     expect(out).toEqual({ newMoves: 29, linked: 1 });
     // post 1, personal moves 1, judge 5, writes: 3 move inserts + 5 link inserts + the events + the judge's raw reply +
     // the prompt version + the post. REBASED 2026-11-06 (import trail phase 2): 30 moves (the relay route adds 12: 31 of 45).
-    expect(statements).toBe(19);
+    expect(statements).toBe(18); // LifeOS 2b-A review MINOR 1: the reserve is one conditional statement, was 2
     expect(await linksOf(id)).toHaveLength(30);
   });
 
-  it("a 12-move post of new and fuzzy moves takes 15 statements, the judge included (the relay route adds 12: 27 of 45)", async () => {
+  it("a 12-move post of new and fuzzy moves takes 14 statements, the judge included (the relay route adds 12: 26 of 45)", async () => {
     const moves = [
       ...Array.from({ length: 11 }, (_, i) => move(`Zorbex variant ${String.fromCharCode(97 + i)} shuffle`)),
       move("the 90 90 switch"),
@@ -672,8 +672,8 @@ describe("matchPost", () => {
     statements = 0;
     const out = await matchPost(db, env(), userId, id, NOW, judge({ matches: [{ move: 11, id: HIP_SWITCH.id }] }).fetchImpl);
     expect(out).toEqual({ newMoves: 11, linked: 1 });
-    // post 1, personal moves 1, judge (reserve 2, credits note 2, settle 1), writes: 2 move inserts + 2 link inserts + the post
-    expect(statements).toBe(15); // REBASED 2026-11-05 (import trail): + the events, the judge's raw reply, the prompt version (the relay route adds 12: 27 of 45)
+    // post 1, personal moves 1, judge (reserve 1, credits note 2, settle 1), writes: 2 move inserts + 2 link inserts + the post
+    expect(statements).toBe(14); // REBASED 2026-11-05 (import trail): + the events, the judge's raw reply, the prompt version (the relay route adds 12: 26 of 45); LifeOS 2b-A review MINOR 1: the reserve is one conditional statement, was 2
   });
 });
 

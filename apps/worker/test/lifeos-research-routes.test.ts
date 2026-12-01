@@ -120,7 +120,7 @@ describe("create", () => {
     const third = await create({ ...BODY, runId: "run_third_000000001", ref: "todo-3" });
     expect([third.status, third.json]).toEqual([409, { error: "too_many_runs" }]);
     await w.db.delete(schema.lifeosResearchRuns);
-    await w.db.insert(schema.llmUsage).values({ id: newId(), userId: w.userId, kind: "design_main", model: "m", inputTokens: 1, outputTokens: 1, costMicros: 29_000_000, cacheHit: false, createdAt: "2026-11-30T19:00:00.000Z" });
+    await w.db.insert(schema.llmUsage).values({ id: newId(), userId: w.userId, kind: "design_main", model: "m", inputTokens: 1, outputTokens: 1, costMicros: 59_000_000, cacheHit: false, createdAt: "2026-11-30T19:00:00.000Z" });
     expect((await create()).json).toEqual({ error: "spend_cap" });
     await w.db.delete(schema.llmUsage);
     const [p] = await w.db.select().from(schema.userPreferences).where(eq(schema.userPreferences.userId, w.userId));

@@ -486,8 +486,16 @@ function cutUsage(cut: Cut, requestBody: string, elapsedMs: number, maxTokens: n
     cacheReadTokens: num(raw.cache_read_input_tokens) ?? 0,
     cacheWriteTokens: num(raw.cache_creation_input_tokens) ?? 0,
     outputTokens,
-    ...searchesOf(raw),
+    ...cutSearches(raw, cut.content),
   };
+}
+
+/** A cut answer's searches: as many as reported, or as their result blocks had arrived if more (LifeOS 2b-A review, MINOR 3:
+ * a stream cut before its usage said still made them). */
+function cutSearches(raw: RawUsage, content: unknown[]): { webSearches?: number } {
+  const arrived = content.filter((b) => (b as { type?: unknown } | null)?.type === "web_search_tool_result").length;
+  const n = Math.max(searchesOf(raw).webSearches ?? 0, arrived);
+  return n ? { webSearches: n } : {};
 }
 
 type RawMessage = { content?: unknown; stop_reason?: unknown; usage?: unknown };

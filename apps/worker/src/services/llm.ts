@@ -52,8 +52,20 @@ export const LLM_MONTH_CAP = { capMicros: 60_000_000 };
 /** The first instant of `now`'s UTC calendar month. */
 export const monthStartIso = (now: Date): string => `${now.toISOString().slice(0, 7)}-01T00:00:00.000Z`;
 
-/** LifeOS research's calls (services/lifeos-research.ts): the athlete's own lane, so the week counts them too. */
+/** LifeOS research's calls (services/lifeos-research.ts): a lane of their own (`RESEARCH_BUDGET`), inside the month. */
 export const LIFEOS_RESEARCH_USAGE_KIND = "lifeos_research";
+
+/**
+ * RESEARCH'S OWN LANE (the review's MINOR 7): LifeOS research spends at most this in any rolling 7 days, inside the month's
+ * cap, and never from the training coach's week (`ownerUsageSql` leaves it out) — two research runs can't take the coach's
+ * $20.
+ */
+export const RESEARCH_BUDGET = { capMicros: 15_000_000 };
+
+/** Whether a `llm_usage` row is LifeOS research's, in SQL. */
+export function researchUsageSql(): SQL {
+  return sql`(${llmUsage.kind} = ${LIFEOS_RESEARCH_USAGE_KIND})`;
+}
 
 export interface LlmBudgetStatus {
   spentMicros: number;
@@ -97,10 +109,45 @@ export function importUsageSql(): SQL {
   return sql`substr(${llmUsage.kind}, 1, ${IMPORT_USAGE_PREFIX.length}) = ${IMPORT_USAGE_PREFIX}`;
 }
 
-/** The athlete's own lane in SQL: every call but the rehearsal lane's and the import's. Every reader of the
- * athlete's week (cutoff, warning, read reserve, a run's start) takes THIS, so a new lane is added in one place. */
+/** The athlete's own lane in SQL: every call but the rehearsal lane's, the import's and LifeOS research's. Every reader of
+ * the athlete's week (cutoff, warning, read reserve, a run's start) takes THIS, so a new lane is added in one place. */
 export function ownerUsageSql(): SQL {
-  return sql`(NOT ${devUsageSql()} AND NOT ${importUsageSql()})`;
+  return sql`(NOT ${devUsageSql()} AND NOT ${importUsageSql()} AND NOT ${researchUsageSql()})`;
+}
+
+/** A call's row in `llm_usage` as it is reserved: at its worst case, before the call. */
+export interface Reservation {
+  id: string;
+  userId: string;
+  kind: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  costMicros: number;
+  requestFingerprint: string;
+  createdAt: string;
+}
+
+/**
+ * RESERVE ONLY WITHIN THE CAPS, IN ONE STATEMENT (the review's MINOR 1): the row is written only while its lane's window
+ * (`lane`, the last `windowDays`) and the month over every lane (`LLM_MONTH_CAP`) still have room for its worst case, and
+ * `also` holds — all judged by the INSERT itself, so two calls (two research runs, a run and a coach call) can't both pass a
+ * cap one of them alone fits, as a read and then a write could. True when the row was written; false: no room, make no call.
+ */
+export async function reserveWithin(
+  db: Db,
+  r: Reservation,
+  room: { lane: SQL; capMicros: number; windowDays?: number; also?: SQL },
+  now: Date,
+): Promise<boolean> {
+  const since = new Date(now.getTime() - (room.windowDays ?? 7) * 86_400_000).toISOString();
+  const rows = (await db.all(sql`INSERT INTO llm_usage (id, user_id, kind, model, input_tokens, output_tokens, cost_micros, cache_hit, request_fingerprint, created_at)
+    SELECT ${r.id}, ${r.userId}, ${r.kind}, ${r.model}, ${r.inputTokens}, ${r.outputTokens}, ${r.costMicros}, 0, ${r.requestFingerprint}, ${r.createdAt}
+    WHERE (SELECT coalesce(sum(${weekCostSql(now)}), 0) FROM ${llmUsage} WHERE ${llmUsage.userId} = ${r.userId} AND ${llmUsage.createdAt} >= ${since} AND ${room.lane}) + ${r.costMicros} <= ${room.capMicros}
+      AND ${monthSpentSql(r.userId, now)} + ${r.costMicros} <= ${LLM_MONTH_CAP.capMicros}
+      ${room.also ? sql`AND ${room.also}` : sql``}
+    RETURNING id`)) as Array<{ id: string }>;
+  return rows.length > 0;
 }
 
 /** Whether a usage kind is the rehearsal lane's: a replay's, or a rehearsal's. */

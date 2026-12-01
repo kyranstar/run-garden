@@ -215,9 +215,9 @@ describe("the route", () => {
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({ status: "matched", moves: 1, kind: "single_move" });
       expect((await row(id)).status).toBe("matched");
-      // 2 auth, the video read 1, its transcript 1, then the relay's (reserve 2, claim 1, credits 2, settle 1, outcome
+      // 2 auth, the video read 1, its transcript 1, then the relay's (reserve 1, claim 1, credits 2, settle 1, outcome
       // and its trail) and matching's: within the Workers Free budget.
-      expect(statements).toBe(23);
+      expect(statements).toBe(22); // LifeOS 2b-A review MINOR 1: the reserve is one conditional statement, was 2
     } finally {
       vi.unstubAllGlobals();
     }

@@ -2,7 +2,7 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import { llmUsage } from "@rg/database";
 import { newId } from "@rg/domain";
 import type { Db } from "./db.js";
-import { IMPORT_USAGE_PREFIX, importUsageSql, LLM_MONTH_CAP, monthSpentSql, RESERVATION_MARK, weekCostSql } from "./llm.js";
+import { IMPORT_USAGE_PREFIX, importUsageSql, LLM_MONTH_CAP, monthSpentSql, RESERVATION_MARK, reserveWithin, weekCostSql } from "./llm.js";
 
 /**
  * THE IMPORT'S BUDGET, kept apart from the coach's. The saved-posts import's model calls (filter, extract, match) are
@@ -55,22 +55,25 @@ export async function reserveImport(
   estimateMicros: number,
   now: Date,
 ): Promise<{ ok: true; usageId: string } | { ok: false; reason: "budget_paused" }> {
-  const { spentMicros, capMicros, monthSpentMicros, monthCapMicros } = await importSpend(db, userId, now);
-  if (spentMicros + worstMicros > capMicros || monthSpentMicros + worstMicros > monthCapMicros) return { ok: false, reason: "budget_paused" };
+  // One conditional statement (the review's MINOR 1): the import's 30 days and the month judged by the write itself.
   const usageId = newId();
-  await db.insert(llmUsage).values({
-    id: usageId,
-    userId,
-    kind,
-    model,
-    inputTokens: 0,
-    outputTokens: 0,
-    costMicros: worstMicros,
-    cacheHit: false,
-    requestFingerprint: `${kind}${RESERVATION_MARK}${Math.min(estimateMicros, worstMicros)}`,
-    createdAt: now.toISOString(),
-  });
-  return { ok: true, usageId };
+  const reserved = await reserveWithin(
+    db,
+    {
+      id: usageId,
+      userId,
+      kind,
+      model,
+      inputTokens: 0,
+      outputTokens: 0,
+      costMicros: worstMicros,
+      requestFingerprint: `${kind}${RESERVATION_MARK}${Math.min(estimateMicros, worstMicros)}`,
+      createdAt: now.toISOString(),
+    },
+    { lane: importUsageSql(), capMicros: IMPORT_BUDGET_MICROS, windowDays: IMPORT_WINDOW_DAYS },
+    now,
+  );
+  return reserved ? { ok: true, usageId } : { ok: false, reason: "budget_paused" };
 }
 
 /** Replace a reservation with what the call cost (its fingerprint mark goes); `null` — the call never happened — zeroes it. */

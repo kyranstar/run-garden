@@ -335,9 +335,9 @@ describe("the next call is refused", () => {
     expect(bodies).toEqual([]);
   });
 
-  it("the week's own cutoff", async () => {
+  it("research's own week ($15), not the coach's", async () => {
     const a = await create("a", "t1");
-    await spent(19_000_000, new Date(T0 - 3_600_000));
+    await spent(14_000_000, new Date(T0 - 3_600_000), "lifeos_research");
     const { deps, bodies } = scripted([]);
     await step(a, deps);
     expect(await row(a)).toMatchObject({ status: "failed", stopReason: "week_cap" });

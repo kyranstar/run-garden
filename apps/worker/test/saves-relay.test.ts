@@ -479,10 +479,10 @@ describe("POST /api/saves/posts/:key/extract", () => {
     const own = await seed("own");
     statements = 0;
     await run(own, bodyText(), gateway(GOOD));
-    // reserve 2 (spend, insert) + claim 1 + out-of-credits note 2 (restore check, clear) + settle 1 + outcome 1;
+    // reserve 1 (the conditional insert; LifeOS 2b-A review MINOR 1: the reserve is one conditional statement, was 2) + claim 1 + out-of-credits note 2 (restore check, clear) + settle 1 + outcome 1;
     // matchPost for one new move and no judge: post 1, personal moves 1, the move, its link and the post 3
     // REBASED 2026-11-05 (import trail): the outcome's batch adds the attempt's event, its raw reply and the prompt as sent — 3.
-    expect(statements).toBe(7 + 3 + 6); // matchPost's 5 + its trail events (import trail)
+    expect(statements).toBe(6 + 3 + 6); // matchPost's 5 + its trail events (import trail)
     await seed("k");
     const gw = gateway(GOOD);
     vi.stubGlobal("fetch", gw.fetchImpl);

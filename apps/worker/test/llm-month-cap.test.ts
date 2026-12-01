@@ -100,13 +100,13 @@ describe("the month", () => {
     expect(await llmBudgetStatus(db, userId)).toMatchObject({ spentMicros: LLM_BUDGET.cutoffMicros, monthSpentMicros: LLM_BUDGET.cutoffMicros, cutoff: true });
   });
 
-  it("research is its own kind, counted in the athlete's week; its stale reservation counts at its estimate", async () => {
+  it("research is its own kind, in its own lane and the month, never the athlete's week; its stale reservation counts at its estimate", async () => {
     const hourAgo = new Date(NOW.getTime() - 3_600_000).toISOString();
     await usage(LIFEOS_RESEARCH_USAGE_KIND, 2_500_000, hourAgo, `lifeos_research:r1:1${RESERVATION_MARK}300000`);
     // Fresh, a reservation counts at its worst case; fifteen minutes on, at its estimate.
     const fresh = new Date(NOW.getTime() - 60_000).toISOString();
     await usage(LIFEOS_RESEARCH_USAGE_KIND, 2_500_000, fresh, `lifeos_research:r2:1${RESERVATION_MARK}300000`);
-    expect(await llmBudgetStatus(db, userId)).toMatchObject({ spentMicros: 2_800_000, monthSpentMicros: 2_800_000 });
+    expect(await llmBudgetStatus(db, userId)).toMatchObject({ spentMicros: 0, monthSpentMicros: 2_800_000 });
   });
 
   it("the import takes a call whose worst case lands exactly on the month's cap, and refuses one a micro-dollar over", async () => {

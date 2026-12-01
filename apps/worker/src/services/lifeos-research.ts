@@ -12,9 +12,12 @@
  *    stepper's own dead one, is taken back, counted, and its call's estimate added to the run's cost. Each step makes at
  *    most ONE model call, and only after every guard: the switch, the 30-minute expiry and the 11 minutes a call needs
  *    (never-truncate: run-garden's own 10-minute deadline and stall limit stand), ≤ 8 calls, ≤ 16 searches (≤ 8 a call),
- *    the run's $6 ceiling, the athlete's rolling week and the month over every lane (llm.ts `LLM_MONTH_CAP`), and AI on for
- *    the account — each checked with the call's WORST case. The call is on the record (`llm_usage`, kind
- *    `lifeos_research`) at that worst case before it is made and settled to its real cost after (searches at $0.01).
+ *    the run's $6 ceiling, research's own rolling week (llm.ts `RESEARCH_BUDGET`, $15, never the coach's week) and the
+ *    month over every lane (`LLM_MONTH_CAP`), and AI on for the account — each checked with the call's WORST case. The
+ *    call is on the record (`llm_usage`, kind `lifeos_research`) at that worst case before it is made, in ONE conditional
+ *    statement that also needs the claim to stand (`reserveWithin`: two calls can't both pass a cap, and a Stop since the
+ *    claim means no call), and settled to its real cost after (searches at $0.01). A failed or cut call counts toward the
+ *    run's calls and searches.
  *  - THE MODEL: Opus 5.5, 64,000 tokens, effort high (research.v3's settings), Anthropic only (no fallback), the system
  *    and tools cached and the conversation by the request's own breakpoint. Two tools and no other: Claude's web search and
  *    `submit_result` (research.v3's reply and an optional comparison shaped as the phone's `CoachComparison`). A paused turn
@@ -42,7 +45,7 @@ import type { Db } from "./db.js";
 import { noRestoreSql, restoreInProgress } from "./account-state.js";
 import { OUT_OF_CREDITS_REASON } from "./ai-credits.js";
 import { gatewayRouting } from "./gateway-route.js";
-import { LIFEOS_RESEARCH_USAGE_KIND, LLM_BUDGET, LLM_MONTH_CAP, monthSpentSql, ownerUsageSql, RESERVATION_MARK, weekCostSql } from "./llm.js";
+import { LIFEOS_RESEARCH_USAGE_KIND, LLM_MONTH_CAP, monthSpentSql, RESEARCH_BUDGET, researchUsageSql, RESERVATION_MARK, reserveWithin, weekCostSql } from "./llm.js";
 import {
   DEFAULT_DESIGN_MODEL,
   designModelTimeoutMs,
@@ -109,13 +112,12 @@ export interface ResearchCreateInput extends ResearchInput {
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-// eslint-disable-next-line no-control-regex
-const visible = (max: number) => z.string().min(1).max(max).regex(/^[^\u0000-\u001f\u007f]+$/);
 /** The create's body, exactly (the route's 400 `bad_request`; the device gate holds the keys first). */
 export const researchCreateSchema = z
   .object({
     runId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
-    ref: visible(100),
+    // Opaque (the review's MINOR 5): an id of the phone's, never its words; the purge empties it with the content.
+    ref: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
     task: z.string().trim().min(1).max(2_000),
     details: z.string().max(4_000),
     deadline: z.union([z.literal(""), z.string().regex(DATE)]),
@@ -323,6 +325,9 @@ function worstMicros(messagesChars: number, searchesSoFar: number, maxUses: numb
 /** A link in a line of text, as the phone's `CoachCheck.isPlainLine` finds one. */
 const LINK = /:\/\/|\bwww\.|@[\p{L}\p{N}-]+\.|\b[\p{L}\p{N}-]+\.(?:com|net|org|io|co|app|ly|me|info|biz|xyz|link|ai|dev|gg|tv|us|uk|ru|cn|top|site|online|shop)\b/iu;
 const URL_IN_TEXT = /\b([a-z][a-z0-9+.-]*):\/\/([^\s/?#"'<>]+)|\bwww\.([^\s/?#"'<>]+)/gi;
+/** A bare domain in a prompt: one ending in `LINK`'s top-level names, or any name followed by a path. */
+const BARE_HOST =
+  /\b((?:[\p{L}\p{N}-]+\.)+(?:com|net|org|io|co|app|ly|me|info|biz|xyz|link|ai|dev|gg|tv|us|uk|ru|cn|top|site|online|shop))\b|\b((?:[\p{L}\p{N}-]+\.)+\p{L}{2,})(?=\/)/giu;
 
 /** A page's address as the checker compares them: host (lower case), path without a trailing slash, query; no fragment. */
 export function pageKey(raw: string): string | null {
@@ -368,13 +373,16 @@ export function checkResult(result: ResearchResult, seen: readonly string[]): { 
     warnings.add("link_in_text");
     return "";
   };
+  // A site the searches returned, with or without its `www.` (the review's MINOR 4: a bare domain is a link too).
+  const known = (host: string): boolean => {
+    const h = host.toLowerCase().replace(/^www\./, "");
+    return hosts.has(h) || hosts.has(`www.${h}`);
+  };
   const prompt = (text: string): string => {
-    for (const m of text.matchAll(URL_IN_TEXT)) {
-      const host = (m[2] ?? `www.${m[3] ?? ""}`).toLowerCase();
-      if ((m[1] !== undefined && m[1].toLowerCase() !== "https") || !hosts.has(host)) {
-        warnings.add("link_in_prompt");
-        return "";
-      }
+    const scheme = [...text.matchAll(URL_IN_TEXT)].some((m) => (m[1] !== undefined && m[1].toLowerCase() !== "https") || !known(m[2] ?? `www.${m[3] ?? ""}`));
+    if (scheme || [...text.matchAll(BARE_HOST)].some((m) => !known(m[1] ?? m[2] ?? ""))) {
+      warnings.add("link_in_prompt");
+      return "";
     }
     return text;
   };
@@ -416,19 +424,34 @@ export function checkResult(result: ResearchResult, seen: readonly string[]): { 
 
 // ── Money ───────────────────────────────────────────────────────────────
 
-/** The athlete's rolling week (research is in it), the month over every lane, and the account's AI switch. ONE statement. */
-async function researchBudget(db: Db, userId: string, now: Date): Promise<{ week: number; month: number; aiEnabled: boolean }> {
+/** The account's AI switch (on unless its preferences say off), in SQL. */
+const aiOnSql = (userId: string): SQL => sql`coalesce((SELECT json_extract(prefs, '$.aiEnabled') FROM user_preferences WHERE user_id = ${userId}), 1) <> 0`;
+
+/** Research's own rolling week (llm.ts `RESEARCH_BUDGET`), the month over every lane, the account's AI switch, and — for a
+ * step whose reservation was refused — whether its claim still stands. ONE statement. */
+async function researchBudget(
+  db: Db,
+  userId: string,
+  now: Date,
+  claim?: { runId: string; at: string },
+): Promise<{ week: number; month: number; aiEnabled: boolean; claimed: boolean }> {
   const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
   const [row] = (await db.all(sql`SELECT
-    (SELECT coalesce(sum(${weekCostSql(now)}), 0) FROM ${llmUsage} WHERE ${llmUsage.userId} = ${userId} AND ${llmUsage.createdAt} >= ${since} AND ${ownerUsageSql()}) AS week,
+    (SELECT coalesce(sum(${weekCostSql(now)}), 0) FROM ${llmUsage} WHERE ${llmUsage.userId} = ${userId} AND ${llmUsage.createdAt} >= ${since} AND ${researchUsageSql()}) AS week,
     ${monthSpentSql(userId, now)} AS month,
-    (SELECT json_extract(prefs, '$.aiEnabled') FROM user_preferences WHERE user_id = ${userId}) AS ai`)) as Array<{ week: number | null; month: number | null; ai: number | null }>;
-  return { week: Math.round(Number(row?.week ?? 0)), month: Math.round(Number(row?.month ?? 0)), aiEnabled: row?.ai !== 0 };
+    ${aiOnSql(userId)} AS ai,
+    ${claim ? sql`EXISTS (SELECT 1 FROM lifeos_research_runs WHERE id = ${claim.runId} AND status = 'stepping' AND updated_at = ${claim.at})` : sql`1`} AS claimed`)) as Array<{
+    week: number | null;
+    month: number | null;
+    ai: number | null;
+    claimed: number | null;
+  }>;
+  return { week: Math.round(Number(row?.week ?? 0)), month: Math.round(Number(row?.month ?? 0)), aiEnabled: row?.ai !== 0, claimed: row?.claimed === 1 };
 }
 
-/** Why the week or the month can't pay `worst`, or null. */
+/** Why research's week or the month can't pay `worst`, or null. */
 function capOf(budget: { week: number; month: number }, worst: number): "week_cap" | "month_cap" | null {
-  if (budget.week + worst > LLM_BUDGET.cutoffMicros) return "week_cap";
+  if (budget.week + worst > RESEARCH_BUDGET.capMicros) return "week_cap";
   if (budget.month + worst > LLM_MONTH_CAP.capMicros) return "month_cap";
   return null;
 }
@@ -460,7 +483,10 @@ export async function createResearchRun(db: Db, _env: Env, userId: string, input
   const again = async (): Promise<CreateOutcome | null> => {
     const [existing] = await db.select(DTO_COLUMNS).from(runs).where(eq(runs.id, input.runId));
     if (!existing) return null;
-    if (existing.userId !== userId || existing.ref !== input.ref || (existing.input !== null && existing.input !== inputJson)) return { ok: false, error: "run_conflict" };
+    // Its ref and words are compared while they stand; once purged, the id alone is the run.
+    if (existing.userId !== userId || (existing.purgedAt === null && (existing.ref !== input.ref || (existing.input !== null && existing.input !== inputJson)))) {
+      return { ok: false, error: "run_conflict" };
+    }
     return { ok: true, run: dtoOf(existing), created: false };
   };
   const repeated = await again();
@@ -543,6 +569,8 @@ export interface ResearchStepOptions {
 }
 
 const OVER_STEP: ResearchStepOutcome = { kind: "ok", live: false, nextAt: null };
+/** A step whose claim was taken (a Stop, a takeover): the run as it now stands, nothing written. */
+const OVER_STEP_OF = (rows: Array<{ status: string }>): ResearchStepOutcome => ({ kind: "ok", live: rows[0] ? isLive(rows[0].status) : false, nextAt: null });
 const REPAIR_NUDGE = "Call submit_result now, once, with what you found. It is the only tool you can call.";
 const RETRY_BACKOFF_MS = 10_000;
 
@@ -638,26 +666,42 @@ export async function researchStep(
   const maxUses = Math.min(RESEARCH_LIMITS.searchesPerCall, searchesLeft);
   const worst = worstMicros(messagesText.length, claimed.searches, maxUses);
   if (claimed.costMicros + worst > claimed.ceilingMicros) return finish("failed", "run_ceiling");
-  const budget = await researchBudget(db, userId, now);
-  if (!budget.aiEnabled) return finish("failed", "ai_off");
-  const cap = capOf(budget, worst);
-  if (cap) return finish("failed", cap);
 
-  // ── The call, on the record at its worst case before it is made ──
+  // ── The call, on the record at its worst case before it is made — ONE conditional statement (the review's MINORs 1, 2):
+  // written only while research's week and the month have room for it, AI is on for the account, no restore is under way,
+  // and this claim still stands (a Stop since the claim means no call). Refused: one read says why, and no call is made. ──
   const n = claimed.calls + 1;
   const usageId = newId();
-  await db.insert(llmUsage).values({
-    id: usageId,
-    userId,
-    kind: RESEARCH_KIND,
-    model: RESEARCH_MODEL,
-    inputTokens: 0,
-    outputTokens: RESEARCH_LIMITS.maxTokens,
-    costMicros: worst,
-    cacheHit: false,
-    requestFingerprint: fingerprint(runId, n, Math.min(RESEARCH_LIMITS.deadCallEstimateMicros, worst)),
-    createdAt: at,
-  });
+  const reserved = await reserveWithin(
+    db,
+    {
+      id: usageId,
+      userId,
+      kind: RESEARCH_KIND,
+      model: RESEARCH_MODEL,
+      inputTokens: 0,
+      outputTokens: RESEARCH_LIMITS.maxTokens,
+      costMicros: worst,
+      requestFingerprint: fingerprint(runId, n, Math.min(RESEARCH_LIMITS.deadCallEstimateMicros, worst)),
+      createdAt: at,
+    },
+    {
+      lane: researchUsageSql(),
+      capMicros: RESEARCH_BUDGET.capMicros,
+      also: sql`EXISTS (SELECT 1 FROM lifeos_research_runs WHERE id = ${runId} AND user_id = ${userId} AND status = 'stepping' AND updated_at = ${at}) AND ${aiOnSql(userId)} AND ${noRestoreSql(userId)}`,
+    },
+    now,
+  );
+  if (!reserved) {
+    const why = await researchBudget(db, userId, now, { runId, at });
+    if (!why.claimed) return OVER_STEP_OF(await db.select({ status: runs.status }).from(runs).where(mine));
+    if (!why.aiEnabled) return finish("failed", "ai_off");
+    const cap = capOf(why, worst);
+    if (cap) return finish("failed", cap);
+    // None of those: a restore began. The claim goes back, untouched.
+    await db.update(runs).set({ status: "active" }).where(ours);
+    return { kind: "restoring" };
+  }
   const result = await deps.callModel(env, { body: requestBody(messagesText, maxUses), maxTokens: RESEARCH_LIMITS.maxTokens });
   const billed = result.ok ? result : result.kind === "retryable" && result.usage ? { usage: result.usage, costMicros: result.costMicros ?? messagesCostMicros(RESEARCH_MODEL, result.usage) } : null;
   const spent = billed?.costMicros ?? 0;
@@ -681,13 +725,15 @@ export async function researchStep(
   if (lost) return { kind: "ok", live: isLive(lost.status), nextAt: null };
 
   if (!result.ok) {
-    if (result.kind === "out_of_credits") return finish("failed", OUT_OF_CREDITS_REASON, spent);
-    if (result.kind === "no_key") return finish("failed", "no_key", spent);
-    if (result.kind === "rejected") return finish("failed", "rejected", spent);
+    // A failed call is a call, and a cut one's searches are searches (the review's MINOR 3): both count toward the run's caps.
+    const made = { calls: n, searches: claimed.searches + (result.kind === "retryable" ? (result.usage?.webSearches ?? 0) : 0) };
+    if (result.kind === "out_of_credits") return finish("failed", OUT_OF_CREDITS_REASON, spent, made);
+    if (result.kind === "no_key") return finish("failed", "no_key", spent, made);
+    if (result.kind === "rejected") return finish("failed", "rejected", spent, made);
     const retries = claimed.retries + 1;
-    if (retries >= RESEARCH_LIMITS.retries) return finish("failed", "retries", spent, { retries });
+    if (retries >= RESEARCH_LIMITS.retries) return finish("failed", "retries", spent, { ...made, retries });
     const end = endAt();
-    await db.update(runs).set({ status: "active", retries, updatedAt: end, costMicros: sql`${runs.costMicros} + ${spent}` }).where(ours);
+    await db.update(runs).set({ status: "active", ...made, retries, updatedAt: end, costMicros: sql`${runs.costMicros} + ${spent}` }).where(ours);
     return { kind: "ok", live: true, nextAt: new Date(Date.parse(end) + RETRY_BACKOFF_MS * 2 ** (retries - 1)).toISOString() };
   }
 
@@ -750,7 +796,7 @@ export async function sweepResearchRuns(db: Db, now: Date): Promise<{ expired: n
     .returning({ id: runs.id });
   const purged = await db
     .update(runs)
-    .set({ input: null, messages: null, seen: null, result: null, purgedAt: at })
+    .set({ ref: "", input: null, messages: null, seen: null, result: null, purgedAt: at })
     .where(
       and(
         isNull(runs.purgedAt),

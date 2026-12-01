@@ -38,7 +38,7 @@ import {
   type KeyLine,
   type SetEstimate,
 } from "./design-orchestrate.js";
-import { DEV_BUDGET, devBudgetStatus, devUsageSql, LLM_BUDGET, LLM_MONTH_CAP, llmBudgetStatus, monthSpentSql, ownerUsageSql, REHEARSAL_USAGE_PREFIX, weekCostSql } from "./llm.js";
+import { DEV_BUDGET, devBudgetStatus, devUsageSql, LLM_BUDGET, LLM_MONTH_CAP, llmBudgetStatus, monthSpentSql, ownerUsageSql, REHEARSAL_USAGE_PREFIX, reserveWithin, weekCostSql } from "./llm.js";
 import { utf8Bytes } from "./utf8.js";
 import {
   callMessages,
@@ -3016,19 +3016,30 @@ async function modelStep(s: StepCtx): Promise<Advance> {
   // ── The call, on the record before it is made ──
   // At its worst case (above): pessimistic, because a step killed mid-call never comes back to correct it. The real
   // usage replaces it once the answer is in.
+  // One conditional statement (LifeOS 2b-A review, MINOR 1): written only while the lane's week and the month still have
+  // room for this worst case, judged by the write itself — a research run's or another call's reservation landing since the
+  // read above can't let both through. No room now: no call, and the run stops at the cap that refused it.
   const usageId = newId();
-  await db.insert(llmUsage).values({
-    id: usageId,
-    userId,
-    kind: usageKindOf(run.role, settings.rehearsal),
-    model,
-    inputTokens: promptTokens,
-    outputTokens: worst.outputTokens,
-    costMicros: worstMicros,
-    cacheHit: false,
-    requestFingerprint: callFingerprint(run.id, state.calls + 1, deadEstimate),
-    createdAt: s.claimAt,
-  });
+  const reserved = await reserveWithin(
+    db,
+    {
+      id: usageId,
+      userId,
+      kind: usageKindOf(run.role, settings.rehearsal),
+      model,
+      inputTokens: promptTokens,
+      outputTokens: worst.outputTokens,
+      costMicros: worstMicros,
+      requestFingerprint: callFingerprint(run.id, state.calls + 1, deadEstimate),
+      createdAt: s.claimAt,
+    },
+    settings.rehearsal ? { lane: devUsageSql(), capMicros: DEV_BUDGET.capMicros } : { lane: ownerUsageSql(), capMicros: LLM_BUDGET.cutoffMicros },
+    new Date(Date.now()),
+  );
+  if (!reserved) {
+    const now2 = await laneWeek(db, userId, settings.rehearsal === true);
+    return end({ ...stop(state, "stopped_cap", now2.monthly ? "monthly_cap" : "weekly_cap", now2.monthly ? LINES.monthlyCap : LINES.weeklyCap), stopTree: true });
+  }
   const result = await deps.callModel(env, {
     model,
     system: capSystemBreakpoints(state.system ?? []),
