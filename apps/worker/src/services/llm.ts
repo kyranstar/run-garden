@@ -67,6 +67,17 @@ export function researchUsageSql(): SQL {
   return sql`(${llmUsage.kind} = ${LIFEOS_RESEARCH_USAGE_KIND})`;
 }
 
+/**
+ * RESEARCH'S OWN CALENDAR MONTH (build 2b-A part 2): LifeOS research spends at most this in a UTC calendar month, inside the
+ * $60 month over every lane — so the training coach always keeps at least $35 of it, however much research the week allows.
+ */
+export const RESEARCH_MONTH_CAP = { capMicros: 25_000_000 };
+
+/** Research's spend this UTC month, as a scalar subquery for its one statement. */
+export function researchMonthSpentSql(userId: string, now: Date): SQL {
+  return sql`(SELECT coalesce(sum(${weekCostSql(now)}), 0) FROM ${llmUsage} WHERE ${llmUsage.userId} = ${userId} AND ${llmUsage.createdAt} >= ${monthStartIso(now)} AND ${researchUsageSql()})`;
+}
+
 export interface LlmBudgetStatus {
   spentMicros: number;
   warn: boolean;

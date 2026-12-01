@@ -45,7 +45,7 @@ import type { Db } from "./db.js";
 import { noRestoreSql, restoreInProgress } from "./account-state.js";
 import { OUT_OF_CREDITS_REASON } from "./ai-credits.js";
 import { gatewayRouting } from "./gateway-route.js";
-import { LIFEOS_RESEARCH_USAGE_KIND, LLM_MONTH_CAP, monthSpentSql, RESEARCH_BUDGET, researchUsageSql, RESERVATION_MARK, reserveWithin, weekCostSql } from "./llm.js";
+import { LIFEOS_RESEARCH_USAGE_KIND, LLM_MONTH_CAP, monthSpentSql, RESEARCH_BUDGET, RESEARCH_MONTH_CAP, researchMonthSpentSql, researchUsageSql, RESERVATION_MARK, reserveWithin, weekCostSql } from "./llm.js";
 import {
   DEFAULT_DESIGN_MODEL,
   designModelTimeoutMs,
@@ -434,25 +434,30 @@ async function researchBudget(
   userId: string,
   now: Date,
   claim?: { runId: string; at: string },
-): Promise<{ week: number; month: number; aiEnabled: boolean; claimed: boolean }> {
+): Promise<{ week: number; month: number; researchMonth: number; aiEnabled: boolean; claimed: boolean }> {
   const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
   const [row] = (await db.all(sql`SELECT
     (SELECT coalesce(sum(${weekCostSql(now)}), 0) FROM ${llmUsage} WHERE ${llmUsage.userId} = ${userId} AND ${llmUsage.createdAt} >= ${since} AND ${researchUsageSql()}) AS week,
     ${monthSpentSql(userId, now)} AS month,
+    ${researchMonthSpentSql(userId, now)} AS research_month,
     ${aiOnSql(userId)} AS ai,
     ${claim ? sql`EXISTS (SELECT 1 FROM lifeos_research_runs WHERE id = ${claim.runId} AND status = 'stepping' AND updated_at = ${claim.at})` : sql`1`} AS claimed`)) as Array<{
     week: number | null;
     month: number | null;
+    research_month: number | null;
     ai: number | null;
     claimed: number | null;
   }>;
-  return { week: Math.round(Number(row?.week ?? 0)), month: Math.round(Number(row?.month ?? 0)), aiEnabled: row?.ai !== 0, claimed: row?.claimed === 1 };
+  return {
+    week: Math.round(Number(row?.week ?? 0)), month: Math.round(Number(row?.month ?? 0)), researchMonth: Math.round(Number(row?.research_month ?? 0)),
+    aiEnabled: row?.ai !== 0, claimed: row?.claimed === 1,
+  };
 }
 
-/** Why research's week or the month can't pay `worst`, or null. */
-function capOf(budget: { week: number; month: number }, worst: number): "week_cap" | "month_cap" | null {
+/** Why research's week, research's own month (`RESEARCH_MONTH_CAP`) or the month over every lane can't pay `worst`, or null. */
+function capOf(budget: { week: number; month: number; researchMonth: number }, worst: number): "week_cap" | "month_cap" | null {
   if (budget.week + worst > RESEARCH_BUDGET.capMicros) return "week_cap";
-  if (budget.month + worst > LLM_MONTH_CAP.capMicros) return "month_cap";
+  if (budget.researchMonth + worst > RESEARCH_MONTH_CAP.capMicros || budget.month + worst > LLM_MONTH_CAP.capMicros) return "month_cap";
   return null;
 }
 
@@ -688,7 +693,8 @@ export async function researchStep(
     {
       lane: researchUsageSql(),
       capMicros: RESEARCH_BUDGET.capMicros,
-      also: sql`EXISTS (SELECT 1 FROM lifeos_research_runs WHERE id = ${runId} AND user_id = ${userId} AND status = 'stepping' AND updated_at = ${at}) AND ${aiOnSql(userId)} AND ${noRestoreSql(userId)}`,
+      also: sql`EXISTS (SELECT 1 FROM lifeos_research_runs WHERE id = ${runId} AND user_id = ${userId} AND status = 'stepping' AND updated_at = ${at}) AND ${aiOnSql(userId)} AND ${noRestoreSql(userId)}
+        AND ${researchMonthSpentSql(userId, now)} + ${worst} <= ${RESEARCH_MONTH_CAP.capMicros}`,
     },
     now,
   );
