@@ -40,6 +40,36 @@ Enforced budget per rolling 7 days (from `llm_usage` cost records):
 AI can also be disabled globally (`AI_DEFAULT_ENABLED=0`) or per-user
 (preferences). The app is fully functional with AI off.
 
+### LifeOS research (hosted; `services/lifeos-research.ts`)
+
+A research run is Opus 5.5 with Claude's web search and web fetch. It has its own caps, each checked against a call's
+**worst case** before the call is made, in the same statement that writes the call's row (`llm.ts` `reserveWithin`):
+**$6 a run, $15 a rolling week, $25 a calendar month**, inside the $60 month over every lane.
+
+A call's worst case (`worstMicros`), at Opus 5.5's prices ($5 a million tokens written to the cache, $0.20 read,
+$20 out):
+
+| Part | Counted as |
+|---|---|
+| The prompt so far | its characters ÷ 3.5, all written to the cache |
+| Each search already made, and each it may make (8 a call, 16 a run) | 30,000 tokens written, and $0.01 |
+| Each page it may open (6 a call, 6 a run; a page is cut at 12,000 tokens) | 15,000 tokens written, and the whole prompt read once more from the cache |
+| The answer | 64,000 tokens out ($1.28) |
+
+A first call reserves about **$3.42** (about 332,000 prompt tokens: $1.66 written, $0.40 for six more readings, $1.28
+out, $0.08 of searches). It was $2.56 before the run could open pages. Opening a page has no fee of its own: its text
+is the call's input. A recorded eight-search call cost $0.37 (2026-11-30); six pages at their cap add at most about
+$0.45 to such a call.
+
+The run's cap on pages is 6, not 10: with 10, a second call no longer fit under the $6 ceiling after a first call that
+used everything a call may. Take that first call at $1.13 (8 searches and 6 pages at their cap, 110,000 tokens written,
+900,000 read back, 16,000 out): the second call's worst case is then $4.62 with no pages left to open ($5.75 in all),
+and would be $5.49 with four left ($6.62). The ceiling stayed; the cap came down
+(`lifeos-research-pages.test.ts` pins the second call).
+
+Not held by the reservation: a **PDF** (the page cap applies to text only). The prompt forbids opening one, the call
+that did is settled at what it really cost, and the run takes no further call.
+
 ## Why there is no Strava line here
 
 Strava's developer program has required a paid subscription (~$12/mo) for API

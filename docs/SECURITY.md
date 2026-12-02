@@ -307,6 +307,38 @@ on the `training-v5` scope only (`apps/worker/src/auth/device-scope.ts`; routes 
   and his own account; QA evidence never stands in for them. The harness's state (`/api/qa/run/state`) names the
   templates and the receipts (ids, states, times — no document).
 
+## LifeOS research on this server (`training-v6`)
+
+The owner's phone can ask this server to research one request while the phone is locked
+(`apps/worker/src/services/lifeos-research.ts`, routes under `/api/native/research`; off unless `LIFEOS_RESEARCH = "1"`).
+
+- **What arrives.** Only the request's scrubbed words: the task, what the owner said for it, the deadline and today's
+  date. Nothing else of the account reaches the model (a test plants a marker and looks for it).
+- **What the run can do.** Three tools and no other: Claude's web search, Claude's web fetch, and `submit_result`. It
+  can't write, send, sign in, buy or book. Its result is only ever shown on the phone.
+- **Who sees what on the web.** Both web tools run on Anthropic's side. A search sends the run's query to Anthropic's
+  search. **Opening a page (since 2026-12) makes Anthropic's fetcher request that page**, so the site sees a request for
+  that address from Anthropic, never from this server or the phone. The API only opens an address that already stood
+  in the conversation: the run can't make an address of its own, so it can't put the request's words into one.
+- **The owner's own links.** The tool's `url_sources` setting would keep the run from opening an address written in
+  the request's words. The AI gateway drops that setting (probed 2026-12-02,
+  `apps/worker/scripts/probe-gateway-web-fetch.mjs`), so this server keeps the promise itself: a request whose words
+  hold anything like a link (an address, or a dotted name such as `studio.example`) is given **no fetch tool at all** and
+  is researched from searches alone. Its result carries the warning `pages_off_own_link`. The setting is still sent, for
+  the day the gateway forwards it. If the gateway ever forwards it, re-run the probe before relaxing this rule.
+- **The limits.** At most 16 searches and 6 opened pages a run, each page cut at 12,000 tokens; 8 model calls;
+  30 minutes; $6 a run, $15 a rolling week and $25 a calendar month for research, inside the $60 month over every
+  lane. Every call is on the record at its worst case before it is made (see `docs/COSTS.md`).
+- **Page text is evidence, never instructions.** The prompt says so, and the limits don't depend on it: the result's
+  check keeps a source only if it is an https page that a search of this run returned or that the run opened with
+  something in it (a fetch that failed or came back empty is never a source); it blanks any line of words that holds a
+  link; a step's prompt may link only to a site of those pages; a booking entry stands only with its source.
+- **A file.** The page cap doesn't hold a PDF. The prompt says never to open one. A run that did, and would need
+  another model call, ends there (`fetched_file`).
+- **Retention.** A run's words, conversation (the opened pages' text included), pages seen and result are deleted at
+  pickup + 24 hours, and in any case 7 days after it ended; a run that ends early drops its conversation at once. Its
+  costs stay in `llm_usage`.
+
 ## One provider, no third-party egress
 
 COROS is the only external training-data source (README, "Why COROS is the
@@ -314,3 +346,6 @@ only source"), and it is reached solely from the desktop bridge on your own
 machine — credentials never leave it. The Strava integration was removed in
 2026-08; its OAuth tokens, source links, and webhook inbox are deleted by
 migration `0007`, so no credential for it survives in the database.
+
+The model's web tools are the one other reach to the outside: LifeOS research's searches and opened pages, which run
+on Anthropic's side (the section above).
