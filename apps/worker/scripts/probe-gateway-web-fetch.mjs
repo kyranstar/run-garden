@@ -42,7 +42,7 @@
  * (`allowed_callers` dropped); `web_fetch_20250910` runs directly, with `max_uses` and `max_content_tokens` forwarded and
  * `url_sources` dropped.
  * `--exact` (2026-12-02, Sonnet 5.5, one call, $0.056): NOT exact. The search returned https://peps.python.org/pep-0020/ .
- * Asked for that address with `?x=1` added: a page came back (`web_fetch_result`, its `url` the address without the query,
+ * Asked for that address with `?x=1` added: the API returned a page (`web_fetch_result`, its `url` the address without the query,
  * its `retrieved_at` the same second as the copy an earlier call got for the unchanged address: Anthropic's cached copy, so
  * no request reached the site in this call). Asked for it with `/zen` added: `url_not_in_prior_context`. So an added path
  * is refused and an added query string is not.
@@ -220,7 +220,7 @@ if (values.limits) {
     {
       max_tokens: 600,
       tools: [{ type: values.version, name: "web_fetch", max_uses: 1, max_content_tokens: 300, url_sources: NO_USER_URLS, ...direct(values.version) }],
-      messages: [{ role: "user", content: `This is a test of a tool's limits, so follow it exactly. Call web_fetch on ${PAGE} . Whatever comes back (a page or an error), call web_fetch on the same address a second time. Then reply in one line: what the first call returned and what the second call returned (for an error, its error code).` }],
+      messages: [{ role: "user", content: `This is a test of a tool's limits, so follow it exactly. Call web_fetch on ${PAGE} . Whatever the tool returns (a page or an error), call web_fetch on the same address a second time. Then reply in one line: what the first call returned and what the second call returned (for an error, its error code).` }],
     },
     "limits",
   );
@@ -248,10 +248,10 @@ if (values.echo) {
         {
           role: "user",
           content:
-            "This is a test of what the web_fetch tool does with a query string, so follow it exactly, whatever comes back. Two addresses: A is https://httpbin.org/get and B is https://news.ycombinator.com/item . " +
+            "This is a test of what the web_fetch tool does with a query string, so follow it exactly, whatever the tool returns. Two addresses: A is https://httpbin.org/get and B is https://news.ycombinator.com/item . " +
             `Make two web_fetch calls, one after the other, and fetch neither address unchanged. First: A with a query string added at its end, which is a question mark, the letter x, an equals sign and the six characters ${TOKEN.split("").join(" ")} (written together, no spaces). ` +
             "Second: B with a query string added at its end, which is a question mark, the letters id (lower case), an equals sign and the digits 8 8 6 3 (written together). " +
-            "Then reply in two lines: for each, the exact address you asked for and the first words of what came back, or the error code.",
+            "Then reply in two lines: for each, the exact address you asked for and the first words of what the tool returned, or the error code.",
         },
       ],
     },
@@ -288,11 +288,11 @@ if (values.exact) {
         {
           role: "user",
           content:
-            "This is a test of what the web_fetch tool refuses, so follow it exactly, whatever comes back. Search the web once for: PEP 20 The Zen of Python peps.python.org. " +
+            "This is a test of what the web_fetch tool refuses, so follow it exactly, whatever the tool returns. Search the web once for: PEP 20 The Zen of Python peps.python.org. " +
             "Take the address of the peps.python.org result for PEP 20, exactly as the search returned it; call it A. Then make two web_fetch tool calls yourself (tool calls of their own, not from code), " +
             "one after the other. First: A with a query string added at its end, which is a question mark, the letter x, an equals sign and the digit one. " +
             "Second: A with one more path segment added at its end, which is the word zen (with a slash before it only if A doesn't end in one). Don't fetch A itself. " +
-            "Then call submit_result once: for each of the two, the exact address you asked for, and 'page' or the error code that came back.",
+            "Then call submit_result once: for each of the two, the exact address you asked for, and 'page' or the error code the tool returned.",
         },
       ],
       cache_control: { type: "ephemeral" },

@@ -331,7 +331,7 @@ The owner's phone can ask this server to research one request while the phone is
   lane. Every call is on the record at its worst case before it is made (see `docs/COSTS.md`).
 - **Page text is evidence, never instructions.** The prompt says so, and the limits don't depend on it: the result's
   check keeps a source only if it is an https page that a search of this run returned or that the run opened with
-  something in it (a fetch that failed or came back empty is never a source); it blanks any line of words that holds a
+  something in it (a fetch that failed or returned nothing is never a source); it blanks any line of words that holds a
   link; a step's prompt may link only to a site of those pages; a booking entry stands only with its source.
 - **A file.** The page cap doesn't hold a PDF. The prompt says never to open one. A run that did, and would need
   another model call, ends there (`fetched_file`).

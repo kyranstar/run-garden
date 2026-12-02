@@ -64,7 +64,7 @@ $0.45 to such a call.
 The run's cap on pages is 6, not 10: with 10, a second call no longer fit under the $6 ceiling after a first call that
 used everything a call may. Take that first call at $1.13 (8 searches and 6 pages at their cap, 110,000 tokens written,
 900,000 read back, 16,000 out): the second call's worst case is then $4.62 with no pages left to open ($5.75 in all),
-and would be $5.49 with four left ($6.62). The ceiling stayed; the cap came down
+and would be $5.49 with four left ($6.62). The ceiling was kept and the cap lowered
 (`lifeos-research-pages.test.ts` pins the second call).
 
 Not held by the reservation: a **PDF** (the page cap applies to text only). The prompt forbids opening one, the call

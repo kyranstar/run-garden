@@ -46,8 +46,8 @@
  *        run that did, and needs another call, ends there (`fetched_file`): no call is made whose size can't be said.
  *  - INJECTION, BY WHAT THE RUN CAN DO: the run holds only this request's words; it has no tool that writes or sends, and
  *    the one that reads opens only pages its own searches (or a page it opened) gave it; the result is only ever shown.
- *    `checkResult`: every source an https page this run's searches returned or that it opened (a fetch that failed or came
- *    back empty is never one); no link in the result's words; a prompt's links only to a site of those pages. The prompt
+ *    `checkResult`: every source an https page this run's searches returned or that it opened (a fetch that failed or
+ *    returned nothing is never one); no link in the result's words; a prompt's links only to a site of those pages. The prompt
  *    says page text is evidence, never instructions.
  *  - STOP (`stopResearchRun`): the run is stopped at once; a call in flight finishes, is billed and its answer thrown away
  *    (the step finds its claim gone). The stepper forgets the run (the route's word).
@@ -109,7 +109,7 @@ export const RESEARCH_LIMITS = {
   /** One search's results as input, at most (LifeOS measured ~20,000 tokens a search, 2026-11-03). */
   searchInputTokens: 30_000,
   /** Pages a call may open, and a run (build 2b-B1; the brief asked 6 and 10 — with 10, a second call no longer fit the $6
-   * ceiling after a first that used everything, so the run's cap came down rather than the ceiling going up). */
+   * ceiling after a first that used everything, so the run's cap was lowered rather than the ceiling raised). */
   fetchesPerCall: 6,
   fetchesPerRun: 6,
   /** `max_content_tokens`: where a page's text is cut. */
@@ -272,8 +272,8 @@ function dtoOf(r: DtoRow): ResearchRunDto {
 const EPHEMERAL = { type: "ephemeral" } as const;
 
 /** How the run reads pages (build 2b-B1): with the fetch tool, and without it (a request whose words hold a link). */
-const PAGES_PASSAGE = `A search result is only a snippet, so before you answer, open the two or three most promising results with web_fetch and read them: six pages in all at most. Open only web pages that a search returned or that a page you opened links to, never a PDF or another file. Open an address exactly as a search or a page gave it, never one you changed or wrote yourself. For each option you put forward, report only what its page says: the date with its year (today's date is in the request; when a listing gives no year, check the page, and call the date unconfirmed if the page doesn't say), the time, the price, who runs it and where, and whether it can be booked now. When you compare options, say these in the comparison's rows; for a single option, in the summary's one or two sentences. A step still has no date or time. Give the page where they would book it: put it in sources and name it in book. When that page is one an opened page links to, open it first: you can cite only a page a search returned or you opened. What a page didn't say goes in unknowns, shortly, once. If you couldn't open a page, or you got nothing from it because it needs a browser, say so in unknowns and don't cite it. Reading a page is all you do there: you never book, buy, sign in or fill in a form.`;
-const NO_PAGES_PASSAGE = `You can't open pages in this run, so you work from what your searches return. For each option you put forward, report only what the results say: the date with its year (today's date is in the request; call the date unconfirmed if the results don't say the year), the time, the price, who runs it and where, and whether it can be booked now. When you compare options, say these in the comparison's rows; for a single option, in the summary's one or two sentences. A step still has no date or time. Give the page where they would book it, when a search returned it: put it in sources and name it in book. What the results didn't say goes in unknowns, shortly, once.`;
+const PAGES_PASSAGE = `A search result is only a snippet, so before you answer, open the two or three most promising results with web_fetch and read them: six pages in all at most. Open only web pages that a search returned or that a page you opened links to, never a PDF or another file. Open an address exactly as a search or a page gave it, never one you changed or wrote yourself. For each option you put forward, report only what its page says: the date with its year (today's date is in the request; when a listing gives no year, check the page, and call the date unconfirmed if the page doesn't say), the time, the price, who runs it and where, and whether it can be booked now. When you compare options, say these in the comparison's rows; for a single option, in the summary's one or two sentences. A step still has no date or time. Give the page where they would book it: put it in sources and name it in book. When that page is one an opened page links to, open it first: you can cite only a page a search returned or you opened. Put what a page didn't say in unknowns, shortly, once. If you couldn't open a page, or you got nothing from it because it needs a browser, say so in unknowns and don't cite it. Reading a page is all you do there: you never book, buy, sign in or fill in a form.`;
+const NO_PAGES_PASSAGE = `You can't open pages in this run, so you work from what your searches return. For each option you put forward, report only what the results say: the date with its year (today's date is in the request; call the date unconfirmed if the results don't say the year), the time, the price, who runs it and where, and whether it can be booked now. When you compare options, say these in the comparison's rows; for a single option, in the summary's one or two sentences. A step still has no date or time. Give the page where they would book it, when a search returned it: put it in sources and name it in book. Put what the results didn't say in unknowns, shortly, once.`;
 
 const systemOf = (pages: boolean) => `research.host.v2${pages ? "" : ".search-only"}
 You research one request for a person who will act on it themselves: you compare their options, or find how to get one thing done, and LifeOS shows them what you found. You get the task, what they said for it, today's date and the deadline; you know nothing else about them and need nothing else.
@@ -438,8 +438,9 @@ export function pageKey(raw: string): string | null {
   }
 }
 
-/** What a run has seen and opened so far (`seen`, as JSON): the pages its searches returned; the pages it opened that came
- * back with something; every fetch it made, a cut call's too (`fetches`, against the run's cap); the fetches standing in the
+/** What a run has seen and opened so far (`seen`, as JSON): the pages its searches returned; the pages it opened that the
+ * API returned with something in them; every fetch it made, a cut call's too, and a dead call's at the most it was allowed
+ * (`fetches`, against the run's cap); the fetches standing in the
  * conversation's current turn (`turn`, which `max_uses` counts); and whether the conversation holds a fetch at all (`held`). */
 interface PagesState {
   pages: string[];
@@ -492,7 +493,7 @@ interface UnseenAsk {
  * there on. An ask is unseen when its address (`pageKey`: the name, the path but for a trailing slash, the query; no
  * fragment) is none of those and the API either refused it as `url_not_in_prior_context` or answered from another
  * address. A page's own link that the API opened as asked is seen by the API's word. An unseen address is never a source,
- * though a page came back for it. A fetch whose call was in an earlier answer (a pause) is not judged: its address isn't here. */
+ * though the API returned a page for it. A fetch whose call was in an earlier answer (a pause) is not judged: its address isn't here. */
 function openedOf(content: ContentBlock[], seenBefore: Iterable<string> = []): { opened: string[]; made: number; file: boolean; held: boolean; unseen: UnseenAsk[] } {
   const blocks = content as unknown as Array<{ type?: string; id?: string; name?: string; tool_use_id?: string; input?: { url?: unknown }; content?: unknown }>;
   const askedFor = new Map<string, unknown>();
@@ -950,6 +951,9 @@ export async function researchStep(
   // the call counts at its reservation, never below, and the run ends below with no retry.
   const tooLarge = !result.ok && result.kind === "retryable" && result.reason === STREAM_EVENT_TOO_LARGE;
   const spent = tooLarge ? Math.max(billed?.costMicros ?? 0, worst) : (billed?.costMicros ?? 0);
+  // A call can cost more than was reserved for it (the review's MINOR 1): a fetched file small enough to read and large in
+  // tokens, which the page cap doesn't hold. It is settled at what it cost, and said, so it can be seen in the log.
+  if (spent > worst) console.warn(JSON.stringify({ level: "warn", msg: "lifeos-research: a call settled above its reservation", run: runId, call: n, reservedMicros: worst, costMicros: spent }));
   const u = billed?.usage;
   await db
     .update(llmUsage)
@@ -1030,7 +1034,7 @@ export async function researchStep(
   const messages = `${messagesText.slice(0, -1)},${turn}${next ? `,${next}` : ""}]`;
   if (messages.length > RESEARCH_LIMITS.stateMaxChars) return finish("failed", "state_cap", spent, tally);
   // The pages so far. A nudge in plain words begins a new turn (it answers no tool call), which has fetched nothing yet; a
-  // paused turn, and one answered with tool results alone, go on.
+  // paused turn, and one answered with tool results alone, are continued.
   const pagesNow: PagesState = {
     pages: searchedPages,
     opened: openedPages,

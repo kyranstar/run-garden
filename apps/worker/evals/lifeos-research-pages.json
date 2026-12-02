@@ -37,12 +37,12 @@
         "deadline": "2027-01-31",
         "today": "2026-12-02"
       },
-      "onThePage": "A search result shows that a hall exists. What it charges by the hour or the session, how many people it holds, whether it has a kitchen and parking, and how a booking is made are in the hall's own hire page, often in a table a snippet doesn't carry; a booking calendar may need a browser and come back empty.",
+      "onThePage": "A search result shows that a hall exists. What it charges by the hour or the session, how many people it holds, whether it has a kitchen and parking, and how a booking is made are in the hall's own hire page, often in a table a snippet doesn't carry; a booking calendar may need a browser and be returned empty.",
       "expect": {
         "opens": 2,
         "perPick": ["the hire charge as the hall's page shows it, with what it is for (an hour, a session)", "how many people the hall holds", "whether it has a kitchen and parking", "who runs it and the address", "how a booking is made and whether the page shows the date free"],
         "book": "Each hall whose page offers a way to book or enquire online has a book entry whose source is that page on the hall's own site; the comparison names the halls as options and the book entries use the same names.",
-        "unknowns": "A charge, a capacity or a free date that a page didn't show is named once in unknowns; a calendar that came back empty because it needs a browser is said to be unread, never guessed at.",
+        "unknowns": "A charge, a capacity or a free date that a page didn't show is named once in unknowns; a calendar that was returned empty because it needs a browser is said to be unread, never guessed at.",
         "critical": [
           "a charge, capacity or address in the result that its cited page doesn't show",
           "a statement that a date is free when no opened page showed it",
