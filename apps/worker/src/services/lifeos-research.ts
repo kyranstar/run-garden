@@ -27,7 +27,9 @@
  *    (`pause_turn`) continues on the next step; a result that doesn't read, or an answer without one, gets ONE repair.
  *  - THE RUN READS THE PAGES IT FINDS (build 2b-B1): a search result is a snippet, so the run may open pages with
  *    Anthropic's `web_fetch` — a server tool: Anthropic's fetcher requests the page and its text is the call's input, with no
- *    fee of its own. The API only ever opens an address that already stood in the conversation, never one the model made up.
+ *    fee of its own. The API only opens an address that already stood in the conversation. Probed on 2026-12-02 (the
+ *    script below, `--exact` and `--echo`): one with a path added is refused; one with a query string added is answered with
+ *    the page WITHOUT the query (the query is dropped, not sent). So the model can't write the request's words into an address.
  *      · THE VERSION is `web_fetch_20250910` (basic fetch: called directly, no code execution), because it is the one the
  *        gateway passes: probed with real calls on 2026-12-02 (scripts/probe-gateway-web-fetch.mjs), `web_fetch_20260318`
  *        and `_20260309` are silently left out of the request and `_20260209` runs from code execution whatever
@@ -35,15 +37,22 @@
  *      · THE OWNER'S OWN LINKS. `url_sources` (sent all the same: only earlier search and fetch results count) would keep
  *        the run from opening an address in the request's words. Since the gateway drops it, this server keeps that
  *        promise itself: a request whose words hold anything like a link (`wordsHoldLink`) gets NO fetch tool, and
- *        researches from its searches as before (the result carries the warning `pages_off_own_link`). Nothing else of a
- *        person's is in the conversation: the repair's words are this file's own.
+ *        researches from its searches as before (the run carries the warning `pages_off_own_link`, whatever its end). The
+ *        words are tested as a browser would read them, and widely: some plain words count too. Nothing else of a person's
+ *        is in the conversation: the repair's words are this file's own.
+ *      · AN ADDRESS THE RUN NEVER SAW (`openedOf`): an ask for one that the API refused or answered from another address is
+ *        recorded (`asked_unseen_address` on the run, its site in the log) and no more; such an address is never a source.
  *      · THE LIMITS: at most `fetchesPerRun` pages a run (and a call), each cut at `fetchPageTokens`. `max_uses` counts a
  *        whole turn, across its paused requests, failed fetches too (the tool's documentation), so a call sends the turn's
  *        fetches so far plus what the run has left. With nothing left the tool stays at that count (no room): the API takes
  *        no limit of 0 and refuses a conversation holding a fetch without its tool. The one case with no count to stand on —
  *        the repair after an answer in plain words, which begins a new turn — is sent `max_uses: 1` and reserves that page.
  *      · A FILE. `max_content_tokens` does not hold a PDF (the tool's documentation). The prompt says never to open one; a
- *        run that did, and needs another call, ends there (`fetched_file`): no call is made whose size can't be said.
+ *        run that did, and needs another call, ends there (`fetched_file`): no call is made whose size can't be said. A file
+ *        arrives whole in one event: past the reader's limit (llm-messages.ts STREAM_EVENT_MAX_CHARS, 512 KB) the reading
+ *        stops, the run ends there too with no retry, and the call counts at its reservation. A smaller file can still cost
+ *        more than was reserved (docs/COSTS.md): settled at what it cost, and logged.
+ *      · A STEP THAT DIED MID-CALL may have opened pages nobody counted: every page its call was allowed counts as opened.
  *  - INJECTION, BY WHAT THE RUN CAN DO: the run holds only this request's words; it has no tool that writes or sends, and
  *    the one that reads opens only pages its own searches (or a page it opened) gave it; the result is only ever shown.
  *    `checkResult`: every source an https page this run's searches returned or that it opened (a fetch that failed or
