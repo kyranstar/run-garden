@@ -319,19 +319,33 @@ The owner's phone can ask this server to research one request while the phone is
 - **Who sees what on the web.** Both web tools run on Anthropic's side. A search sends the run's query to Anthropic's
   search. **Opening a page (since 2026-12) makes Anthropic's fetcher request that page**, so the site sees a request for
   that address from Anthropic, never from this server or the phone. The API only opens an address that already stood
-  in the conversation, and the run can't write the request's words into one. Probed on 2026-12-02
-  (`apps/worker/scripts/probe-gateway-web-fetch.mjs`, `--exact` and `--echo`): asked for a seen address with a path
-  added, the API refuses; asked for one with a query string added, it answers with the page **without** the query (a
-  page that echoes its own query showed none). The pages in that probe were Anthropic's stored copies, so what a fetch
-  with no stored copy sends was not watched.
+  in the conversation, and the run can't write the request's words into one. The evidence is three checks on
+  2026-12-02 (`apps/worker/scripts/probe-gateway-web-fetch.mjs`, `--exact`, `--echo` and `--echo-live`): asked for a
+  seen address with a path added, the API refused; asked for one with a query string added, it answered with the page
+  **without** the query. The first two were answered from Anthropic's stored copies. The third was a live fetch: an
+  address made up for the check (so no copy of it could exist), at a site that echoes the request it receives, asked
+  for with a query added. The page was fetched in that call, and the site had been asked for the address without the
+  query. One example of each kind; not tried: a changed value in a query the address already had, another site name
+  under the same domain, a port.
 - **What a site can still learn: a choice.** A site that lists a link for each city or each price band learns which of
   its links was opened, as it would from anyone who browses it. A hostile page could plant such a list and lead the run
   down it: a few bits a page. A page can also put a look-alike booking page in front of the owner: the result's check
   proves the run saw a page, not that it is the organiser's own.
 - **An address the run never saw.** Every time the run asks the fetch for an address that no search returned and no
   opened page was answered from, and the API refuses it or answers from another address, the run carries the warning
-  `asked_unseen_address` and the Worker logs the site's name (never the address). No run is ended for it. Such an
-  address is never a source, though a page was returned for it.
+  `asked_unseen_address` and the Worker logs the site's name (never the address). The same for an ask with a name or
+  password before the site's name. No run is ended for it. Such an address is never stored: a result that cites it is
+  given the address the API answered from.
+  - **What the warning sees:** the API correcting the model (answering from another address) or refusing it. So it
+    counts how often the model changes an address. An ordinary redirect of a page's own link sets it off too.
+  - **What it doesn't see:** an ask the API answers from the very address asked for. That is how a page's own link
+    looks, and it is also how it would look if the API ever did fetch an address the model wrote. The warning does
+    not watch the API; the checks above do. It is also silent for an ask whose page arrives after a pause, and for one
+    refused for another reason (too long, not allowed). Read it as a rough count both ways.
+  - **The log line holds the site's name, and a made-up site's name is the model's writing** (it could hold the
+    request's words, as in `find-a-pottery-class.collector.example`). That line is in the Worker's own log, not on the
+    run's row, so the run's deletion does not remove it. This Worker keeps no logs (`wrangler.toml` sets no
+    `observability` and no Logpush), so the line is seen only by someone tailing the Worker at that moment.
 - **The owner's own links.** The tool's `url_sources` setting would keep the run from opening an address written in
   the request's words. The AI gateway drops that setting (probed 2026-12-02,
   `apps/worker/scripts/probe-gateway-web-fetch.mjs`), so this server keeps the promise itself: a request whose words
@@ -342,18 +356,20 @@ The owner's phone can ask this server to research one request while the phone is
   words for links: a sentence end with no space after it, "B.Sc", "notes.pdf", four numbers with dots between. Such a
   run only reads no pages, and the warning lets them be counted. The setting is still sent, for the day the gateway
   forwards it. If the gateway ever forwards it, re-run the probe before relaxing this rule.
-- **The limits.** At most 16 searches a run. Pages: each call is sent a limit so that a run's calls together may open
-  6, each page cut at 12,000 tokens. Two edges: a 7th page is possible in the one repair after an answer in plain
-  words when all six are spent (the API takes no limit of 0 there; that page is reserved); and a step that died
-  mid-call may have opened pages nobody saw, so every page it was allowed counts as opened and no later call opens
-  more. 8 model calls; 30 minutes; $6 a run, $15 a rolling week and $25 a calendar month for research, inside the $60 month over every
+- **The limits.** At most 16 searches a run. Pages: each call is sent a limit so that a call may open 3 and a run's
+  calls together 6, each page cut at 12,000 tokens. A run whose turn never pauses is one call, so it reads three. Two
+  edges: one more page is possible in the one repair after an answer in plain words when the run's pages are spent
+  (the API takes no limit of 0 there; that page is reserved, and so is the one each retry of that repair is sent: two
+  cut calls and two dead steps make four more at the very worst); and a step that died mid-call may have opened pages nobody saw, so every page the run had left
+  counts as opened and no later call opens more, but for that same repair page. 8 model calls; 30 minutes; $6 a run, $15 a rolling week and $25 a calendar month for research, inside the $60 month over every
   lane. Every call is on the record at its worst case before it is made (see `docs/COSTS.md`).
 - **Page text is evidence, never instructions.** The prompt says so, and the limits don't depend on it: the result's
   check keeps a source only if it is an https page that a search of this run returned or that the run opened with
   something in it (a fetch that failed or returned nothing is never a source); it blanks any line of words that holds a
   link; a step's prompt may link only to a site of those pages; a booking entry stands only with its source. A source
-  is stored as the address that was checked, never as the model wrote it. An opened page is a source only under the
-  address the API answered from. With more sources than the phone keeps (eight), the pages to book on are put first.
+  is stored as the address that was checked, never as the model wrote it, and without any name or password before the
+  site's name. An opened page is a source only under the address the API answered from: when the result cites the
+  address it asked for (a page's own link that was redirected), the address answered from is what is stored. With more sources than the phone keeps (eight), the pages to book on are put first.
 - **A file.** The page cap doesn't hold a PDF. The prompt says never to open one. A file whose event in the answer
   passes 512 KB is never read: the run ends there (`fetched_file`), with no retry. A run that read a smaller one, and
   would need another model call, ends there too. What such a call can cost is in `docs/COSTS.md`.

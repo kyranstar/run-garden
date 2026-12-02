@@ -53,51 +53,64 @@ $20 out):
 |---|---|
 | The prompt so far | its characters ÷ 3.5, all written to the cache |
 | Each search already made, and each it may make (8 a call, 16 a run) | 30,000 tokens written, and $0.01 |
-| Each page it may open (6 a call, 6 a run; a page is cut at 12,000 tokens) | 15,000 tokens written, and the whole prompt read once more from the cache |
+| Each page it may open (3 a call, 6 a run; a page is cut at 12,000 tokens) | 15,000 tokens written, and the whole prompt read once more from the cache |
 | The answer | 64,000 tokens out ($1.28) |
 
-A first call reserves about **$3.42** (about 332,000 prompt tokens: $1.66 written, $0.40 for six more readings, $1.28
-out, $0.08 of searches). It was $2.56 before the run could open pages. Opening a page has no fee of its own: its text
-is the call's input. A recorded eight-search call cost $0.37 (2026-11-30); six pages at their cap add at most about
-$0.45 to such a call.
+A first call reserves about **$2.97** (about 287,000 prompt tokens: $1.43 written, $0.17 for three more readings,
+$1.28 out, $0.08 of searches). It was $2.56 before the run could open pages. Opening a page has no fee of its own: its
+text is the call's input. A recorded eight-search call cost $0.37 (2026-11-30); three pages at their cap add at most
+about $0.23 to such a call.
+
+**A call opens three pages, a run six** (since 2026-12-02; a call opened six before). The reason is the Worker's CPU,
+not money: the largest step with six pages in one answer measured 6.2 to 7.2 ms against its 6 ms budget
+(`research-cpu-bench.test.ts`). A run whose turn never pauses is one call, so it reads three pages; the other three
+are for a second call.
 
 **The search allowance also pays for the searches' re-reading.** The formula counts one more reading of the prompt for
 each page and none for each search, though the model makes each search with a call of its own too (the recorded
 eight-search call wrote 30,551 tokens and read 123,396). Counted strictly in the formula's own units (30,000 tokens a
-search, 15,000 a page, every tool call reading again what came before), a first call could reach **$3.59** against the
-**$3.417** reserved: $0.17 short. It holds in practice because a search's results are far smaller than the 30,000
+search, 15,000 a page, every tool call reading again what came before), a first call could reach **$3.18** against the
+**$2.966** reserved: $0.21 short. It holds in practice because a search's results are far smaller than the 30,000
 tokens allowed for them (about 4,000 each in the recording), and that slack covers their re-reading many times over. The
-formula is left as it is on purpose: counting all fourteen readings would make a first call $3.95, and a second call
-after a full first one would no longer fit the $6.
+formula is left as it is on purpose: counting all eleven readings would make a first call $3.43, and a second call
+after a full first one ($6.08 by itself) would no longer fit the $6.
 
-The run's cap on pages is 6, not 10: with 10, a second call no longer fit under the $6 ceiling after a first call that
-used everything a call may. Take that first call at $1.13 (8 searches and 6 pages at their cap, 110,000 tokens written,
-900,000 read back, 16,000 out): the second call's worst case is then $4.62 with no pages left to open ($5.75 in all),
-and would be $5.49 with four left ($6.62). The ceiling was kept and the cap lowered
-(`lifeos-research-pages.test.ts` pins the second call).
+**A second call after a first that used everything a call may still fits the $6, by $0.05.** Take that first call
+at $0.92 (8 searches and 3 pages at their cap: the eight searches as recorded and three pages of 13,000 tokens written,
+70,000 in all, read back in full by each of twelve samplings, 840,000; 16,000 out). The second call may make eight more
+searches and open the run's other three pages: its worst case is $5.03, **$5.95 in all**
+(`lifeos-research-pages.test.ts` pins it). So a first call may cost up to $0.97 and leave room for a second one with
+pages. With six pages a call that room was $1.38: the second call then had no page left to reserve ($4.62). A second
+call that may open no page (a link in the request's words, or a dead step before it) is $4.41. The run's cap on pages
+is 6, not the 10 first asked for: the ceiling was kept and the cap lowered.
 
-**To watch: a run that ends `run_ceiling` with a cost above zero.** After a first call that used everything ($1.13)
-and paused, a second call that costs $0.27 and pauses again (or submits a result that doesn't read, so a repair is due)
-leaves the third call's worst case at $4.62, and $1.41 + $4.62 = $6.03: the run ends `run_ceiling` with $1.41 spent and
-nothing shown. The lasting fix is to stop counting the searches already in the conversation twice (once as its text,
-once at 30,000 tokens each), which is older than page reading and is not changed here.
+**To watch: a run that ends `run_ceiling` with a cost above zero.** After a first call that used everything ($0.92)
+and paused, a second call that costs $0.27 and pauses again without opening a page (or submits a result that doesn't
+read, so a repair is due) leaves the third call's worst case at $5.03 or a little more, and $1.19 + $5.03 = $6.22: the
+run ends `run_ceiling` with $1.19 spent and nothing shown. Had the second call opened the run's other three pages, the
+third reserves none (about $4.62, $5.81 in all) and is made. The margin for this is thinner than it was with six pages
+a call. Two fixes, neither made here: a call that doesn't fit with its pages reserved could be made without them
+instead of ending the run; and, the lasting one, to stop counting the searches already in the conversation twice (once
+as its text, once at 30,000 tokens each), which is older than page reading.
 
 **Not held by the reservation: a fetched file** (a PDF; the page cap applies to text only). What stands against it:
 
 - The prompt forbids opening one.
 - A file whose event in the answer passes 512 KB (about 380 KB of PDF) is never read: the reader stops there, the run
-  ends (`fetched_file`) with no retry, and the call counts at its reservation, never below. Before 2026-12-02 such a
-  file killed the step while it was still being read.
+  ends (`fetched_file`) with no retry, and the call counts at its reservation, never below. What that call really cost
+  is not known to the Worker (the read stopped before the usage arrived); the gateway's bill has it, and it can be
+  above the reservation, up to the same $7.36 as below. Before 2026-12-02 such a file killed the step while it was
+  still being read.
 - A smaller file is read. It can be small in bytes and large in tokens (a text-only PDF of hundreds of pages), so this
   is the one way a call can cost more than was reserved. **The bound is the model's context of a million tokens: about
   $7.36 for the call** ($5.00 written, about $1.00 read again by the samplings after it, $1.28 out, $0.08 of searches)
-  against $3.42 reserved. The call is settled at what it cost, so the week and the month see it. The run takes no
+  against $2.97 reserved. The call is settled at what it cost, so the week and the month see it. The run takes no
   further call, so a run's worst is the $6 ceiling less that call's reservation, plus the call itself. The Worker logs
   `lifeos-research: a call settled above its reservation` with both figures.
 
 **A step that dies mid-call** (the Worker's CPU limit, a deploy) counts $0.50 against its run; its row keeps its
 reservation for 15 minutes and then counts $0.50 in the week and the month. Its call may have opened pages nobody
-counted, so every page it was allowed counts as opened: the calls after it open none on top of them.
+counted, so every page the run had left counts as opened: the calls after it open none.
 
 ## Why there is no Strava line here
 
