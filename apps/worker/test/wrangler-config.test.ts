@@ -87,6 +87,21 @@ describe("the coach's step alarm: a Durable Object per run (the robustness pass,
   });
 });
 
+describe("LifeOS research's switch (services/lifeos-research.ts): LIFEOS_RESEARCH, on in production alone", () => {
+  const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
+  const production = toml.slice(0, toml.indexOf("[env.staging]"));
+
+  it("is on in production, once, and needs the step alarm beside it", () => {
+    expect(production.match(/^\s*LIFEOS_RESEARCH\s*=.*$/gm)).toEqual(['LIFEOS_RESEARCH = "1"']);
+    expect(production.match(/^\s*COACH_STEP_ALARM\s*=.*$/gm)).toEqual(['COACH_STEP_ALARM = "1"']);
+  });
+
+  it("is absent from staging and local dev, so off there", () => {
+    expect(staging).not.toMatch(/^\s*LIFEOS_RESEARCH\s*=/m);
+    expect(read("../wrangler.dev.toml")).not.toMatch(/^\s*LIFEOS_RESEARCH\s*=/m);
+  });
+});
+
 describe("a plan's drafts' switch (plan-drafts.ts): PLAN_DRAFTS, on in production alone", () => {
   const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
   const staging = toml.slice(toml.indexOf("[env.staging]"));

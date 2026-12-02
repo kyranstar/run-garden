@@ -95,7 +95,10 @@ COACH_DESIGNER = "1"
 PLAN_DRAFTS = "1"
 # LifeOS research on this server (LifeOS build 2b-A, services/lifeos-research.ts): off while absent — every
 # /api/native/research route is a 404 and a live run fails at its next step. Turned on as LIFEOS_RESEARCH = "1" only
-# after migration 0041 and a deploy with it off; it needs COACH_STEP_ALARM. Staging keeps it absent.
+# after migration 0041 and a deploy with it off; it needs COACH_STEP_ALARM. Staging keeps it absent. On since the owner allowed research for their
+# phone (LifeOS install 13, 2026-12-01); research's own month cap is $25 inside the $60 month. Remove it to turn every route
+# back into a 404; the phone then researches from itself, as before. wrangler-config.test.ts pins both.
+LIFEOS_RESEARCH = "1"
 # The music dock (2026-10-17): the owner's Spotify app Client ID (public in a PKCE flow, so a var). Empty, every
 # /api/music route is a 404 and the dock draws nothing. The app's redirect URI to register with Spotify is
 # APP_URL + /api/music/spotify/callback (and http://127.0.0.1:8787/api/music/spotify/callback for local dev).
