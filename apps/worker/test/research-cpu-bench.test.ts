@@ -13,8 +13,12 @@
  *  - r2: the largest step a run can take: a history of two such turns (16 searches' worth, ~490 KB) sent, and an answer
  *    of eight more searches, paused, appended and written (~740 KB);
  *  - r3: r1 through the run stepper's alarm;
- *  - r4 (build 2b-B1): r2's history, and an answer of eight more searches and six opened pages at their cap (12,000 tokens,
- *    ~48 KB of text each, whole in one event), paused, appended and written (~1.03 MB);
+ *  - r4 (build 2b-B1): r2's history, and an answer of eight more searches and every page a call may open (three, since the
+ *    re-check of 2026-12-02), each at its cap (12,000 tokens, ~48 KB of text, whole in one event), paused, appended and
+ *    written (~880 KB). No real step is larger: a call that can still add eight searches and three pages has at most eight
+ *    searches and three pages behind it (~390 KB against the ~490 KB sent here). With six pages a call (~1.03 MB written)
+ *    this shape measured 6.2, 6.5, 6.8 and 7.2 ms at p50, over the 6 ms budget each time the assertions ran; a page at its
+ *    cap in the answer was about 0.45 ms of it. That is why a call opens three;
  *  - r5 (2b-B1's fix round, the review's MAJOR 1): r2's history, and an answer of eight more searches and then a fetched
  *    file, 2 MB of base64 whole in one event. The reader stops at its limit (512 KB) and the run ends (`fetched_file`):
  *    before the fix the reader alone took ~14 ms scaled for such an event, and the step died.
@@ -276,8 +280,8 @@ it("measures the research step", async () => {
   });
   // Build 2b-B1: the same largest history, and an answer that also opened six pages at their cap (~290 KB more).
   const answer4 = stream(4, false, RESEARCH_LIMITS.fetchesPerCall);
-  sizes.push(`paused answer with six pages ${answer4.reduce((n, c) => n + c.length, 0)} B`);
-  await measure("r4", "r4. the largest step with pages: ~490 KB sent, 8 more searches and 6 pages at their cap appended", largest, async (w) => {
+  sizes.push(`paused answer with ${RESEARCH_LIMITS.fetchesPerCall} pages ${answer4.reduce((n, c) => n + c.length, 0)} B`);
+  await measure("r4", "r4. the largest step with pages: ~490 KB sent, 8 more searches and a call's pages at their cap appended", largest, async (w) => {
     const out = await researchStep(w.db, ENV, w.runId, w.userId, new Date(), depsOf(answer4));
     if (out.kind !== "ok" || !out.live) throw new Error(`r4: ${JSON.stringify(out)}`);
   });

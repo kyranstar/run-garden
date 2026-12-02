@@ -42,9 +42,10 @@
  *        is in the conversation: the repair's words are this file's own.
  *      · AN ADDRESS THE RUN NEVER SAW (`openedOf`): an ask for one that the API refused or answered from another address is
  *        recorded (`asked_unseen_address` on the run, its site in the log) and no more; such an address is never a source.
- *      · THE LIMITS: at most `fetchesPerRun` pages a run (and a call), each cut at `fetchPageTokens`. `max_uses` counts a
- *        whole turn, across its paused requests, failed fetches too (the tool's documentation), so a call sends the turn's
- *        fetches so far plus what the run has left. With nothing left the tool stays at that count (no room): the API takes
+ *      · THE LIMITS: at most `fetchesPerCall` pages a call (three) and `fetchesPerRun` a run (six), each cut at
+ *        `fetchPageTokens`. A run whose turn never pauses is one call, so it reads three. `max_uses` counts a whole turn,
+ *        across its paused requests, failed fetches too (the tool's documentation), so a call sends the turn's fetches so
+ *        far plus what this call may open (a call's three, or the run's rest when that is less). With nothing left the tool stays at that count (no room): the API takes
  *        no limit of 0 and refuses a conversation holding a fetch without its tool. The one case with no count to stand on —
  *        the repair after an answer in plain words, which begins a new turn — is sent `max_uses: 1` and reserves that page.
  *      · A FILE. `max_content_tokens` does not hold a PDF (the tool's documentation). The prompt says never to open one; a
@@ -52,7 +53,7 @@
  *        arrives whole in one event: past the reader's limit (llm-messages.ts STREAM_EVENT_MAX_CHARS, 512 KB) the reading
  *        stops, the run ends there too with no retry, and the call counts at its reservation. A smaller file can still cost
  *        more than was reserved (docs/COSTS.md): settled at what it cost, and logged.
- *      · A STEP THAT DIED MID-CALL may have opened pages nobody counted: every page its call was allowed counts as opened.
+ *      · A STEP THAT DIED MID-CALL may have opened pages nobody counted: every page the run had left counts as opened.
  *  - INJECTION, BY WHAT THE RUN CAN DO: the run holds only this request's words; it has no tool that writes or sends, and
  *    the one that reads opens only pages its own searches (or a page it opened) gave it; the result is only ever shown.
  *    `checkResult`: every source an https page this run's searches returned or that it opened (a fetch that failed or
@@ -117,9 +118,11 @@ export const RESEARCH_LIMITS = {
   deadCallEstimateMicros: 500_000,
   /** One search's results as input, at most (LifeOS measured ~20,000 tokens a search, 2026-11-03). */
   searchInputTokens: 30_000,
-  /** Pages a call may open, and a run (build 2b-B1; the brief asked 6 and 10 — with 10, a second call no longer fit the $6
-   * ceiling after a first that used everything, so the run's cap was lowered rather than the ceiling raised). */
-  fetchesPerCall: 6,
+  /** Pages a call may open, and a run (build 2b-B1). The brief asked 6 and 10: with 10 a run, a second call no longer fit
+   * the $6 ceiling after a first that used everything, so the run's cap was lowered rather than the ceiling raised; with 6 a
+   * call, the largest step measured 6.2 to 7.2 ms of CPU against its 6 ms budget (the header's last paragraph), so a call
+   * opens three (the prompt's "two or three most promising") and a second call the run's other three. */
+  fetchesPerCall: 3,
   fetchesPerRun: 6,
   /** `max_content_tokens`: where a page's text is cut. */
   fetchPageTokens: 12_000,
@@ -281,7 +284,7 @@ function dtoOf(r: DtoRow): ResearchRunDto {
 const EPHEMERAL = { type: "ephemeral" } as const;
 
 /** How the run reads pages (build 2b-B1): with the fetch tool, and without it (a request whose words hold a link). */
-const PAGES_PASSAGE = `A search result is only a snippet, so before you answer, open the two or three most promising results with web_fetch and read them: six pages in all at most. Open only web pages that a search returned or that a page you opened links to, never a PDF or another file. Open an address exactly as a search or a page gave it, never one you changed or wrote yourself. For each option you put forward, report only what its page says: the date with its year (today's date is in the request; when a listing gives no year, check the page, and call the date unconfirmed if the page doesn't say), the time, the price, who runs it and where, and whether it can be booked now. When you compare options, say these in the comparison's rows; for a single option, in the summary's one or two sentences. A step still has no date or time. Give the page where they would book it: put it in sources and name it in book. When that page is one an opened page links to, open it first: you can cite only a page a search returned or you opened. Put what a page didn't say in unknowns, shortly, once. If you couldn't open a page, or you got nothing from it because it needs a browser, say so in unknowns and don't cite it. Reading a page is all you do there: you never book, buy, sign in or fill in a form.`;
+const PAGES_PASSAGE = `A search result is only a snippet, so before you answer, open the two or three most promising results with web_fetch and read them: three pages a turn at most and six pages in all. Open only web pages that a search returned or that a page you opened links to, never a PDF or another file. Open an address exactly as a search or a page gave it, never one you changed or wrote yourself. For each option you put forward, report only what its page says: the date with its year (today's date is in the request; when a listing gives no year, check the page, and call the date unconfirmed if the page doesn't say), the time, the price, who runs it and where, and whether it can be booked now. When you compare options, say these in the comparison's rows; for a single option, in the summary's one or two sentences. A step still has no date or time. Give the page where they would book it: put it in sources and name it in book. When that page is one an opened page links to, open it first: you can cite only a page a search returned or you opened. Put what a page didn't say in unknowns, shortly, once. If you couldn't open a page, or you got nothing from it because it needs a browser, say so in unknowns and don't cite it. Reading a page is all you do there: you never book, buy, sign in or fill in a form.`;
 const NO_PAGES_PASSAGE = `You can't open pages in this run, so you work from what your searches return. For each option you put forward, report only what the results say: the date with its year (today's date is in the request; call the date unconfirmed if the results don't say the year), the time, the price, who runs it and where, and whether it can be booked now. When you compare options, say these in the comparison's rows; for a single option, in the summary's one or two sentences. A step still has no date or time. Give the page where they would book it, when a search returned it: put it in sources and name it in book. Put what the results didn't say in unknowns, shortly, once.`;
 
 const systemOf = (pages: boolean) => `research.host.v2${pages ? "" : ".search-only"}
@@ -898,10 +901,12 @@ export async function researchStep(
   const state = pagesState(claimed.seen);
   // A DEAD CALL'S PAGES (the review's MAJOR 1). This claim took back a step that died with its call on the record (the
   // claim counted a takeover and added the dead call's spend). That call may have opened pages nobody counted, and nothing
-  // of it is in the conversation: they count at their worst, every page it was allowed, so the calls after it open none on
-  // top of them. Written with whatever this step writes next, a claim handed back included.
+  // of it is in the conversation: every page the run had left counts as opened, so the calls after it open none. The
+  // whole of the run's rest and not only what the dead call was allowed (three): this count is written with whatever this
+  // step writes next (a claim handed back included), and a retry that died in its own call would write nothing, so a
+  // count that grew by three a death could be lost and three more opened each time.
   const deadCall = claimed.takeovers > run.takeovers && claimed.costMicros > run.costMicros;
-  if (deadCall) state.fetches += fetchPlan(ownLink, state).room;
+  if (deadCall) state.fetches = Math.max(state.fetches, RESEARCH_LIMITS.fetchesPerRun);
   const deadSeen = deadCall ? { seen: JSON.stringify(state) } : {};
   if (opts.model === false) {
     // Nobody watching: the claim is handed back, and no model is called for nobody.

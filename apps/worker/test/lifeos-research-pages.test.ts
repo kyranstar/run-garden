@@ -3,7 +3,7 @@
  *
  * The run may open pages its own searches returned (Anthropic's `web_fetch`, beside `web_search`), and its result says what
  * each page says, with the page where the owner would book. Pinned here, against a scripted model (no key, no network):
- *  - the tools sent: search, fetch (`web_fetch_20250910`, the one version the gateway passes; six pages a call and a run,
+ *  - the tools sent: search, fetch (`web_fetch_20250910`, the one version the gateway passes; three pages a call and six a run,
  *    12,000 tokens a page, `url_sources` so that only earlier search and fetch results count) and `submit_result`;
  *  - a run that searches, opens pages and submits; a fetch that fails or returns nothing is never a source; a page that was
  *    opened but never in a search result is a source, and one that was neither is refused;
@@ -171,11 +171,11 @@ describe("the tools sent", () => {
     expect(body.tools[1]).toEqual({
       type: "web_fetch_20250910",
       name: "web_fetch",
-      max_uses: 6,
+      max_uses: 3,
       max_content_tokens: 12_000,
       url_sources: { user_input: { type: "none" }, client_tool_results: { type: "none" } },
     });
-    expect(RESEARCH_LIMITS).toMatchObject({ fetchesPerCall: 6, fetchesPerRun: 6, fetchPageTokens: 12_000, fetchInputTokens: 15_000, searchesPerCall: 8, searchesPerRun: 16, ceilingMicros: 6_000_000 });
+    expect(RESEARCH_LIMITS).toMatchObject({ fetchesPerCall: 3, fetchesPerRun: 6, fetchPageTokens: 12_000, fetchInputTokens: 15_000, searchesPerCall: 8, searchesPerRun: 16, ceilingMicros: 6_000_000 });
     expect(Object.keys(body)).toEqual(["model", "max_tokens", "system", "tools", "messages", "output_config", "providerOptions", "cache_control", "stream"]);
   });
 
@@ -187,7 +187,7 @@ describe("the tools sent", () => {
     expect(system).toBe(RESEARCH_SYSTEM);
     expect(system).toMatch(/^research\.host\.v2\n/);
     expect(system).toMatch(/open the two or three most promising/);
-    expect(system).toMatch(/six pages in all/);
+    expect(system).toMatch(/three pages a turn at most and six pages in all/);
     expect(system).toMatch(/the date with its year/);
     expect(system).toMatch(/unconfirmed/);
     expect(system).toMatch(/the page where they would book/);
@@ -339,9 +339,9 @@ describe("an answer's fetches, counted and kept", () => {
     await step(id, deps);
     expect(await stored(id)).toMatchObject({ fetches: 2, turn: 2 });
     await step(id, deps);
-    // Two used, four left: had the refusal counted, the reservation would hold three.
-    expect(fetchTool(bodies[1]!).max_uses).toBe(6);
-    expect(reserved[0]).toBe(worstOf(raw[1]!, bodies[1]!, 3, 8, 4));
+    // Two opened in this turn and three more a call: had the refusal counted against the turn, the limit would be six.
+    expect(fetchTool(bodies[1]!).max_uses).toBe(5);
+    expect(reserved[0]).toBe(worstOf(raw[1]!, bodies[1]!, 3, 8, 3));
   });
 
   it("the run's count is the larger of what the usage says and the results that arrived", async () => {
@@ -438,9 +438,9 @@ describe("an answer's fetches, counted and kept", () => {
 });
 
 describe("creating a run", () => {
-  it("is refused when research's week can pay for a first call from searches alone but not for one that may open six pages", async () => {
-    // $12 of research already this week, of $15: a first call with pages reserves about $3.42, one without about $2.56.
-    await db.insert(llmUsage).values({ id: newId(), userId, kind: "lifeos_research", model: "m", inputTokens: 1, outputTokens: 1, costMicros: 12_000_000, cacheHit: false, requestFingerprint: "f", createdAt: now().toISOString() });
+  it("is refused when research's week can pay for a first call from searches alone but not for one that may open pages", async () => {
+    // $12.25 of research already this week, of $15: a first call with pages reserves about $2.97, one without about $2.56.
+    await db.insert(llmUsage).values({ id: newId(), userId, kind: "lifeos_research", model: "m", inputTokens: 1, outputTokens: 1, costMicros: 12_250_000, cacheHit: false, requestFingerprint: "f", createdAt: now().toISOString() });
     expect(await createResearchRun(db, ENV, userId, { runId: `run-${newId()}`, ref: "todo-1", ...RECORD }, now())).toEqual({ ok: false, error: "spend_cap" });
     // The same request with a link in its words opens no pages, so its first call fits.
     const linked = await createResearchRun(db, ENV, userId, { runId: `run-${newId()}`, ref: "todo-2", ...RECORD, details: `${RECORD.details}. Compare it with kilnstreet.example` }, now());
@@ -467,8 +467,8 @@ describe("a paused turn with a fetch still waiting", () => {
     expect(bodies[1]!.messages.map((m: { role: string }) => m.role)).toEqual(["user", "assistant"]);
     expect(bodies[1]!.messages[1].content).toEqual(JSON.parse(JSON.stringify(first)));
     expect(bodies[1]!.tools.map((t: { name: string }) => t.name)).toEqual(["web_search", "web_fetch", "submit_result"]);
-    // One page opened in this turn so far, five left to the run: the turn's limit is their sum.
-    expect(fetchTool(bodies[1]!).max_uses).toBe(6);
+    // One page opened in this turn so far, and three more a call: the turn's limit is their sum.
+    expect(fetchTool(bodies[1]!).max_uses).toBe(4);
     const r = await row(id);
     expect(r).toMatchObject({ status: "ready", calls: 2, warnings: "[]" });
     expect(JSON.parse(r.result!).sources).toEqual(RESULT.sources);
@@ -480,7 +480,7 @@ describe("a paused turn with a fetch still waiting", () => {
 /** A call's worst case, worked out here from the brief's rule and never from the code under test. */
 function worstOf(rawBody: string, body: Record<string, any>, searchesSoFar: number, searches: number, pages: number): number {
   const messagesChars = JSON.stringify(body.messages).length;
-  // The fixed part is measured at a first call's size: an empty conversation, eight searches, six pages.
+  // The fixed part is measured at a first call's size: an empty conversation, eight searches, three pages.
   const fixedChars = rawBody.length - messagesChars + 2 - (String(body.tools[0].max_uses).length - 1) - (String(fetchTool(body).max_uses).length - 1);
   const prompt = Math.ceil((messagesChars + fixedChars) / 3.5) + (searchesSoFar + searches) * 30_000 + pages * 15_000;
   // Opus 5.5: $5 a million written to the cache, $0.20 read, $20 out; $0.01 a search; a page opened is the prompt read once more.
@@ -504,19 +504,19 @@ describe("a call's reservation with pages", () => {
     ]);
     await step(id, deps);
     await step(id, deps);
-    expect(reserved[0]).toBe(worstOf(raw[0]!, bodies[0]!, 0, 8, 6));
-    // About $3.42 for a first call (it was $2.56 without pages): inside the run's $6.
-    expect(reserved[0]).toBeGreaterThan(3_350_000);
-    expect(reserved[0]).toBeLessThan(3_500_000);
-    // The continuation: two pages opened in this turn, four left to the run.
-    expect(fetchTool(bodies[1]!).max_uses).toBe(6);
-    expect(reserved[1]).toBe(worstOf(raw[1]!, bodies[1]!, 3, 8, 4));
+    expect(reserved[0]).toBe(worstOf(raw[0]!, bodies[0]!, 0, 8, 3));
+    // About $2.97 for a first call (it was $2.56 without pages): inside the run's $6.
+    expect(reserved[0]).toBeGreaterThan(2_920_000);
+    expect(reserved[0]).toBeLessThan(3_020_000);
+    // The continuation: two pages opened in this turn, and three more a call (the run has four left).
+    expect(fetchTool(bodies[1]!).max_uses).toBe(5);
+    expect(reserved[1]).toBe(worstOf(raw[1]!, bodies[1]!, 3, 8, 3));
     // Settled to what each call cost: opening a page has no fee of its own.
     expect((await usageOf(id)).map((u) => u.costMicros)).toEqual([CALL_COST + 30_000, CALL_COST]);
     expect((await row(id)).costMicros).toBe(2 * CALL_COST + 30_000);
   });
 
-  it("a second call still fits the run's $6 after a first that used everything a call may: eight searches and six pages at the cap", async () => {
+  it("a second call, with eight more searches and three more pages, still fits the run's $6 after a first that used everything a call may: eight searches and three pages at the cap", async () => {
     const id = await create();
     const many = Array.from({ length: 8 }, (_, i) => `https://www.studio${i}.example/classes`);
     // Each search's results at the size recorded on 2026-11-30 (~38 KB), each page at its cap (12,000 tokens, ~48 KB of text).
@@ -524,21 +524,29 @@ describe("a call's reservation with pages", () => {
       const block = b as unknown as { type: string; content?: Array<{ encrypted_content: string }> };
       return block.type === "web_search_tool_result" ? ({ ...block, content: [{ ...block.content![0]!, encrypted_content: "E".repeat(38_000) }] } as unknown as ContentBlock) : b;
     });
-    const pages = many.slice(0, 6).flatMap((url) => opened(url, "w".repeat(48_000)));
-    // What such a call costs at most: every page and search written to the cache, a long answer.
-    const usage = { inputTokens: 200, cacheReadTokens: 900_000, cacheWriteTokens: 110_000, outputTokens: 16_000, webSearches: 8, webFetches: 6 };
+    const pages = many.slice(0, 3).flatMap((url) => opened(url, "w".repeat(48_000)));
+    // What such a call costs at most: the eight searches as recorded (30,551 tokens) and three pages of 13,000 written
+    // to the cache (70,000), all of it read back by each of the twelve samplings (840,000), a long answer.
+    const usage = { inputTokens: 200, cacheReadTokens: 840_000, cacheWriteTokens: 70_000, outputTokens: 16_000, webSearches: 8, webFetches: 3 };
     const spent = messagesCostMicros(MODEL, usage);
-    const { deps, bodies } = scripted([
+    const reserved: number[] = [];
+    const { deps, bodies, raw } = scripted([
       { ok: true, model: MODEL, content: [...big, ...pages], stopReason: "pause_turn", usage, costMicros: spent },
-      answer([submit({ ...RESULT, sources: [], steps: [], book: [] })], "tool_use"),
+      async () => {
+        reserved.push((await usageOf(id)).at(-1)!.costMicros);
+        return answer([submit({ ...RESULT, sources: [], steps: [], book: [] })], "tool_use");
+      },
     ]);
     await step(id, deps);
     expect((await row(id)).costMicros).toBe(spent);
-    expect(spent).toBeGreaterThan(1_100_000);
+    expect(spent).toBeGreaterThan(900_000);
     await step(id, deps);
-    // The run's pages are spent: the tool stays for the turn's sake with no room left, and the call is made.
+    // The call is made, with the run's other three pages reserved: about $5.03, and $5.95 with the first call.
     expect(bodies).toHaveLength(2);
     expect(fetchTool(bodies[1]!).max_uses).toBe(6);
+    expect(reserved[0]).toBe(worstOf(raw[1]!, bodies[1]!, 8, 8, 3));
+    expect(spent + reserved[0]!).toBeGreaterThan(5_900_000);
+    expect(spent + reserved[0]!).toBeLessThanOrEqual(6_000_000);
     expect(await row(id)).toMatchObject({ status: "ready", calls: 2 });
   });
 });
@@ -557,7 +565,7 @@ describe("a call that costs more than was reserved for it", () => {
     const spent = messagesCostMicros(MODEL, usage);
     const { deps, bodies, raw } = scripted([{ ok: true, model: MODEL, content: [...searched(SEARCHED), ...opened(COURSE), ...opened(BOOKING), submit(RESULT)], stopReason: "tool_use", usage, costMicros: spent }]);
     await step(id, deps);
-    const reserved = worstOf(raw[0]!, bodies[0]!, 0, 8, 6);
+    const reserved = worstOf(raw[0]!, bodies[0]!, 0, 8, 3);
     expect(spent).toBeGreaterThan(reserved);
     expect(await row(id)).toMatchObject({ status: "ready", costMicros: spent });
     expect(await usageOf(id)).toMatchObject([{ costMicros: spent }]);
@@ -585,18 +593,18 @@ describe("the run's cap on pages", () => {
     expect(await row(id)).toMatchObject({ status: "ready", calls: 2 });
   });
 
-  it("what a turn has left is the smaller of six a call and the run's rest; a failed fetch counts", async () => {
+  it("what a turn has left is the smaller of three a call and the run's rest; a failed fetch counts", async () => {
     const id = await create();
     const { deps, bodies } = scripted([
-      answer([...searched(SEARCHED), ...opened(COURSE), ...unopened(OTHER), ...opened(LISTING), ...unopened("https://www.studio1.example/a")], "pause_turn", { searches: 3, fetches: 4 }),
-      answer([...opened(BOOKING)], "pause_turn", { fetches: 1 }),
+      answer([...searched(SEARCHED), ...opened(COURSE), ...unopened(OTHER)], "pause_turn", { searches: 3, fetches: 2 }),
+      answer([...opened(LISTING), ...unopened("https://www.studio1.example/a"), ...opened(BOOKING)], "pause_turn", { fetches: 3 }),
       answer([submit(RESULT)], "tool_use"),
     ]);
     await step(id, deps);
     await step(id, deps);
     await step(id, deps);
-    // 4 used → 4 + 2; 5 used → 5 + 1.
-    expect(bodies.map((b) => fetchTool(b).max_uses)).toEqual([6, 6, 6]);
+    // None used → 3 a call; 2 used → 2 + 3; 5 used → 5 + the run's last 1.
+    expect(bodies.map((b) => fetchTool(b).max_uses)).toEqual([3, 5, 6]);
     expect(await row(id)).toMatchObject({ status: "ready", calls: 3 });
   });
 
@@ -877,7 +885,7 @@ describe("a fetched file (a PDF), which the page cap doesn't hold", () => {
     expect(await step(id, deps)).toEqual({ kind: "ok", live: false, nextAt: null });
     // The read stopped near the cap (512 KB), far short of the file's 2 MB.
     expect(reads).toBeLessThan(45);
-    const reservation = worstOf(raw[0]!, JSON.parse(raw[0]!), 0, 8, 6);
+    const reservation = worstOf(raw[0]!, JSON.parse(raw[0]!), 0, 8, 3);
     // The cut's own estimate never saw the file's tokens: the call counts at what was reserved for it, never below.
     expect(await row(id)).toMatchObject({ status: "failed", stopReason: "fetched_file", calls: 1, searches: 3, retries: 0, costMicros: reservation, messages: null, seen: null });
     const usage = await usageOf(id);
@@ -899,19 +907,35 @@ describe("a step that died mid-call (the Worker's CPU, a deploy): its call may h
   const SEARCH_ONLY = { ...RESULT, sources: [RESULT.sources[0]!], steps: [], book: [] };
   const retry = (id: string, deps: ResearchDeps, ownClaim: string) => researchStep(db, ENV, id, userId, now(), deps, { ownClaim });
 
-  it("counts the dead call's pages at their worst (all it was allowed): the retry gets no fetch tool, not six fresh pages", async () => {
+  it("counts every page the run has left as opened by the dead call: the retry gets no fetch tool, not three fresh pages a death", async () => {
     const id = await create();
     const { deps, bodies } = scripted([dies, answer([...searched(SEARCHED), submit(SEARCH_ONLY)], "tool_use", { searches: 3 })]);
     const claimAt = now().toISOString();
     await expect(step(id, deps)).rejects.toThrow("the step died");
     expect(await row(id)).toMatchObject({ status: "stepping", takeovers: 0 });
-    expect(fetchTool(bodies[0]!).max_uses).toBe(6);
+    expect(fetchTool(bodies[0]!).max_uses).toBe(3);
     nowMs += 1_000;
     await retry(id, deps, claimAt);
     expect(bodies[1]!.tools.map((t: { name: string }) => t.name)).toEqual(["web_search", "submit_result"]);
     expect(bodies[1]!.system[0].text).toMatch(/You can't open pages in this run/);
     // The dead call at its $0.50, and the retry's own cost.
     expect(await row(id)).toMatchObject({ status: "ready", takeovers: 1, calls: 1, costMicros: 500_000 + CALL_COST + 30_000 });
+  });
+
+  it("two dead calls in a row: the second retry has no fetch tool either, whatever the dead retry wrote (nothing)", async () => {
+    const id = await create();
+    const { deps, bodies } = scripted([dies, dies, answer([...searched(SEARCHED), submit(SEARCH_ONLY)], "tool_use", { searches: 3 })]);
+    const first = now().toISOString();
+    await expect(step(id, deps)).rejects.toThrow("the step died");
+    nowMs += 1_000;
+    const second = now().toISOString();
+    await expect(retry(id, deps, first)).rejects.toThrow("the step died");
+    // The row still says no page was opened: the dead retry wrote nothing.
+    expect((await row(id)).seen).toBe("[]");
+    nowMs += 1_000;
+    await retry(id, deps, second);
+    expect(bodies.map((b) => b.tools.map((t: { name: string }) => t.name))).toEqual([["web_search", "web_fetch", "submit_result"], ["web_search", "submit_result"], ["web_search", "submit_result"]]);
+    expect(await row(id)).toMatchObject({ status: "ready", takeovers: 2, costMicros: 2 * 500_000 + CALL_COST + 30_000 });
   });
 
   it("with pages already in the conversation the tool stays at the turn's count, with no room, and the count is kept for the calls after", async () => {
@@ -929,8 +953,8 @@ describe("a step that died mid-call (the Worker's CPU, a deploy): its call may h
     await step(id, deps);
     const claimAt = now().toISOString();
     await expect(step(id, deps)).rejects.toThrow("the step died");
-    // The dead call was allowed four more (two in the turn, six a run).
-    expect(fetchTool(bodies[1]!).max_uses).toBe(6);
+    // The dead call was allowed three more (two in the turn, three a call).
+    expect(fetchTool(bodies[1]!).max_uses).toBe(5);
     nowMs += 1_000;
     await retry(id, deps, claimAt);
     expect(fetchTool(bodies[2]!).max_uses).toBe(2);
@@ -940,14 +964,14 @@ describe("a step that died mid-call (the Worker's CPU, a deploy): its call may h
     expect(fetchTool(bodies[3]!).max_uses).toBe(2);
   });
 
-  it("a claim that died before any call was on the record opened nothing: the next call has its six", async () => {
+  it("a claim that died before any call was on the record opened nothing: the next call has its three", async () => {
     const id = await create();
     const claimAt = now().toISOString();
     await db.update(lifeosResearchRuns).set({ status: "stepping", updatedAt: claimAt }).where(eq(lifeosResearchRuns.id, id));
     const { deps, bodies } = scripted([answer([...searched(SEARCHED), submit(SEARCH_ONLY)], "tool_use", { searches: 3 })]);
     nowMs += 1_000;
     await retry(id, deps, claimAt);
-    expect(fetchTool(bodies[0]!).max_uses).toBe(6);
+    expect(fetchTool(bodies[0]!).max_uses).toBe(3);
     expect(await row(id)).toMatchObject({ status: "ready", takeovers: 1, costMicros: CALL_COST + 30_000 });
   });
 
@@ -973,7 +997,7 @@ describe("what was there before this build", () => {
     await db.update(lifeosResearchRuns).set({ seen: JSON.stringify(["www.kilnstreet.example/classes/wheel-beginners"]), searches: 3, calls: 1 }).where(eq(lifeosResearchRuns.id, id));
     const { deps, bodies } = scripted([answer([...opened(BOOKING), submit(RESULT)], "tool_use", { fetches: 1 })]);
     await step(id, deps);
-    expect(fetchTool(bodies[0]!).max_uses).toBe(6);
+    expect(fetchTool(bodies[0]!).max_uses).toBe(3);
     const r = await row(id);
     expect(r).toMatchObject({ status: "ready", warnings: "[]" });
     expect(JSON.parse(r.result!).sources).toEqual(RESULT.sources);
