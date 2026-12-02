@@ -14,7 +14,10 @@
  *    of eight more searches, paused, appended and written (~740 KB);
  *  - r3: r1 through the run stepper's alarm;
  *  - r4 (build 2b-B1): r2's history, and an answer of eight more searches and six opened pages at their cap (12,000 tokens,
- *    ~48 KB of text each, whole in one event), paused, appended and written (~1.03 MB).
+ *    ~48 KB of text each, whole in one event), paused, appended and written (~1.03 MB);
+ *  - r5 (2b-B1's fix round, the review's MAJOR 1): r2's history, and an answer of eight more searches and then a fetched
+ *    file, 2 MB of base64 whole in one event. The reader stops at its limit (512 KB) and the run ends (`fetched_file`):
+ *    before the fix the reader alone took ~14 ms scaled for such an event, and the step died.
  * Times are scaled to the reference machine; a shape's scaled p50 must stay under GO_LIVE_BUDGET_MS and its p95 under
  * 10 ms. On CI, on a runner far from the reference or loaded past its cores, the timing assertions skip with the reason.
  */
@@ -62,7 +65,7 @@ const RESULT = {
 /** A page at its cap (12,000 tokens, ~48 KB of text), as `web_fetch` answers with one: plain text, whole in one event. */
 const PAGE_TEXT = "Wheel for beginners \u2014 six Tuesdays from 12 January 2027, 18:30 to 20:30.\n\"Book online\": 135 pounds, places left.\n".repeat(480).slice(0, 48_000);
 
-function stream(round: number, submit: boolean, pages = 0): Uint8Array[] {
+function stream(round: number, submit: boolean, pages = 0, fileChars = 0): Uint8Array[] {
   const events: Array<Record<string, unknown>> = [
     { type: "message_start", message: { id: "msg_1", type: "message", role: "assistant", model: "claude-opus-5-5", content: [], usage: { input_tokens: 169, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 1 } } },
   ];
@@ -91,6 +94,12 @@ function stream(round: number, submit: boolean, pages = 0): Uint8Array[] {
     block({ type: "server_tool_use", id, name: "web_fetch", input: {} }, [{ type: "input_json_delta", partial_json: JSON.stringify({ url }) }]);
     block({ type: "web_fetch_tool_result", tool_use_id: id, content: { type: "web_fetch_result", url, retrieved_at: "2026-12-02T07:13:00.000000+00:00", content: { type: "document", title: "A studio's classes", source: { type: "text", media_type: "text/plain", data: PAGE_TEXT } } } });
     thinking();
+  }
+  if (fileChars > 0) {
+    const id = `srvtoolu_pdf${round}`;
+    const url = `https://example0.org/brochure-${round}.pdf`;
+    block({ type: "server_tool_use", id, name: "web_fetch", input: {} }, [{ type: "input_json_delta", partial_json: JSON.stringify({ url }) }]);
+    block({ type: "web_fetch_tool_result", tool_use_id: id, content: { type: "web_fetch_result", url, retrieved_at: "2026-12-02T07:13:00.000000+00:00", content: { type: "document", source: { type: "base64", media_type: "application/pdf", data: "JVBERi0xLjQK".repeat(Math.ceil(fileChars / 12)).slice(0, fileChars) } } } });
   }
   if (submit) {
     const input = JSON.stringify({ ...RESULT, sources: RESULT.sources.map((s, i) => ({ ...s, url: `https://example${i}.org/page-${i}?r=${round}-0` })) });
@@ -272,6 +281,13 @@ it("measures the research step", async () => {
     const out = await researchStep(w.db, ENV, w.runId, w.userId, new Date(), depsOf(answer4));
     if (out.kind !== "ok" || !out.live) throw new Error(`r4: ${JSON.stringify(out)}`);
   });
+  // The fix round: the same largest history, and an answer whose last event is a 2 MB file.
+  const answer5 = stream(5, false, 0, 2_000_000);
+  sizes.push(`paused answer with a 2 MB file ${answer5.reduce((n, c) => n + c.length, 0)} B in ${answer5.length} reads`);
+  await measure("r5", "r5. a 2 MB fetched file: ~490 KB sent, 8 more searches, the read stopped at 512 KB and the run ended", largest, async (w) => {
+    const out = await researchStep(w.db, ENV, w.runId, w.userId, new Date(), depsOf(answer5));
+    if (out.kind !== "ok" || out.live) throw new Error(`r5: ${JSON.stringify(out)}`);
+  });
   calibrationAfter = calibrate();
   calibration = (calibrationBefore + calibrationAfter) / 2;
   load = Math.max(load, loadavg()[0]!);
@@ -295,7 +311,7 @@ function unscalable(): string | null {
 }
 
 describe("the research step within the Workers free plan's CPU", () => {
-  for (const id of ["r1", "r2", "r3", "r4"]) {
+  for (const id of ["r1", "r2", "r3", "r4", "r5"]) {
     it(`${id}: under ${GO_LIVE_BUDGET_MS} ms scaled at p50, and under ${WORKERS_CPU_LIMIT_MS} ms at p95`, (ctx: TestContext) => {
       const why = unscalable();
       if (why) ctx.skip(why);

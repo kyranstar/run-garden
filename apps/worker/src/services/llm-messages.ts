@@ -636,6 +636,13 @@ function jsonString(literal: string): string | null {
   }
 }
 
+/** An event line longer than this is not read (`readStream`): the read is cancelled and the answer is a cut with
+ * STREAM_EVENT_TOO_LARGE. The largest event any caller means to read is a fetched page at its cap, 50 to 110 KB; a
+ * fetched file (a PDF, base64, whole in one event) can be megabytes, and a Worker's step has 10 ms of CPU for all of it
+ * (LifeOS build 2b-B1, the review's MAJOR 1). */
+export const STREAM_EVENT_MAX_CHARS = 512 * 1024;
+export const STREAM_EVENT_TOO_LARGE = "stream_event_too_large";
+
 /**
  * Assemble an SSE answer into the message it describes: message_start (usage) → per block content_block_start /
  * _delta / _stop → message_delta (stop reason, final usage) → message_stop. A tool call's input arrives as JSON in
@@ -648,6 +655,10 @@ function jsonString(literal: string): string | null {
  * exactly the event `{type: "content_block_delta", index, delta: {type: "input_json_delta", partial_json}}` — these
  * keys, in this order, nothing else — so the whole parse would have read the same; any other line (another spelling,
  * another key, a broken string) is parsed whole, as every line was.
+ *
+ * A LONG LINE. A read that ends no line is only kept (`held`), never joined to what came before or searched again: the
+ * newline is looked for in what each read added, so an event's cost grows with its size and not its square. A line past
+ * STREAM_EVENT_MAX_CHARS, whole or still arriving, ends the reading.
  */
 export async function readStream(
   body: ReadableStream<Uint8Array>,
@@ -663,22 +674,44 @@ export async function readStream(
   let usage: RawUsage = {};
   let stopReason: StopReason | null = null;
   let stopped = false;
+  // The start of a line whose newline has not arrived: `buffered` (what was left after the last line read) and then the
+  // reads since, each as it came.
   let buffered = "";
+  let held: string[] = [];
+  let heldChars = 0;
   const sofar = (): unknown[] => blocks.filter((b): b is Record<string, unknown> => !!b);
   let outputReported = false;
+  const tooLarge = async (): Promise<Cut> => {
+    await reader.cancel().catch(() => undefined);
+    return cutOff(STREAM_EVENT_TOO_LARGE, usage, sofar(), outputReported);
+  };
   try {
     for (;;) {
       guard.reading();
       const next = await reader.read();
       if (guard.stalled) return cutOff("llm_timeout", usage, sofar(), outputReported);
       if (next.done) break;
-      buffered += decoder.decode(next.value, { stream: true });
+      const piece = decoder.decode(next.value, { stream: true });
+      if (piece.indexOf("\n") < 0) {
+        // No line ends in this read.
+        held.push(piece);
+        heldChars += piece.length;
+        if (buffered.length + heldChars > STREAM_EVENT_MAX_CHARS) return await tooLarge();
+        continue;
+      }
+      if (held.length > 0) {
+        held.push(piece);
+        buffered += held.join("");
+        held = [];
+        heldChars = 0;
+      } else buffered += piece;
       // The lines read are skipped by position; what is left after the last newline is kept once, at the end.
       let from = 0;
       let newline: number;
       while ((newline = buffered.indexOf("\n", from)) >= 0) {
         const at = from;
         from = newline + 1;
+        if (newline - at > STREAM_EVENT_MAX_CHARS) return await tooLarge();
         if (buffered.startsWith(INPUT_DELTA_HEAD, at)) {
           const digits = at + INPUT_DELTA_HEAD.length;
           let p = digits;

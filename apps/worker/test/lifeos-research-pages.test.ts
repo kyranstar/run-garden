@@ -23,7 +23,7 @@ import { schema } from "@rg/database";
 import { newId } from "@rg/domain";
 import type { Env } from "../src/env.js";
 import type { Db } from "../src/services/db.js";
-import { messagesCostMicros, type ContentBlock, type MessagesResult } from "../src/services/llm-messages.js";
+import { messagesCostMicros, sendMessagesBody, type ContentBlock, type MessagesResult } from "../src/services/llm-messages.js";
 import { checkResult, createResearchRun, getResearchRun, RESEARCH_LIMITS, RESEARCH_SYSTEM, researchOn, researchStep, type ResearchDeps, type ResearchInput } from "../src/services/lifeos-research.js";
 import { makeTestDb, makeTestUser } from "./helpers.js";
 
@@ -501,6 +501,133 @@ describe("a fetched file (a PDF), which the page cap doesn't hold", () => {
     expect(await step(id, deps)).toMatchObject({ kind: "ok", live: false });
     expect(bodies).toHaveLength(1);
     expect(await row(id)).toMatchObject({ status: "failed", stopReason: "fetched_file", calls: 1, costMicros: CALL_COST + 30_000, messages: null });
+  });
+
+  // The review's MAJOR 1: a file of a megabyte or two used to kill the step while the reader was still reading it; the dead
+  // call was counted at $0.50 and retried with six fresh pages. Through the real reader (llm-messages.ts `readStream`).
+  it("a 2 MB file through the real reader: the read stops, the run ends there with no retry, and the call is settled at its reservation", async () => {
+    const id = await create();
+    const events: Array<Record<string, unknown>> = [
+      { type: "message_start", message: { id: "msg_1", type: "message", role: "assistant", content: [], usage: { input_tokens: 169, cache_creation_input_tokens: 2_000, cache_read_input_tokens: 0, output_tokens: 1 } } },
+    ];
+    [...searched(SEARCHED), asked(BROCHURE, "srvtoolu_pdf")].forEach((b, index) => events.push({ type: "content_block_start", index, content_block: b }, { type: "content_block_stop", index }));
+    const file = pdf("srvtoolu_pdf", BROCHURE) as unknown as { content: { content: { source: { data: string } } } };
+    file.content.content.source.data = "JVBERi0xLjQK".repeat(170_000); // ~2 MB of base64, whole in one event
+    events.push({ type: "content_block_start", index: 99, content_block: file }, { type: "content_block_stop", index: 99 });
+    events.push({ type: "message_delta", delta: { stop_reason: "pause_turn" }, usage: { output_tokens: 900, server_tool_use: { web_search_requests: 3, web_fetch_requests: 1 } } }, { type: "message_stop" });
+    const bytes = new TextEncoder().encode(events.map((e) => `event: ${String(e.type)}\ndata: ${JSON.stringify(e)}\n\n`).join(""));
+    expect(bytes.length).toBeGreaterThan(2_000_000);
+    let reads = 0;
+    const fetchImpl = (async () => {
+      let at = 0;
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          pull(c) {
+            reads++;
+            if (at >= bytes.length) return c.close();
+            c.enqueue(bytes.subarray(at, at + 16_384));
+            at += 16_384;
+          },
+        }),
+        { status: 200, headers: { "content-type": "text/event-stream" } },
+      );
+    }) as unknown as typeof fetch;
+    const raw: string[] = [];
+    const deps: ResearchDeps = {
+      clock: () => nowMs,
+      callModel: (env, req) => {
+        raw.push(req.body);
+        return sendMessagesBody(env, MODEL, req.body, req.maxTokens, fetchImpl);
+      },
+    };
+    expect(await step(id, deps)).toEqual({ kind: "ok", live: false, nextAt: null });
+    // The read stopped near the cap (512 KB), far short of the file's 2 MB.
+    expect(reads).toBeLessThan(45);
+    const reservation = worstOf(raw[0]!, JSON.parse(raw[0]!), 0, 8, 6);
+    // The cut's own estimate never saw the file's tokens: the call counts at what was reserved for it, never below.
+    expect(await row(id)).toMatchObject({ status: "failed", stopReason: "fetched_file", calls: 1, searches: 3, retries: 0, costMicros: reservation, messages: null, seen: null });
+    const usage = await usageOf(id);
+    expect(usage).toMatchObject([{ costMicros: reservation }]);
+    expect(usage[0]!.requestFingerprint).toBe(`lifeos_research:${id}:1`);
+    // No retry: the run is over, and another step calls nothing.
+    nowMs += 60_000;
+    expect(await step(id, deps)).toEqual({ kind: "ok", live: false, nextAt: null });
+    expect(raw).toHaveLength(1);
+  });
+});
+
+// ── A step that died ────────────────────────────────────────────────────
+
+describe("a step that died mid-call (the Worker's CPU, a deploy): its call may have opened pages nobody counted", () => {
+  const dies = () => {
+    throw new Error("the step died");
+  };
+  const SEARCH_ONLY = { ...RESULT, sources: [RESULT.sources[0]!], steps: [], book: [] };
+  const retry = (id: string, deps: ResearchDeps, ownClaim: string) => researchStep(db, ENV, id, userId, now(), deps, { ownClaim });
+
+  it("counts the dead call's pages at their worst (all it was allowed): the retry gets no fetch tool, not six fresh pages", async () => {
+    const id = await create();
+    const { deps, bodies } = scripted([dies, answer([...searched(SEARCHED), submit(SEARCH_ONLY)], "tool_use", { searches: 3 })]);
+    const claimAt = now().toISOString();
+    await expect(step(id, deps)).rejects.toThrow("the step died");
+    expect(await row(id)).toMatchObject({ status: "stepping", takeovers: 0 });
+    expect(fetchTool(bodies[0]!).max_uses).toBe(6);
+    nowMs += 1_000;
+    await retry(id, deps, claimAt);
+    expect(bodies[1]!.tools.map((t: { name: string }) => t.name)).toEqual(["web_search", "submit_result"]);
+    expect(bodies[1]!.system[0].text).toMatch(/You can't open pages in this run/);
+    // The dead call at its $0.50, and the retry's own cost.
+    expect(await row(id)).toMatchObject({ status: "ready", takeovers: 1, calls: 1, costMicros: 500_000 + CALL_COST + 30_000 });
+  });
+
+  it("with pages already in the conversation the tool stays at the turn's count, with no room, and the count is kept for the calls after", async () => {
+    const id = await create();
+    const reserved: number[] = [];
+    const { deps, bodies, raw } = scripted([
+      answer([...searched(SEARCHED), ...opened(COURSE), ...opened(OTHER)], "pause_turn", { searches: 3, fetches: 2 }),
+      dies,
+      async () => {
+        reserved.push((await usageOf(id)).at(-1)!.costMicros);
+        return answer([{ type: "text", text: "Still reading." }], "pause_turn");
+      },
+      answer([submit(RESULT)], "tool_use"),
+    ]);
+    await step(id, deps);
+    const claimAt = now().toISOString();
+    await expect(step(id, deps)).rejects.toThrow("the step died");
+    // The dead call was allowed four more (two in the turn, six a run).
+    expect(fetchTool(bodies[1]!).max_uses).toBe(6);
+    nowMs += 1_000;
+    await retry(id, deps, claimAt);
+    expect(fetchTool(bodies[2]!).max_uses).toBe(2);
+    expect(reserved[0]).toBe(worstOf(raw[2]!, bodies[2]!, 3, 8, 0));
+    expect(JSON.parse((await row(id)).seen!)).toMatchObject({ fetches: 6, turn: 2, held: true });
+    await step(id, deps);
+    expect(fetchTool(bodies[3]!).max_uses).toBe(2);
+  });
+
+  it("a claim that died before any call was on the record opened nothing: the next call has its six", async () => {
+    const id = await create();
+    const claimAt = now().toISOString();
+    await db.update(lifeosResearchRuns).set({ status: "stepping", updatedAt: claimAt }).where(eq(lifeosResearchRuns.id, id));
+    const { deps, bodies } = scripted([answer([...searched(SEARCHED), submit(SEARCH_ONLY)], "tool_use", { searches: 3 })]);
+    nowMs += 1_000;
+    await retry(id, deps, claimAt);
+    expect(fetchTool(bodies[0]!).max_uses).toBe(6);
+    expect(await row(id)).toMatchObject({ status: "ready", takeovers: 1, costMicros: CALL_COST + 30_000 });
+  });
+
+  it("a dead call's count survives a step that calls nothing (nobody watching): the claim goes back with the count written", async () => {
+    const id = await create();
+    const { deps, bodies } = scripted([dies, answer([...searched(SEARCHED), submit(SEARCH_ONLY)], "tool_use", { searches: 3 })]);
+    const claimAt = now().toISOString();
+    await expect(step(id, deps)).rejects.toThrow("the step died");
+    nowMs += 1_000;
+    expect(await researchStep(db, ENV, id, userId, now(), deps, { ownClaim: claimAt, model: false })).toEqual({ kind: "ok", live: true, nextAt: null });
+    expect(await row(id)).toMatchObject({ status: "active", takeovers: 1 });
+    nowMs += 1_000;
+    await step(id, deps);
+    expect(bodies[1]!.tools.map((t: { name: string }) => t.name)).toEqual(["web_search", "submit_result"]);
   });
 });
 

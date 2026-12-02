@@ -12,9 +12,9 @@
  *  - an answer with no searches is priced exactly as before.
  * The shapes are those of a real recorded reply (2026-11-30), with synthetic values. No key and no network.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env.js";
-import { callMessages, messagesCostMicros, WEB_SEARCH_MICROS, type MessagesUsage } from "../src/services/llm-messages.js";
+import { callMessages, messagesCostMicros, readStream, sendMessagesBody, STREAM_EVENT_MAX_CHARS, STREAM_EVENT_TOO_LARGE, WEB_SEARCH_MICROS, type MessagesUsage } from "../src/services/llm-messages.js";
 
 const ENV = { AI_GATEWAY_API_KEY: "k", FIXTURE_MODE: "0" } as unknown as Env;
 const MODEL = "anthropic/claude-opus-5.5";
@@ -178,5 +178,114 @@ describe("a fetched page in a streamed answer", () => {
     if (r.ok || r.kind !== "retryable") throw new Error("expected a retryable cut");
     expect(r.usage?.webFetches).toBe(2);
     expect(r.usage).not.toHaveProperty("webSearches");
+  });
+});
+
+/**
+ * AN EVENT TOO LARGE TO READ (LifeOS build 2b-B1, the review's MAJOR 1). A fetched file (a PDF) arrives as base64, whole, in
+ * one event of megabytes, and the page cap doesn't hold it. The reader used to look for the event's newline from the start
+ * of everything it had, at every read: work that grew with the square of the event's size, and killed a Workers step at
+ * 1 to 2 MB. Now it looks only in what a read added, and gives up on an event past STREAM_EVENT_MAX_CHARS (the read is
+ * cancelled, the answer a cut with its own reason) however the bytes arrive.
+ */
+describe("an event too large to read", () => {
+  const encoder = new TextEncoder();
+  const START = { type: "message_start", message: { id: "msg_1", type: "message", role: "assistant", content: [], usage: { input_tokens: 2_882, output_tokens: 1 } } };
+  const ASK = [
+    { type: "content_block_start", index: 0, content_block: { type: "server_tool_use", id: "srvtoolu_f1", name: "web_fetch", input: {} } },
+    { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: '{"url": "https://example.org/brochure.pdf"}' } },
+    { type: "content_block_stop", index: 0 },
+  ];
+  const file = (chars: number) => ({
+    type: "content_block_start",
+    index: 1,
+    content_block: {
+      type: "web_fetch_tool_result",
+      tool_use_id: "srvtoolu_f1",
+      content: { type: "web_fetch_result", url: "https://example.org/brochure.pdf", retrieved_at: "2026-12-02T07:13:00Z", content: { type: "document", source: { type: "base64", media_type: "application/pdf", data: "JVBERi0xLjQK".repeat(Math.ceil(chars / 12)).slice(0, chars) } } },
+    },
+  });
+  const END = [{ type: "content_block_stop", index: 1 }, { type: "message_delta", delta: { stop_reason: "pause_turn" }, usage: { output_tokens: 171, server_tool_use: { web_fetch_requests: 1 } } }, { type: "message_stop" }];
+  const textOf = (chars: number) => [START, ...ASK, file(chars), ...END].map(line).join("");
+  /** The bytes in reads of `size`, counting the reads asked for and whether the body was cancelled. */
+  function body(text: string, size: number) {
+    const bytes = encoder.encode(text);
+    const seen = { reads: 0, cancelled: false };
+    let at = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(c) {
+        seen.reads++;
+        if (at >= bytes.length) return c.close();
+        c.enqueue(bytes.subarray(at, at + size));
+        at += size;
+      },
+      cancel() {
+        seen.cancelled = true;
+      },
+    });
+    return { stream, seen, total: Math.ceil(bytes.length / size) };
+  }
+  const read = (stream: ReadableStream<Uint8Array>) => readStream(stream, Date.now(), new AbortController().signal) as Promise<{ ok: boolean; reason?: string; content: Array<{ type: string }>; usage: Record<string, unknown> }>;
+
+  it("a 2 MB file in 16 KB reads: the read stops at the cap and is cancelled, and the answer is a cut with its own reason", async () => {
+    const { stream, seen, total } = body(textOf(2_000_000), 16_384);
+    const answer = await read(stream);
+    expect(answer).toMatchObject({ ok: false, cut: true, reason: STREAM_EVENT_TOO_LARGE });
+    expect(STREAM_EVENT_TOO_LARGE).toBe("stream_event_too_large");
+    expect(STREAM_EVENT_MAX_CHARS).toBe(512 * 1024);
+    // What had arrived stands: the fetch's call, and the usage as far as the stream said.
+    expect(answer.content).toEqual([{ type: "server_tool_use", id: "srvtoolu_f1", name: "web_fetch", input: { url: "https://example.org/brochure.pdf" } }]);
+    expect(answer.usage).toMatchObject({ input_tokens: 2_882 });
+    expect(seen.cancelled).toBe(true);
+    expect(total).toBeGreaterThan(120);
+    expect(seen.reads).toBeLessThan(40);
+  });
+
+  it("the same file whole in one read: the same answer, however the bytes arrive", async () => {
+    const { stream } = body(textOf(2_000_000), 4_000_000);
+    expect(await read(stream)).toMatchObject({ ok: false, cut: true, reason: STREAM_EVENT_TOO_LARGE });
+  });
+
+  it("an event under the cap reads whole, as it did", async () => {
+    for (const size of [16_384, 4_000_000]) {
+      const answer = await read(body(textOf(400_000), size).stream);
+      expect(answer.ok).toBe(true);
+      expect(answer.content.map((b) => b.type)).toEqual(["server_tool_use", "web_fetch_tool_result"]);
+      expect(JSON.stringify(answer.content[1]).length).toBeGreaterThan(400_000);
+    }
+  });
+
+  it("looks for an event's newline only in what a read added: the work grows with the event's size, not its square", async () => {
+    const text = textOf(400_000);
+    const original = String.prototype.indexOf;
+    let scanned = 0;
+    const spy = vi.spyOn(String.prototype, "indexOf").mockImplementation(function (this: string, ...args: [string, number?]) {
+      if (args[0] === "\n") scanned += this.length - (args[1] ?? 0);
+      return original.apply(this, args);
+    });
+    try {
+      const answer = await read(body(text, 16_384).stream);
+      expect(answer.ok).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
+    // Every character looked at about once (it was ~14 times for this event, and ~60 times for a 2 MB one).
+    expect(scanned).toBeLessThan(3 * text.length);
+  });
+
+  it("through the client: a retryable cut with that reason, billed as far as the stream said", async () => {
+    const chunks = (() => {
+      const bytes = encoder.encode(textOf(2_000_000));
+      const out: Uint8Array[] = [];
+      for (let at = 0; at < bytes.length; at += 16_384) out.push(bytes.subarray(at, at + 16_384));
+      return out;
+    })();
+    let i = 0;
+    const fetchImpl = (async () =>
+      new Response(new ReadableStream<Uint8Array>({ pull: (c) => (i < chunks.length ? c.enqueue(chunks[i++]!) : c.close()) }), { status: 200, headers: { "content-type": "text/event-stream" } })) as unknown as typeof fetch;
+    const r = await sendMessagesBody(ENV, MODEL, "{}", 64_000, fetchImpl);
+    expect(r).toMatchObject({ ok: false, kind: "retryable", reason: "stream_event_too_large" });
+    if (r.ok || r.kind !== "retryable") throw new Error("expected a retryable cut");
+    expect(r.usage?.inputTokens).toBe(2_882);
   });
 });

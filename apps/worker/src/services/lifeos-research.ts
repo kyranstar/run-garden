@@ -75,6 +75,7 @@ import {
   designModelTimeoutMs,
   messagesCostMicros,
   sendMessagesBody,
+  STREAM_EVENT_TOO_LARGE,
   type ContentBlock,
   type MessagesResult,
 } from "./llm-messages.js";
@@ -744,7 +745,10 @@ export async function researchStep(
 ): Promise<ResearchStepOutcome> {
   const clock = deps.clock ?? Date.now;
   const started = clock();
-  const [run] = await db.select({ status: runs.status, updatedAt: runs.updatedAt, expiresAt: runs.expiresAt }).from(runs).where(and(eq(runs.id, runId), eq(runs.userId, userId)));
+  const [run] = await db
+    .select({ status: runs.status, updatedAt: runs.updatedAt, expiresAt: runs.expiresAt, takeovers: runs.takeovers, costMicros: runs.costMicros })
+    .from(runs)
+    .where(and(eq(runs.id, runId), eq(runs.userId, userId)));
   if (!run) return { kind: "not_found" };
   if (!isLive(run.status)) return OVER_STEP;
   const staleBefore = new Date(now.getTime() - designModelTimeoutMs(env) - 60_000).toISOString();
@@ -803,9 +807,18 @@ export async function researchStep(
   };
 
   if (claimed.takeovers >= RESEARCH_LIMITS.maxTakeovers) return finish("failed", "kept_dying");
+  const ownLink = wordsHoldLink(claimed.input);
+  const state = pagesState(claimed.seen);
+  // A DEAD CALL'S PAGES (the review's MAJOR 1). This claim took back a step that died with its call on the record (the
+  // claim counted a takeover and added the dead call's spend). That call may have opened pages nobody counted, and nothing
+  // of it is in the conversation: they count at their worst, every page it was allowed, so the calls after it open none on
+  // top of them. Written with whatever this step writes next, a claim handed back included.
+  const deadCall = claimed.takeovers > run.takeovers && claimed.costMicros > run.costMicros;
+  if (deadCall) state.fetches += fetchPlan(ownLink, state).room;
+  const deadSeen = deadCall ? { seen: JSON.stringify(state) } : {};
   if (opts.model === false) {
-    // Nobody watching: the claim goes back, and no model is called for nobody.
-    await db.update(runs).set({ status: "active" }).where(ours);
+    // Nobody watching: the claim is handed back, and no model is called for nobody.
+    await db.update(runs).set({ status: "active", ...deadSeen }).where(ours);
     return { kind: "ok", live: true, nextAt: null };
   }
   if (claimed.calls >= RESEARCH_LIMITS.maxCalls) return finish("failed", "calls");
@@ -814,8 +827,6 @@ export async function researchStep(
   if (Date.parse(claimed.expiresAt) - now.getTime() < RESEARCH_LIMITS.callRoomMs) return finish("expired", "time");
   const messagesText = claimed.messages ?? "[]";
   const maxUses = Math.min(RESEARCH_LIMITS.searchesPerCall, searchesLeft);
-  const ownLink = wordsHoldLink(claimed.input);
-  const state = pagesState(claimed.seen);
   const pages = fetchPlan(ownLink, state);
   const worst = worstMicros(messagesText.length, claimed.searches, maxUses, pages.room);
   if (claimed.costMicros + worst > claimed.ceilingMicros) return finish("failed", "run_ceiling");
@@ -852,13 +863,17 @@ export async function researchStep(
     if (!why.aiEnabled) return finish("failed", "ai_off");
     const cap = capOf(why, worst);
     if (cap) return finish("failed", cap);
-    // None of those: a restore began. The claim goes back, untouched.
-    await db.update(runs).set({ status: "active" }).where(ours);
+    // None of those: a restore began. The claim is handed back as it was (a dead call's pages counted).
+    await db.update(runs).set({ status: "active", ...deadSeen }).where(ours);
     return { kind: "restoring" };
   }
   const result = await deps.callModel(env, { body: requestBody(messagesText, maxUses, pages.max), maxTokens: RESEARCH_LIMITS.maxTokens });
   const billed = result.ok ? result : result.kind === "retryable" && result.usage ? { usage: result.usage, costMicros: result.costMicros ?? messagesCostMicros(RESEARCH_MODEL, result.usage) } : null;
-  const spent = billed?.costMicros ?? 0;
+  // AN EVENT TOO LARGE TO READ (the review's MAJOR 1): only a fetched file is one (a PDF, whole in one event; a page at its
+  // cap is a fifth of the reader's limit). The reader stopped there, so the stream never said what the file cost as input:
+  // the call counts at its reservation, never below, and the run ends below with no retry.
+  const tooLarge = !result.ok && result.kind === "retryable" && result.reason === STREAM_EVENT_TOO_LARGE;
+  const spent = tooLarge ? Math.max(billed?.costMicros ?? 0, worst) : (billed?.costMicros ?? 0);
   const u = billed?.usage;
   await db
     .update(llmUsage)
@@ -886,10 +901,11 @@ export async function researchStep(
     if (result.kind === "out_of_credits") return finish("failed", OUT_OF_CREDITS_REASON, spent, made);
     if (result.kind === "no_key") return finish("failed", "no_key", spent, made);
     if (result.kind === "rejected") return finish("failed", "rejected", spent, made);
+    if (tooLarge) return finish("failed", "fetched_file", spent, made);
     const retries = claimed.retries + 1;
     if (retries >= RESEARCH_LIMITS.retries) return finish("failed", "retries", spent, { ...made, retries });
     const end = endAt();
-    const seenNow = cutFetches > 0 ? { seen: JSON.stringify({ ...state, fetches: state.fetches + cutFetches } satisfies PagesState) } : {};
+    const seenNow = cutFetches > 0 || deadCall ? { seen: JSON.stringify({ ...state, fetches: state.fetches + cutFetches } satisfies PagesState) } : {};
     await db.update(runs).set({ status: "active", ...made, ...seenNow, retries, updatedAt: end, costMicros: sql`${runs.costMicros} + ${spent}` }).where(ours);
     return { kind: "ok", live: true, nextAt: new Date(Date.parse(end) + RETRY_BACKOFF_MS * 2 ** (retries - 1)).toISOString() };
   }
