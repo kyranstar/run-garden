@@ -110,3 +110,73 @@ describe("server tools in a streamed answer", () => {
     expect(messagesCostMicros(MODEL, { ...u, webSearches: 0 })).toBe(messagesCostMicros(MODEL, u));
   });
 });
+
+/**
+ * CLAUDE'S WEB FETCH (`web_fetch_20250910`; LifeOS build 2b-B1). The shapes are those of a real reply through the gateway
+ * (2026-12-02), with synthetic values: the fetch's call is a `server_tool_use` whose input streams in pieces as a tool's
+ * does, and its page arrives whole in one `content_block_start`. A fetch has no fee: it is counted, never charged.
+ */
+describe("a fetched page in a streamed answer", () => {
+  const PAGE = {
+    type: "web_fetch_result",
+    url: "https://example.org/classes",
+    retrieved_at: "2026-12-02T07:13:00.000000+00:00",
+    content: { type: "document", title: "Classes", source: { type: "text", media_type: "text/plain", data: "Six Tuesdays from 12 January 2027.\n\"Book online\" — 135 pounds." } },
+  };
+  const ERROR = { type: "web_fetch_tool_result_error", error_code: "url_not_accessible" };
+  function fetched(end = true, reported: number | null = 2): Array<Record<string, unknown>> {
+    const evs: Array<Record<string, unknown>> = [
+      { type: "message_start", message: { id: "msg_1", type: "message", role: "assistant", content: [], usage: { input_tokens: 2_882, output_tokens: 1, server_tool_use: { web_search_requests: 0, web_fetch_requests: 0 } } } },
+      { type: "content_block_start", index: 0, content_block: { type: "server_tool_use", id: "srvtoolu_f1", name: "web_fetch", input: {} } },
+      { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: '{"url": "https://exam' } },
+      { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: 'ple.org/classes"}' } },
+      { type: "content_block_stop", index: 0 },
+      { type: "content_block_start", index: 1, content_block: { type: "web_fetch_tool_result", tool_use_id: "srvtoolu_f1", content: PAGE } },
+      { type: "content_block_stop", index: 1 },
+      { type: "content_block_start", index: 2, content_block: { type: "server_tool_use", id: "srvtoolu_f2", name: "web_fetch", input: {} } },
+      { type: "content_block_delta", index: 2, delta: { type: "input_json_delta", partial_json: '{"url": "https://example.org/app"}' } },
+      { type: "content_block_stop", index: 2 },
+      { type: "content_block_start", index: 3, content_block: { type: "web_fetch_tool_result", tool_use_id: "srvtoolu_f2", content: ERROR } },
+      { type: "content_block_stop", index: 3 },
+    ];
+    if (!end) return evs;
+    return [
+      ...evs,
+      { type: "content_block_start", index: 4, content_block: { type: "text", text: "" } },
+      { type: "content_block_delta", index: 4, delta: { type: "text_delta", text: "12 January 2027." } },
+      { type: "content_block_stop", index: 4 },
+      { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 171, ...(reported === null ? {} : { server_tool_use: { web_search_requests: 0, web_fetch_requests: reported } }) } },
+      { type: "message_stop" },
+    ];
+  }
+  const ask = (text: string, cut = false) => callMessages(ENV, { system: [], messages: [{ role: "user", content: "x" }], tools: [], maxTokens: 64_000 }, fetchOf(text, cut));
+
+  it("passes the fetch's call and its page (or its error) through as they came, counts the fetches and charges nothing for them", async () => {
+    const r = await ask(fetched().map(line).join(""));
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.content).toEqual([
+      { type: "server_tool_use", id: "srvtoolu_f1", name: "web_fetch", input: { url: "https://example.org/classes" } },
+      { type: "web_fetch_tool_result", tool_use_id: "srvtoolu_f1", content: PAGE },
+      { type: "server_tool_use", id: "srvtoolu_f2", name: "web_fetch", input: { url: "https://example.org/app" } },
+      { type: "web_fetch_tool_result", tool_use_id: "srvtoolu_f2", content: ERROR },
+      { type: "text", text: "12 January 2027." },
+    ]);
+    const tokens: MessagesUsage = { inputTokens: 2_882, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 171 };
+    expect(r.usage).toEqual({ ...tokens, webFetches: 2 });
+    expect(r.costMicros).toBe(messagesCostMicros(MODEL, tokens));
+    expect(messagesCostMicros(MODEL, { ...tokens, webFetches: 6 })).toBe(messagesCostMicros(MODEL, tokens));
+  });
+
+  it("an answer that fetched nothing has no fetches key", async () => {
+    const r = await ask(events(8).map(line).join(""));
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.usage).not.toHaveProperty("webFetches");
+  });
+
+  it("counts the fetches of an answer cut off midway, as far as their result blocks arrived", async () => {
+    const r = await ask(fetched(false).map(line).join(""), true);
+    if (r.ok || r.kind !== "retryable") throw new Error("expected a retryable cut");
+    expect(r.usage?.webFetches).toBe(2);
+    expect(r.usage).not.toHaveProperty("webSearches");
+  });
+});

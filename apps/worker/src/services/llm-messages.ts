@@ -136,6 +136,9 @@ export interface MessagesUsage {
   outputTokens: number;
   /** Claude's web searches the answer made (`usage.server_tool_use.web_search_requests`), when it made any. */
   webSearches?: number;
+  /** The pages Claude's web fetch asked for (`usage.server_tool_use.web_fetch_requests`; LifeOS 2b-B1), when any: counted, never
+   * charged — a fetch has no fee beyond the page's tokens, which are the call's input. */
+  webFetches?: number;
 }
 
 /** What one web search costs, on top of its tokens: $10 per 1,000 (LifeOS 2b-A, the spec review §1.6). */
@@ -196,8 +199,9 @@ export interface RedactedThinkingBlock {
   data: string;
 }
 /** What the model answers with. Blocks of any other type pass through verbatim (the turn must echo unchanged); the
- * designer, which sends no server tools, meets these four. LifeOS research meets Claude's web search too: `server_tool_use`
- * (its streamed input assembled as a tool's) and the result blocks, echoed as they came. A text block's citations are not
+ * designer, which sends no server tools, meets these four. LifeOS research meets Claude's web search and web fetch too:
+ * `server_tool_use` (its streamed input assembled as a tool's) and the result blocks (a fetched page whole, in one event),
+ * echoed as they came. A text block's citations are not
  * kept (no `citations_delta` is read): echoed back they were refused (`char_location`, probed 2026-11-30). */
 export type ContentBlock = TextBlock | ToolUseBlock | ThinkingBlock | RedactedThinkingBlock;
 
@@ -435,11 +439,12 @@ function usageOf(raw: RawUsage, requestBody: string, content: ContentBlock[]): M
   };
 }
 
-/** The web searches a usage reports, as `MessagesUsage.webSearches` — nothing when none. */
-function searchesOf(raw: RawUsage): { webSearches?: number } {
-  const tool = raw.server_tool_use;
-  const n = tool && typeof tool === "object" ? num((tool as Record<string, unknown>).web_search_requests) : null;
-  return n ? { webSearches: n } : {};
+/** The web searches and page fetches a usage reports, as `MessagesUsage.webSearches` and `.webFetches` — nothing when none. */
+function searchesOf(raw: RawUsage): { webSearches?: number; webFetches?: number } {
+  const tool = raw.server_tool_use && typeof raw.server_tool_use === "object" ? (raw.server_tool_use as Record<string, unknown>) : {};
+  const searches = num(tool.web_search_requests);
+  const fetches = num(tool.web_fetch_requests);
+  return { ...(searches ? { webSearches: searches } : {}), ...(fetches ? { webFetches: fetches } : {}) };
 }
 
 /** An answer that began (the gateway said 200) and then failed: the reason, with what the stream had said so far. */
@@ -490,12 +495,14 @@ function cutUsage(cut: Cut, requestBody: string, elapsedMs: number, maxTokens: n
   };
 }
 
-/** A cut answer's searches: as many as reported, or as their result blocks had arrived if more (LifeOS 2b-A review, MINOR 3:
- * a stream cut before its usage said still made them). */
-function cutSearches(raw: RawUsage, content: unknown[]): { webSearches?: number } {
-  const arrived = content.filter((b) => (b as { type?: unknown } | null)?.type === "web_search_tool_result").length;
-  const n = Math.max(searchesOf(raw).webSearches ?? 0, arrived);
-  return n ? { webSearches: n } : {};
+/** A cut answer's searches and page fetches: as many as reported, or as their result blocks had arrived if more (LifeOS 2b-A
+ * review, MINOR 3: a stream cut before its usage said still made them). */
+function cutSearches(raw: RawUsage, content: unknown[]): { webSearches?: number; webFetches?: number } {
+  const arrived = (type: string) => content.filter((b) => (b as { type?: unknown } | null)?.type === type).length;
+  const reported = searchesOf(raw);
+  const searches = Math.max(reported.webSearches ?? 0, arrived("web_search_tool_result"));
+  const fetches = Math.max(reported.webFetches ?? 0, arrived("web_fetch_tool_result"));
+  return { ...(searches ? { webSearches: searches } : {}), ...(fetches ? { webFetches: fetches } : {}) };
 }
 
 type RawMessage = { content?: unknown; stop_reason?: unknown; usage?: unknown };
