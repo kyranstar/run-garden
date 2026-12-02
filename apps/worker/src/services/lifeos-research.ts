@@ -28,8 +28,10 @@
  *  - THE RUN READS THE PAGES IT FINDS (build 2b-B1): a search result is a snippet, so the run may open pages with
  *    Anthropic's `web_fetch` — a server tool: Anthropic's fetcher requests the page and its text is the call's input, with no
  *    fee of its own. The API only opens an address that already stood in the conversation. Probed on 2026-12-02 (the
- *    script below, `--exact` and `--echo`): one with a path added is refused; one with a query string added is answered with
- *    the page WITHOUT the query (the query is dropped, not sent). So the model can't write the request's words into an address.
+ *    script below, `--exact`, `--echo` and `--echo-live`): one with a path added is refused; one with a query string added
+ *    is answered with the page WITHOUT the query, and in a live fetch of an address made up for the check, a site that
+ *    echoes its request was asked for the address without the query. So a query the model adds does not reach the site
+ *    (one example of each; a changed value in a query the address had, another name under the domain and a port not tried).
  *      · THE VERSION is `web_fetch_20250910` (basic fetch: called directly, no code execution), because it is the one the
  *        gateway passes: probed with real calls on 2026-12-02 (scripts/probe-gateway-web-fetch.mjs), `web_fetch_20260318`
  *        and `_20260309` are silently left out of the request and `_20260209` runs from code execution whatever
@@ -41,7 +43,9 @@
  *        words are tested as a browser would read them, and widely: some plain words count too. Nothing else of a person's
  *        is in the conversation: the repair's words are this file's own.
  *      · AN ADDRESS THE RUN NEVER SAW (`openedOf`): an ask for one that the API refused or answered from another address is
- *        recorded (`asked_unseen_address` on the run, its site in the log) and no more; such an address is never a source.
+ *        recorded (`asked_unseen_address` on the run, its site in the log) and no more; such an address is never stored: a
+ *        result that cites it is given the address the API answered from. The record counts how often the model changes
+ *        an address; it is silent when the API answers from the very address asked for, so it does not watch the API.
  *      · THE LIMITS: at most `fetchesPerCall` pages a call (three) and `fetchesPerRun` a run (six), each cut at
  *        `fetchPageTokens`. A run whose turn never pauses is one call, so it reads three. `max_uses` counts a whole turn,
  *        across its paused requests, failed fetches too (the tool's documentation), so a call sends the turn's fetches so
@@ -284,7 +288,7 @@ function dtoOf(r: DtoRow): ResearchRunDto {
 const EPHEMERAL = { type: "ephemeral" } as const;
 
 /** How the run reads pages (build 2b-B1): with the fetch tool, and without it (a request whose words hold a link). */
-const PAGES_PASSAGE = `A search result is only a snippet, so before you answer, open the two or three most promising results with web_fetch and read them: three pages a turn at most and six pages in all. Open only web pages that a search returned or that a page you opened links to, never a PDF or another file. Open an address exactly as a search or a page gave it, never one you changed or wrote yourself. For each option you put forward, report only what its page says: the date with its year (today's date is in the request; when a listing gives no year, check the page, and call the date unconfirmed if the page doesn't say), the time, the price, who runs it and where, and whether it can be booked now. When you compare options, say these in the comparison's rows; for a single option, in the summary's one or two sentences. A step still has no date or time. Give the page where they would book it: put it in sources and name it in book. When that page is one an opened page links to, open it first: you can cite only a page a search returned or you opened. Put what a page didn't say in unknowns, shortly, once. If you couldn't open a page, or you got nothing from it because it needs a browser, say so in unknowns and don't cite it. Reading a page is all you do there: you never book, buy, sign in or fill in a form.`;
+const PAGES_PASSAGE = `A search result is only a snippet, so before you answer, open the two or three most promising results with web_fetch and read them: three pages a turn at most and six pages in all. Open only web pages that a search returned or that a page you opened links to, never a PDF or another file. Open an address exactly as a search or a page gave it, never one you changed or wrote yourself. For each option you put forward, report only what its page says: the date with its year (today's date is in the request; when a listing gives no year, check the page, and call the date unconfirmed if the page doesn't say), the time, the price, who runs it and where, and whether it can be booked now. When you compare options, say these in the comparison's rows; for a single option, in the summary's one or two sentences. A step still has no date or time. Give the page where they would book it: put it in sources and name it in book. When that page is one an opened page links to, open it first: you can cite only a page a search returned or you opened. In sources, give each page's address as the fetch returned it. Put what a page didn't say in unknowns, shortly, once. If you couldn't open a page, or you got nothing from it because it needs a browser, say so in unknowns and don't cite it. Reading a page is all you do there: you never book, buy, sign in or fill in a form.`;
 const NO_PAGES_PASSAGE = `You can't open pages in this run, so you work from what your searches return. For each option you put forward, report only what the results say: the date with its year (today's date is in the request; call the date unconfirmed if the results don't say the year), the time, the price, who runs it and where, and whether it can be booked now. When you compare options, say these in the comparison's rows; for a single option, in the summary's one or two sentences. A step still has no date or time. Give the page where they would book it, when a search returned it: put it in sources and name it in book. Put what the results didn't say in unknowns, shortly, once.`;
 
 const systemOf = (pages: boolean) => `research.host.v2${pages ? "" : ".search-only"}
@@ -451,7 +455,7 @@ export function pageKey(raw: string): string | null {
 }
 
 /** What a run has seen and opened so far (`seen`, as JSON): the pages its searches returned; the pages it opened that the
- * API returned with something in them; every fetch it made, a cut call's too, and a dead call's at the most it was allowed
+ * API returned with something in them; every fetch it made, a cut call's too, and after a dead call all the run had left
  * (`fetches`, against the run's cap); the fetches standing in the
  * conversation's current turn (`turn`, which `max_uses` counts); and whether the conversation holds a fetch at all (`held`). */
 interface PagesState {
@@ -460,6 +464,8 @@ interface PagesState {
   fetches: number;
   turn: number;
   held: boolean;
+  /** An opened page's asked-for address (its key) → the https address the API answered from, when they differ (a redirect). */
+  moved?: Record<string, string>;
 }
 
 /** A run's stored notes (`warnings`): the codes; none when the value doesn't read. */
@@ -481,7 +487,8 @@ function pagesState(text: string | null): PagesState {
     const v: unknown = JSON.parse(text ?? "[]");
     if (Array.isArray(v)) return { pages: strings(v), opened: [], fetches: 0, turn: 0, held: false };
     const o = (v ?? {}) as Record<string, unknown>;
-    return { pages: strings(o.pages), opened: strings(o.opened), fetches: count(o.fetches), turn: count(o.turn), held: o.held === true };
+    const moved = Object.fromEntries(Object.entries((o.moved ?? {}) as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === "string"));
+    return { pages: strings(o.pages), opened: strings(o.opened), fetches: count(o.fetches), turn: count(o.turn), held: o.held === true, moved };
   } catch {
     return { pages: [], opened: [], fetches: 0, turn: 0, held: false };
   }
@@ -500,18 +507,24 @@ interface UnseenAsk {
  *
  * AN ADDRESS THE RUN NEVER SAW (`unseen`). The API does not match an address exactly (probed 2026-12-02,
  * scripts/probe-gateway-web-fetch.mjs): asked for a seen address with a query string added, it answers with the page
- * WITHOUT the query (the query is dropped, not sent to the site); with a path added it refuses. `seenBefore` is every page
+ * WITHOUT the query (the query is dropped, not sent to the site: `--echo-live` watched a live fetch); with a path added it
+ * refuses. `seenBefore` is every page
  * the run's searches returned (this answer's too) and every page it opened before; a page this answer opened counts from
  * there on. An ask is unseen when its address (`pageKey`: the name, the path but for a trailing slash, the query; no
  * fragment) is none of those and the API either refused it as `url_not_in_prior_context` or answered from another
- * address. A page's own link that the API opened as asked is seen by the API's word. An unseen address is never a source,
- * though the API returned a page for it. A fetch whose call was in an earlier answer (a pause) is not judged: its address isn't here. */
-function openedOf(content: ContentBlock[], seenBefore: Iterable<string> = []): { opened: string[]; made: number; file: boolean; held: boolean; unseen: UnseenAsk[] } {
+ * address, or it carries a name or password before the site's. A page's own link that the API opened as asked is seen by
+ * the API's word: so this record is silent whenever the API answers from the very address asked for, which is also how it
+ * would look if the API ever fetched an address the model wrote. It counts the model's changes; it does not watch the API.
+ * An unseen address is never a source, though the API returned a page for it: `moved` pairs it with the address answered
+ * from, which is what a result citing it is given. A fetch whose call was in an earlier answer (a pause) is not judged:
+ * its address isn't here. */
+function openedOf(content: ContentBlock[], seenBefore: Iterable<string> = []): { opened: string[]; made: number; file: boolean; held: boolean; unseen: UnseenAsk[]; moved: Record<string, string> } {
   const blocks = content as unknown as Array<{ type?: string; id?: string; name?: string; tool_use_id?: string; input?: { url?: unknown }; content?: unknown }>;
   const askedFor = new Map<string, unknown>();
   const seen = new Set(seenBefore);
   const opened: string[] = [];
   const unseen: UnseenAsk[] = [];
+  const moved: Record<string, string> = {};
   let made = 0;
   let file = false;
   let held = false;
@@ -520,6 +533,16 @@ function openedOf(content: ContentBlock[], seenBefore: Iterable<string> = []): {
       return new URL(url).host;
     } catch {
       return "unreadable";
+    }
+  };
+  // A name or password before the site's name (`https://words@site/…`): `pageKey` drops them, so such an ask would read
+  // as the seen page itself. It is one the model wrote, and it is recorded.
+  const hasUserInfo = (url: string): boolean => {
+    try {
+      const u = new URL(url);
+      return u.username !== "" || u.password !== "";
+    } catch {
+      return false;
     }
   };
   for (const b of blocks) {
@@ -532,15 +555,16 @@ function openedOf(content: ContentBlock[], seenBefore: Iterable<string> = []): {
     const c = (b.content ?? {}) as { type?: string; url?: unknown; error_code?: unknown; content?: { source?: { type?: unknown; data?: unknown } } };
     const ask = askedFor.get(b.tool_use_id ?? "");
     const askKey = typeof ask === "string" ? pageKey(ask) : null;
+    const askAsSeen = typeof ask === "string" && askKey !== null && !hasUserInfo(ask);
     if (c.type !== "web_fetch_result") {
       if (c.error_code !== "max_uses_exceeded") made++;
-      if (typeof ask === "string" && c.error_code === "url_not_in_prior_context" && !(askKey !== null && seen.has(askKey))) unseen.push({ host: hostOf(ask), answer: "url_not_in_prior_context" });
+      if (typeof ask === "string" && c.error_code === "url_not_in_prior_context" && !(askAsSeen && seen.has(askKey!))) unseen.push({ host: hostOf(ask), answer: "url_not_in_prior_context" });
       continue;
     }
     made++;
     const answeredKey = typeof c.url === "string" ? pageKey(c.url) : null;
-    const askSeen = askKey !== null && (seen.has(askKey) || askKey === answeredKey);
-    if (typeof ask === "string" && !askSeen) unseen.push({ host: hostOf(ask), answer: "another_address" });
+    const askSeen = askAsSeen && (seen.has(askKey!) || askKey === answeredKey);
+    if (typeof ask === "string" && !askSeen) unseen.push({ host: hostOf(ask), answer: askKey !== null && askKey === answeredKey ? "same_address" : "another_address" });
     const source = c.content?.source;
     if (source?.type !== "text") file = true;
     if (typeof source?.data !== "string" || source.data.trim() === "") continue;
@@ -549,9 +573,11 @@ function openedOf(content: ContentBlock[], seenBefore: Iterable<string> = []): {
     if (answeredKey) {
       opened.push(answeredKey);
       seen.add(answeredKey);
+      // The pair (the re-check's NEW 2): a result that cites the address it asked for is stored under this one.
+      if (askKey !== null && askKey !== answeredKey) moved[askKey] = c.url as string;
     }
   }
-  return { opened, made, file, held, unseen };
+  return { opened, made, file, held, unseen, moved };
 }
 
 /** The pages the answer's searches returned. */
@@ -573,7 +599,7 @@ const PHONE_SOURCES = 8;
 /** Limit what the result can carry (the spec review §3, injection): sources an https page this run's searches returned or
  * that it opened (`seen`: both), no link in its words, a prompt's links only to a site of those pages, a booking entry only
  * for a source that stands. What breaks a rule is dropped, with its warning. */
-export function checkResult(result: ResearchResult, seen: readonly string[]): { result: ResearchResult; warnings: string[] } {
+export function checkResult(result: ResearchResult, seen: readonly string[], answeredFrom: Readonly<Record<string, string>> = {}): { result: ResearchResult; warnings: string[] } {
   const pages = new Set(seen);
   const hosts = new Set(seen.map((s) => s.split("/")[0]!));
   const warnings = new Set<string>();
@@ -598,17 +624,26 @@ export function checkResult(result: ResearchResult, seen: readonly string[]): { 
   const moved = new Map<number, number>();
   let sources: ResearchResult["sources"] = [];
   result.sources.forEach((s, i) => {
-    let parsed: URL | null = null;
-    try {
-      parsed = new URL(s.url);
-    } catch {
-      parsed = null;
-    }
+    const read = (raw: string): URL | null => {
+      try {
+        return new URL(raw);
+      } catch {
+        return null;
+      }
+    };
+    let parsed = read(s.url);
     if (parsed?.protocol !== "https:") return void warnings.add("source_not_https");
-    if (!pages.has(pageKey(s.url) ?? "")) return void warnings.add("source_unseen");
+    // A page's own link that the API answered from another address (a redirect; the re-check's NEW 2): cited as it was
+    // asked for, the source is the address the API answered from, so a booking page reached that way stands.
+    const key = pageKey(s.url) ?? "";
+    if (!pages.has(key) && Object.hasOwn(answeredFrom, key)) parsed = read(answeredFrom[key]!);
+    if (parsed?.protocol !== "https:" || !pages.has(pageKey(parsed.href) ?? "")) return void warnings.add("source_unseen");
     moved.set(i, sources.length);
     // Stored as the address that was checked (the review's MINOR 9), never the model's own string: a tab or a space in it,
     // a full stop of another script, a backslash a browser reads as a slash all read as one address here and another there.
+    // A name and password before the site's name are never kept: they open the site itself.
+    parsed.username = "";
+    parsed.password = "";
     sources.push({ title: plain(s.title), url: parsed.href });
   });
   const c = result.comparison;
@@ -1018,9 +1053,11 @@ export async function researchStep(
   const searchedPages = [...new Set([...state.pages, ...pagesOf(content)])];
   const got = openedOf(content, [...searchedPages, ...state.opened]);
   const openedPages = [...new Set([...state.opened, ...got.opened])];
+  const movedPages = { ...state.moved, ...got.moved };
   if (got.unseen.length > 0) {
-    // Recorded, and no more: the probe found the API drops a query it never saw and refuses a path it never saw, so
-    // nothing of the model's writing left in one. Real runs show here how often the model changes an address.
+    // Recorded, and no more: the probes found the API drops a query it never saw (a live fetch watched, 2026-12-02) and
+    // refuses a path it never saw. Real runs show here how often the model changes an address. The line holds the site's
+    // name only, which for a made-up site is itself the model's writing: it is in the Worker's log, not on the run.
     noted.add("asked_unseen_address");
     console.warn(JSON.stringify({ level: "warn", msg: "lifeos-research: a fetch was asked for an address the run never saw", run: runId, call: n, asked: got.unseen }));
   }
@@ -1028,7 +1065,7 @@ export async function researchStep(
   const submitted = uses.find((b) => b.name === "submit_result");
   const read = submitted ? researchResultSchema.safeParse(submitted.input) : null;
   if (read?.success) {
-    const checked = checkResult(read.data, [...searchedPages, ...openedPages]);
+    const checked = checkResult(read.data, [...searchedPages, ...openedPages], movedPages);
     for (const w of checked.warnings) noted.add(w);
     return finish("ready", null, spent, { ...tally, result: JSON.stringify(checked.result) });
   }
@@ -1056,6 +1093,7 @@ export async function researchStep(
     fetches: state.fetches + Math.max(result.usage.webFetches ?? 0, got.made),
     turn: next !== null && uses.length === 0 ? 0 : state.turn + got.made,
     held: state.held || got.held,
+    moved: movedPages,
   };
   const end = endAt();
   const [written] = await db

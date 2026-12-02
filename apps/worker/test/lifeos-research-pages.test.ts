@@ -286,6 +286,8 @@ describe("a run that searches, opens pages and submits", () => {
     ["a full stop of another script", "https://seen\u3002example/x", "https://seen.example/x"],
     ["a backslash a browser reads as a slash", "https://www.threads.example\\@evil.example", "https://www.threads.example/@evil.example"],
     ["an address already strict", "https://seen.example/x?day=tue#times", "https://seen.example/x?day=tue#times"],
+    // The re-check's note: a name and password before the site's name open the site itself, and are never stored.
+    ["a name and password before the site's", "https://find-a-class:in-leeds@seen.example/x", "https://seen.example/x"],
   ])("a source is stored as the address that was checked, never as the model wrote it (%s)", (_name, written, stored) => {
     const out = checkResult({ ...RESULT, steps: [], sources: [{ title: "A page", url: written }], book: [{ pick: "A studio", source: 0 }] }, ["seen.example/x", "seen.example/x?day=tue", "www.threads.example/@evil.example"]);
     expect(out.result.sources).toEqual([{ title: "A page", url: stored }]);
@@ -374,7 +376,7 @@ describe("an answer's fetches, counted and kept", () => {
     expect(await row(id)).toMatchObject({ status: "ready", calls: 3 });
   });
 
-  it("a page the search returned, answered from another address: both are sources. A page's own link answered from elsewhere: only the address answered from", async () => {
+  it("a page the search returned, answered from another address: both are sources. A page's own link answered from elsewhere: cited as asked, it is stored as the address answered from", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const id = await create();
     const moved = "https://www.kilnstreet.example/classes/2027";
@@ -392,9 +394,10 @@ describe("an answer's fetches, counted and kept", () => {
     const { deps } = scripted([answer([...searched(SEARCHED), ...call(LISTING, moved), ...call(linked, BOOKING), submit(result)], "tool_use", { searches: 3, fetches: 2 })]);
     await step(id, deps);
     const r = await row(id);
-    expect(JSON.parse(r.result!).sources.map((x: { url: string }) => x.url)).toEqual([LISTING, moved, BOOKING]);
+    // The link as the page had it never stands itself: its entry holds the address the API answered from (no merging).
+    expect(JSON.parse(r.result!).sources.map((x: { url: string }) => x.url)).toEqual([LISTING, moved, BOOKING, BOOKING]);
     // The link wasn't a search's or an opened page's own address, and the API answered from another: recorded.
-    expect(JSON.parse(r.warnings)).toEqual(["asked_unseen_address", "source_unseen"]);
+    expect(JSON.parse(r.warnings)).toEqual(["asked_unseen_address"]);
   });
 
   it("a fetch still waiting when the answer submits is no source", async () => {
@@ -752,9 +755,10 @@ describe("a fetch asked for an address the run never saw", () => {
     await step(id, deps);
     const r = await row(id);
     expect(r.status).toBe("ready");
-    expect(JSON.parse(r.warnings)).toEqual(["asked_unseen_address", "source_unseen"]);
-    // The address the model wrote is no source, though the API returned a page for it; the page itself is one.
-    expect(JSON.parse(r.result!).sources).toEqual(SUBMITTED.sources);
+    expect(JSON.parse(r.warnings)).toEqual(["asked_unseen_address"]);
+    // The address the model wrote is never stored, though the API returned a page for it: its entry holds the page's own.
+    expect(JSON.parse(r.result!).sources).toEqual([...SUBMITTED.sources, { title: "The same page, changed", url: COURSE }]);
+    expect(r.result).not.toMatch(/beginner-in-leeds/);
     const lines = logged(warn);
     expect(lines).toHaveLength(1);
     expect(JSON.parse(lines[0]!)).toMatchObject({ level: "warn", run: id, call: 1, asked: [{ host: "www.kilnstreet.example", answer: "another_address" }] });
@@ -808,6 +812,96 @@ describe("a fetch asked for an address the run never saw", () => {
     await step(id, deps);
     await step(id, deps);
     expect(await row(id)).toMatchObject({ status: "failed", stopReason: "no_result", warnings: '["asked_unseen_address"]' });
+  });
+
+  // The re-check's NEW 2: since an opened page stands only under the address the API answered from, a booking page reached
+  // by a redirect was dropped when the result cited the address it had asked for.
+  describe("a page's own link that the API answered from another address (a redirect)", () => {
+    const ASKED = "https://kilnstreet.example/book/january";
+    const ANSWERED = "https://www.kilnstreet.example/book/january";
+    const booked = (url: string) => ({ ...RESULT, sources: [RESULT.sources[0]!, { title: "Kiln Street: book the January course", url }] });
+
+    it("cited as asked: the source is stored as the address answered from, and its booking entry and step stand", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const id = await create();
+      await step(id, scripted([answer([...searched(SEARCHED), ...opened(COURSE), ...answeredFrom(ASKED, ANSWERED), submit(booked(ASKED))], "tool_use", { searches: 3, fetches: 2 })]).deps);
+      const r = await row(id);
+      const result = JSON.parse(r.result!);
+      expect(result.sources).toEqual([RESULT.sources[0], { title: "Kiln Street: book the January course", url: ANSWERED }]);
+      expect(result.book).toEqual([{ pick: "Kiln Street", source: 1 }]);
+      expect(result.steps[0].source).toBe(1);
+      expect(JSON.parse(r.warnings)).toEqual(["asked_unseen_address"]);
+    });
+
+    it("cited as answered: it stands as it did", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const id = await create();
+      await step(id, scripted([answer([...searched(SEARCHED), ...opened(COURSE), ...answeredFrom(ASKED, ANSWERED), submit(booked(ANSWERED))], "tool_use", { searches: 3, fetches: 2 })]).deps);
+      const result = JSON.parse((await row(id)).result!);
+      expect(result.sources[1]).toEqual({ title: "Kiln Street: book the January course", url: ANSWERED });
+      expect(result.book).toEqual([{ pick: "Kiln Street", source: 1 }]);
+    });
+
+    it("the pair is kept across a pause: opened in one call, cited as asked in the next", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const id = await create();
+      const { deps } = scripted([
+        answer([...searched(SEARCHED), ...opened(COURSE), ...answeredFrom(ASKED, ANSWERED)], "pause_turn", { searches: 3, fetches: 2 }),
+        answer([submit(booked(ASKED))], "tool_use"),
+      ]);
+      await step(id, deps);
+      await step(id, deps);
+      const result = JSON.parse((await row(id)).result!);
+      expect(result.sources[1].url).toBe(ANSWERED);
+      expect(result.book).toEqual([{ pick: "Kiln Street", source: 1 }]);
+    });
+
+    it("an address nothing answered for is still no source, and a page answered from an address that isn't https gives no pair", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const id = await create();
+      const plain = "http://www.kilnstreet.example/book/january";
+      await step(id, scripted([answer([...searched(SEARCHED), ...opened(COURSE), ...answeredFrom(ASKED, plain), submit({ ...booked(ASKED), steps: [] })], "tool_use", { searches: 3, fetches: 2 })]).deps);
+      const r = await row(id);
+      expect(JSON.parse(r.result!).sources).toEqual([RESULT.sources[0]]);
+      expect(JSON.parse(r.result!).book).toEqual([]);
+      expect(JSON.parse(r.warnings)).toEqual(["asked_unseen_address", "source_unseen"]);
+    });
+
+    it("the prompt says which address to cite", () => {
+      expect(RESEARCH_SYSTEM).toMatch(/In sources, give each page's address as the fetch returned it\./);
+      expect(RESEARCH_SYSTEM_NO_PAGES).not.toMatch(/as the fetch returned it/);
+    });
+  });
+
+  // The re-check's NEW 1, the optional lines: the page's key drops a name and password before the site's name, so an ask
+  // that carried them read as the seen page itself.
+  it("an ask that carries a name before the site's (user-info) is unseen, answered or refused", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const id = await create();
+    const withInfo = COURSE.replace("https://", "https://a-beginner-in-leeds@");
+    const { deps } = scripted([answer([...searched(SEARCHED), ...answeredFrom(withInfo, COURSE), ...unopened(withInfo.replace("a-beginner", "another"), "url_not_in_prior_context"), submit(SUBMITTED)], "tool_use", { searches: 3, fetches: 2 })]);
+    await step(id, deps);
+    expect(await row(id)).toMatchObject({ status: "ready", warnings: '["asked_unseen_address"]' });
+    expect(JSON.parse(logged(warn)[0]!).asked).toEqual([
+      { host: "www.kilnstreet.example", answer: "same_address" },
+      { host: "www.kilnstreet.example", answer: "url_not_in_prior_context" },
+    ]);
+    expect(logged(warn)[0]).not.toMatch(/beginner/);
+  });
+
+  it("pages opened in earlier calls count as seen when a later ask is judged", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const id = await create();
+    const { deps } = scripted([
+      // BOOKING was never a search result: the course page links to it, and the API opened it as asked.
+      answer([...searched(SEARCHED), ...opened(BOOKING)], "pause_turn", { searches: 3, fetches: 1 }),
+      // Asked again in the next call, and answered from elsewhere: it is a page the run had opened, so nothing is recorded.
+      answer([...answeredFrom(BOOKING, "https://book.kilnstreet.example/wheel-beginners/2027"), submit(SUBMITTED)], "tool_use", { fetches: 1 }),
+    ]);
+    await step(id, deps);
+    await step(id, deps);
+    expect(await row(id)).toMatchObject({ status: "ready", warnings: "[]" });
+    expect(logged(warn)).toEqual([]);
   });
 
   it("the prompt says to open an address exactly as it was given", async () => {
@@ -973,6 +1067,23 @@ describe("a step that died mid-call (the Worker's CPU, a deploy): its call may h
     await retry(id, deps, claimAt);
     expect(fetchTool(bodies[0]!).max_uses).toBe(3);
     expect(await row(id)).toMatchObject({ status: "ready", takeovers: 1, costMicros: CALL_COST + 30_000 });
+  });
+
+  // The re-check's MINOR 8: the dead call's count on the one path of its three that no test held.
+  it("a dead call's count survives a retry that is cut with no fetch reported: the call after it has no fetch tool", async () => {
+    const id = await create();
+    const cut: MessagesResult = { ok: false, kind: "retryable", reason: "llm_error" };
+    const { deps, bodies } = scripted([dies, cut, answer([...searched(SEARCHED), submit(SEARCH_ONLY)], "tool_use", { searches: 3 })]);
+    const claimAt = now().toISOString();
+    await expect(step(id, deps)).rejects.toThrow("the step died");
+    nowMs += 1_000;
+    await retry(id, deps, claimAt);
+    expect(await row(id)).toMatchObject({ status: "active", takeovers: 1, retries: 1 });
+    expect(JSON.parse((await row(id)).seen!)).toMatchObject({ fetches: 6 });
+    nowMs += 10_000;
+    await step(id, deps);
+    expect(bodies[2]!.tools.map((t: { name: string }) => t.name)).toEqual(["web_search", "submit_result"]);
+    expect(await row(id)).toMatchObject({ status: "ready" });
   });
 
   it("a dead call's count survives a step that calls nothing (nobody watching): the claim is handed back with the count written", async () => {
