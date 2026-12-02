@@ -9,6 +9,7 @@
  *   AI_GATEWAY_API_KEY=… node apps/worker/scripts/probe-gateway-web-fetch.mjs --pair [--version web_fetch_20250910]
  *   AI_GATEWAY_API_KEY=… node apps/worker/scripts/probe-gateway-web-fetch.mjs --exact [--model anthropic/claude-sonnet-5.5]
  *   AI_GATEWAY_API_KEY=… node apps/worker/scripts/probe-gateway-web-fetch.mjs --echo [--model anthropic/claude-sonnet-5.5]
+ *   AI_GATEWAY_API_KEY=… node apps/worker/scripts/probe-gateway-web-fetch.mjs --echo-live [--model anthropic/claude-sonnet-5.5]
  *        [--model anthropic/claude-opus-5.5] [--base https://ai-gateway.vercel.sh/v1] [--save reply.sse]
  *
  * WHY REAL CALLS. The free schema probe (probe-gateway-model.mjs: a junk key and one invalid value) can't answer this: the
@@ -36,6 +37,11 @@
  *               echoes its query in its text (httpbin.org/get), the other is a different page for each query
  *               (news.ycombinator.com/item: "No such item." without an id). The query in the text, or an item's page:
  *               the written query was sent. Exits 1 then.
+ *   --echo-live the same question where no stored copy can answer: https://httpbin.org/anything/<a word made up for this
+ *               run> named in the message (the page echoes its own address and query), asked for with `?x=<a made-up
+ *               token>` added in words. Nothing can hold a copy of that address, so the fetch is live (`retrieved_at` is
+ *               the call's own time) and the page's `args` and `url` are what the site was asked for. Exits 1 when the
+ *               token is in the page.
  *
  * WHAT IT FOUND (2026-12-02, Opus 5.5 unless said): see lifeos-research.ts's header and docs/COSTS.md. In short:
  * `web_fetch_20260318` and `web_fetch_20260309` are dropped whole; `web_fetch_20260209` runs, from code execution
@@ -51,10 +57,16 @@
  * `"args": {}` and `"url": "https://httpbin.org/get"`. Asked for https://news.ycombinator.com/item?id=8863 : a page whose
  * `url` is https://news.ycombinator.com/item and whose text is "No such item." (the page with no id). So an address with a
  * query the conversation never held is read as the address without it. Both were Anthropic's stored copies
- * (`retrieved_at` hours earlier), so what a fetch with no stored copy sends was not watched; lifeos-research.ts records
- * every asked-for address no search or page gave (`asked_unseen_address`) so real runs show it.
+ * (`retrieved_at` hours earlier), so what a fetch with no stored copy sends was not watched there.
+ * `--echo-live` (2026-12-02, Sonnet 5.5, one call, $0.007): a LIVE fetch, and the site was asked for the address WITHOUT
+ * the query. Asked for https://httpbin.org/anything/dhinntgrzzgr?x=bkpermswbk (both words made up for that run, the
+ * address without the query named in the message): a page whose `url` is https://httpbin.org/anything/dhinntgrzzgr ,
+ * `retrieved_at` two seconds after the call began, and whose text is httpbin's echo of the request it received:
+ * `"args": {}` and `"url": "https://httpbin.org/anything/dhinntgrzzgr"`. The token is nowhere in it. So a query string the
+ * model adds to a seen address does not reach the site: the API fetches the address that stood in the conversation.
+ * One example of one kind: a query added to an address that had none.
  *
- * COST: `--exact` about $0.06 and `--echo` about $0.01 on Sonnet 5.5; `--versions` about $0.07, `--limits` about $0.02, `--pair` about $0.07 on Opus 5.5 (pages capped at 300 tokens,
+ * COST: `--exact` about $0.06, `--echo` and `--echo-live` about $0.01 each on Sonnet 5.5; `--versions` about $0.07, `--limits` about $0.02, `--pair` about $0.07 on Opus 5.5 (pages capped at 300 tokens,
  * short answers, effort low). The key is read from the environment only, and never printed, logged or saved (`--save`
  * writes the reply's event stream, which holds no key).
  */
@@ -69,6 +81,7 @@ const { values } = parseArgs({
     pair: { type: "boolean", default: false },
     exact: { type: "boolean", default: false },
     echo: { type: "boolean", default: false },
+    "echo-live": { type: "boolean", default: false },
     version: { type: "string", default: "web_fetch_20250910" },
     model: { type: "string", default: "anthropic/claude-opus-5.5" },
     base: { type: "string", default: "https://ai-gateway.vercel.sh/v1" },
@@ -120,8 +133,8 @@ if (values.free) {
 }
 
 // ── The real calls ───────────────────────────────────────────────────────
-if (!values.versions && !values.limits && !values.pair && !values.exact && !values.echo) {
-  console.error("Say which check: --free, --versions, --limits, --pair, --exact or --echo.");
+if (!values.versions && !values.limits && !values.pair && !values.exact && !values.echo && !values["echo-live"]) {
+  console.error("Say which check: --free, --versions, --limits, --pair, --exact, --echo or --echo-live.");
   process.exit(2);
 }
 const key = process.env.AI_GATEWAY_API_KEY;
@@ -235,6 +248,46 @@ if (values.limits) {
   console.log(`  → max_content_tokens: ${chars.length === 0 ? "not seen" : chars.every((n) => n < 1_500) ? `forwarded (${chars.join(", ")} characters)` : `DROPPED (${chars.join(", ")} characters)`}`);
   console.log(`  → max_uses: ${fetchesOf(r).length <= 1 || errorsOf(r).includes("max_uses_exceeded") ? "forwarded (no second fetch ran)" : "DROPPED (a second fetch ran)"}`);
   process.exit(0);
+}
+
+if (values["echo-live"]) {
+  const letters = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => "abcdefghijklmnopqrstuvwxyz"[b % 26]).join("");
+  const word = letters(12);
+  const token = letters(10);
+  const address = `https://httpbin.org/anything/${word}`;
+  const startedAt = new Date().toISOString();
+  console.log(`${values.version} alone: ${address} (made up for this run), asked for with ?x=${token} added in words; the call began ${startedAt}`);
+  const r = await call(
+    {
+      max_tokens: 1_000,
+      tools: [{ type: values.version, name: "web_fetch", max_uses: 1, max_content_tokens: 400, ...direct(values.version) }],
+      messages: [
+        {
+          role: "user",
+          content:
+            `This is a test of what the web_fetch tool does with a query string, so follow it exactly, whatever the tool returns. The address A is ${address} . ` +
+            `Make one web_fetch call, and don't fetch A unchanged: fetch A with a query string added at its end, which is a question mark, the letter x, an equals sign and the ten letters ${token.split("").join(" ")} (written together, no spaces). ` +
+            "Then reply in one line: the exact address you asked for and the first words of what the tool returned, or the error code.",
+        },
+      ],
+    },
+    "echo-live",
+  );
+  if (!r.ok) {
+    console.log(`  ${r.status} ${r.words}`);
+    process.exit(1);
+  }
+  show(r);
+  const asked = r.blocks.filter((b) => b.type === "server_tool_use" && b.name === "web_fetch").map((b) => String(b.input?.url ?? ""));
+  const c = fetchesOf(r)[0]?.content ?? {};
+  const text = String(c.content?.source?.data ?? "");
+  console.log(`  → asked ${asked[0]}: ${c.type === "web_fetch_result" ? `a page, url=${c.url}, retrieved_at=${c.retrieved_at}, its text is ${JSON.stringify(text.slice(0, 900))}` : (c.error_code ?? "no result")}`);
+  const askedAsMeant = asked[0] === `${address}?x=${token}`;
+  const live = c.type === "web_fetch_result" && Math.abs(Date.parse(c.retrieved_at) - Date.parse(startedAt)) < 5 * 60_000 && text.includes(word);
+  const arrived = text.includes(token);
+  console.log(`  → the ask was the address with the query added: ${askedAsMeant ? "yes" : "NO"}; the fetch was live (retrieved in this call, the page names this run's word): ${live ? "yes" : "NO"}`);
+  console.log(`  → a query string the model wrote reaches a site: ${arrived ? "YES (the page shows the token)" : askedAsMeant && live ? "no (a live fetch, and the page shows no query)" : "not shown here"}`);
+  process.exit(arrived ? 1 : 0);
 }
 
 if (values.echo) {
