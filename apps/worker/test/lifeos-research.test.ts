@@ -6,7 +6,7 @@
  * nothing is sent, bought or booked. Pinned here, against a scripted model (no key, no network):
  *  - create: one row, idempotent by the phone's run id; one live run a request, two an account; refused when AI is off or
  *    the month can't pay a first call; it spends nothing;
- *  - the step: the request is exactly the record's words, Opus 5.5, 64,000 tokens, Anthropic only, two tools and no other;
+ *  - the step: the request is exactly the record's words, Opus 5.5, 64,000 tokens, Anthropic only, three tools and no other;
  *    a paused turn continues; a bad result gets one repair; searches ≤ 8 a call and ≤ 16 a run; ≤ 8 calls; retries;
  *  - money and time refuse the next call: the run's $6 ceiling, the week and the month, the 30-minute expiry and the
  *    11 minutes a call needs; every call reserved at its worst case first, then settled;
@@ -196,7 +196,7 @@ async function spent(micros: number, at: Date, kind = "design_main") {
 // ── The step ────────────────────────────────────────────────────────────
 
 describe("a step", () => {
-  it("sends exactly the record's words with two tools, and a submitted result is checked and waits on the run", async () => {
+  it("sends exactly the record's words with three tools, and a submitted result is checked and waits on the run", async () => {
     const id = await create();
     const { deps, bodies } = scripted([searchThenSubmit()]);
     expect(await step(id, deps)).toEqual({ kind: "ok", live: false, nextAt: null });
@@ -210,7 +210,8 @@ describe("a step", () => {
       cache_control: { type: "ephemeral" },
       stream: true,
     });
-    expect(body.tools.map((t: { name: string }) => t.name)).toEqual(["web_search", "submit_result"]);
+    // Search, fetch (build 2b-B1; lifeos-research-pages.test.ts pins it) and the result.
+    expect(body.tools.map((t: { name: string }) => t.name)).toEqual(["web_search", "web_fetch", "submit_result"]);
     expect(body.tools[0]).toEqual({ type: "web_search_20260209", name: "web_search", max_uses: 8 });
     // The only words of the person's: the record, as data.
     expect(body.messages).toEqual([
@@ -448,8 +449,8 @@ describe("an injected page", () => {
     expect(kept.summary).toBe("");
     expect(kept.comparison.rows[0].values).toEqual(["", "$149"]);
     expect(JSON.parse(r.warnings).sort()).toEqual(["link_in_prompt", "link_in_text", "source_not_https", "source_unseen"]);
-    // No other tool ever existed to call.
-    expect(bodies[0]!.tools.map((t: { name: string }) => t.name)).toEqual(["web_search", "submit_result"]);
+    // No other tool ever existed to call: the run can search, open a page and submit.
+    expect(bodies[0]!.tools.map((t: { name: string }) => t.name)).toEqual(["web_search", "web_fetch", "submit_result"]);
   });
 
   it("the checker alone: a source the run saw stands, under its normal form", () => {
