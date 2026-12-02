@@ -209,8 +209,9 @@ export interface ResearchRunDto {
   costUsd: number;
   calls: number;
   searches: number;
-  /** The checker's codes: source_unseen, source_not_https, link_in_text, link_in_prompt; and pages_off_own_link (the
-   * request's words held a link, so the run was given no way to open pages). */
+  /** The checker's codes: source_unseen, source_not_https, link_in_text, link_in_prompt; and the run's own, whatever its
+   * end: pages_off_own_link (the request's words held a link, so the run was given no way to open pages) and
+   * asked_unseen_address (it asked the fetch for an address no search or page gave it). */
   warnings: string[];
   /** Only once `ready`, and until its content is deleted. */
   result: ResearchResult | null;
@@ -271,7 +272,7 @@ function dtoOf(r: DtoRow): ResearchRunDto {
 const EPHEMERAL = { type: "ephemeral" } as const;
 
 /** How the run reads pages (build 2b-B1): with the fetch tool, and without it (a request whose words hold a link). */
-const PAGES_PASSAGE = `A search result is only a snippet, so before you answer, open the two or three most promising results with web_fetch and read them: six pages in all at most. Open only web pages that a search returned or that a page you opened links to, never a PDF or another file. For each option you put forward, report only what its page says: the date with its year (today's date is in the request; when a listing gives no year, check the page, and call the date unconfirmed if the page doesn't say), the time, the price, who runs it and where, and whether it can be booked now. When you compare options, say these in the comparison's rows; for a single option, in the summary's one or two sentences. A step still has no date or time. Give the page where they would book it: put it in sources and name it in book. When that page is one an opened page links to, open it first: you can cite only a page a search returned or you opened. What a page didn't say goes in unknowns, shortly, once. If you couldn't open a page, or you got nothing from it because it needs a browser, say so in unknowns and don't cite it. Reading a page is all you do there: you never book, buy, sign in or fill in a form.`;
+const PAGES_PASSAGE = `A search result is only a snippet, so before you answer, open the two or three most promising results with web_fetch and read them: six pages in all at most. Open only web pages that a search returned or that a page you opened links to, never a PDF or another file. Open an address exactly as a search or a page gave it, never one you changed or wrote yourself. For each option you put forward, report only what its page says: the date with its year (today's date is in the request; when a listing gives no year, check the page, and call the date unconfirmed if the page doesn't say), the time, the price, who runs it and where, and whether it can be booked now. When you compare options, say these in the comparison's rows; for a single option, in the summary's one or two sentences. A step still has no date or time. Give the page where they would book it: put it in sources and name it in book. When that page is one an opened page links to, open it first: you can cite only a page a search returned or you opened. What a page didn't say goes in unknowns, shortly, once. If you couldn't open a page, or you got nothing from it because it needs a browser, say so in unknowns and don't cite it. Reading a page is all you do there: you never book, buy, sign in or fill in a form.`;
 const NO_PAGES_PASSAGE = `You can't open pages in this run, so you work from what your searches return. For each option you put forward, report only what the results say: the date with its year (today's date is in the request; call the date unconfirmed if the results don't say the year), the time, the price, who runs it and where, and whether it can be booked now. When you compare options, say these in the comparison's rows; for a single option, in the summary's one or two sentences. A step still has no date or time. Give the page where they would book it, when a search returned it: put it in sources and name it in book. What the results didn't say goes in unknowns, shortly, once.`;
 
 const systemOf = (pages: boolean) => `research.host.v2${pages ? "" : ".search-only"}
@@ -386,12 +387,22 @@ function worstMicros(messagesChars: number, searchesSoFar: number, maxUses: numb
 /** Anything like a link in the request's words: an address, or a dotted name ending in letters (`studio.example`,
  * `claycorner.co.uk/evening`). Wide on purpose — a sentence end without its space reads as one too — because what it decides
  * is only whether this run may open pages at all (the header, "the owner's own links"). */
-const OWN_LINK = /:\/\/|(?:[\p{L}\p{N}_-]+\.)+\p{L}{2,}/u;
-/** Whether the stored record's words (`input`) hold a link; true when they can't be read. */
+const OWN_LINK = /:\/\/|(?:[\p{L}\p{N}_-]+\.)+\p{L}{2,}|\b(?:\d{1,3}\.){3}\d{1,3}\b|\blocalhost\b/iu;
+/** The words as a browser would read an address in them (the review's MINOR 3): compatibility forms folded (NFKC: fullwidth
+ * letters and full stops), the ideographic full stop a dot, and the characters a name ignores (zero-width, soft hyphen,
+ * direction marks) taken out. */
+const asAddressText = (words: string): string =>
+  words
+    .normalize("NFKC")
+    .replace(/[\u3002\uFF61\uFF0E]/g, ".")
+    .replace(/[\u00AD\u034F\u180B-\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFE00-\uFE0F\uFEFF]/g, "");
+/** Whether the stored record's words (`input`) hold a link; true when they can't be read. Also true for some plain words (a
+ * sentence end with no space after it, "B.Sc", "notes.pdf", four numbers with dots between): the safe side, and each such
+ * run carries `pages_off_own_link`, so they can be counted. */
 export function wordsHoldLink(input: string | null): boolean {
   try {
     const record = JSON.parse(input ?? "") as Partial<ResearchInput>;
-    return typeof record.task !== "string" || typeof record.details !== "string" || OWN_LINK.test(`${record.task}\n${record.details}`);
+    return typeof record.task !== "string" || typeof record.details !== "string" || OWN_LINK.test(asAddressText(`${record.task}\n${record.details}`));
   } catch {
     return true;
   }
@@ -438,6 +449,16 @@ interface PagesState {
   held: boolean;
 }
 
+/** A run's stored notes (`warnings`): the codes; none when the value doesn't read. */
+function warningsOf(text: string | null): string[] {
+  try {
+    const v: unknown = JSON.parse(text ?? "[]");
+    return Array.isArray(v) ? v.filter((w): w is string => typeof w === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 /** A run's stored pages; a plain list is the pages its searches returned (a run from before build 2b-B1); none when the
  * value doesn't read. */
 function pagesState(text: string | null): PagesState {
@@ -453,16 +474,41 @@ function pagesState(text: string | null): PagesState {
   }
 }
 
-/** The answer's fetches: the pages that opened with something in them (under the address asked for and the one answered
- * from); how many ran (`made`: every result but one refused for the limit, which the limit doesn't count twice); whether one
- * was a file, not text (a PDF: the page cap doesn't hold it); and whether the answer holds a fetch at all, waiting or done. */
-function openedOf(content: ContentBlock[]): { opened: string[]; made: number; file: boolean; held: boolean } {
+/** An ask for an address the run never saw (below): its site, never the address, and what the API answered. */
+interface UnseenAsk {
+  host: string;
+  answer: string;
+}
+
+/** The answer's fetches: the pages the API answered with something in them (under the address answered from, and under the
+ * one asked for when the run had seen that one: a redirect); how many ran (`made`: every result but one refused for the
+ * limit, which the limit doesn't count twice); whether one was a file, not text (a PDF: the page cap doesn't hold it);
+ * whether the answer holds a fetch at all, waiting or done; and the asks for an address the run never saw.
+ *
+ * AN ADDRESS THE RUN NEVER SAW (`unseen`). The API does not match an address exactly (probed 2026-12-02,
+ * scripts/probe-gateway-web-fetch.mjs): asked for a seen address with a query string added, it answers with the page
+ * WITHOUT the query (the query is dropped, not sent to the site); with a path added it refuses. `seenBefore` is every page
+ * the run's searches returned (this answer's too) and every page it opened before; a page this answer opened counts from
+ * there on. An ask is unseen when its address (`pageKey`: the name, the path but for a trailing slash, the query; no
+ * fragment) is none of those and the API either refused it as `url_not_in_prior_context` or answered from another
+ * address. A page's own link that the API opened as asked is seen by the API's word. An unseen address is never a source,
+ * though a page came back for it. A fetch whose call was in an earlier answer (a pause) is not judged: its address isn't here. */
+function openedOf(content: ContentBlock[], seenBefore: Iterable<string> = []): { opened: string[]; made: number; file: boolean; held: boolean; unseen: UnseenAsk[] } {
   const blocks = content as unknown as Array<{ type?: string; id?: string; name?: string; tool_use_id?: string; input?: { url?: unknown }; content?: unknown }>;
   const askedFor = new Map<string, unknown>();
+  const seen = new Set(seenBefore);
   const opened: string[] = [];
+  const unseen: UnseenAsk[] = [];
   let made = 0;
   let file = false;
   let held = false;
+  const hostOf = (url: string): string => {
+    try {
+      return new URL(url).host;
+    } catch {
+      return "unreadable";
+    }
+  };
   for (const b of blocks) {
     if (b.type === "server_tool_use" && b.name === "web_fetch") {
       held = true;
@@ -471,20 +517,27 @@ function openedOf(content: ContentBlock[]): { opened: string[]; made: number; fi
     if (b.type !== "web_fetch_tool_result") continue;
     held = true;
     const c = (b.content ?? {}) as { type?: string; url?: unknown; error_code?: unknown; content?: { source?: { type?: unknown; data?: unknown } } };
+    const ask = askedFor.get(b.tool_use_id ?? "");
+    const askKey = typeof ask === "string" ? pageKey(ask) : null;
     if (c.type !== "web_fetch_result") {
       if (c.error_code !== "max_uses_exceeded") made++;
+      if (typeof ask === "string" && c.error_code === "url_not_in_prior_context" && !(askKey !== null && seen.has(askKey))) unseen.push({ host: hostOf(ask), answer: "url_not_in_prior_context" });
       continue;
     }
     made++;
+    const answeredKey = typeof c.url === "string" ? pageKey(c.url) : null;
+    const askSeen = askKey !== null && (seen.has(askKey) || askKey === answeredKey);
+    if (typeof ask === "string" && !askSeen) unseen.push({ host: hostOf(ask), answer: "another_address" });
     const source = c.content?.source;
     if (source?.type !== "text") file = true;
     if (typeof source?.data !== "string" || source.data.trim() === "") continue;
-    for (const url of [c.url, askedFor.get(b.tool_use_id ?? "")]) {
-      const key = typeof url === "string" ? pageKey(url) : null;
-      if (key) opened.push(key);
+    for (const key of [answeredKey, askSeen ? askKey : null]) {
+      if (!key) continue;
+      opened.push(key);
+      seen.add(key);
     }
   }
-  return { opened, made, file, held };
+  return { opened, made, file, held, unseen };
 }
 
 /** The pages the answer's searches returned. */
@@ -806,9 +859,16 @@ export async function researchStep(
       costMicros: runs.costMicros,
       ceilingMicros: runs.ceilingMicros,
       expiresAt: runs.expiresAt,
+      warnings: runs.warnings,
     });
   if (!claimed) return (await restoreInProgress(db, userId)) ? { kind: "restoring" } : { kind: "busy" };
   const ours = and(mine, eq(runs.status, "stepping"), eq(runs.updatedAt, at));
+  const ownLink = wordsHoldLink(claimed.input);
+  // THE RUN'S NOTES (`warnings`, part of its IDs-only trace): codes only, kept from call to call and written whatever the
+  // run's end, so runs that read no pages for a link in their words, or asked for an address they never saw, can be counted.
+  const noted = new Set<string>(warningsOf(claimed.warnings));
+  if (ownLink) noted.add("pages_off_own_link");
+  const notes = () => JSON.stringify([...noted].sort());
   const endAt = () => new Date(now.getTime() + Math.max(0, clock() - started)).toISOString();
 
   /** The run over, from this claim: why (none for a result), and what it spent here. */
@@ -816,7 +876,7 @@ export async function researchStep(
     const end = endAt();
     const [written] = await db
       .update(runs)
-      .set({ status, stopReason: reason, finishedAt: end, updatedAt: end, messages: null, seen: null, costMicros: sql`${runs.costMicros} + ${spent}`, ...extra })
+      .set({ status, stopReason: reason, finishedAt: end, updatedAt: end, messages: null, seen: null, costMicros: sql`${runs.costMicros} + ${spent}`, warnings: notes(), ...extra })
       .where(ours)
       .returning({ id: runs.id });
     if (!written && spent > 0) await db.update(runs).set({ costMicros: sql`${runs.costMicros} + ${spent}` }).where(mine);
@@ -824,7 +884,6 @@ export async function researchStep(
   };
 
   if (claimed.takeovers >= RESEARCH_LIMITS.maxTakeovers) return finish("failed", "kept_dying");
-  const ownLink = wordsHoldLink(claimed.input);
   const state = pagesState(claimed.seen);
   // A DEAD CALL'S PAGES (the review's MAJOR 1). This claim took back a step that died with its call on the record (the
   // claim counted a takeover and added the dead call's spend). That call may have opened pages nobody counted, and nothing
@@ -923,7 +982,7 @@ export async function researchStep(
     if (retries >= RESEARCH_LIMITS.retries) return finish("failed", "retries", spent, { ...made, retries });
     const end = endAt();
     const seenNow = cutFetches > 0 || deadCall ? { seen: JSON.stringify({ ...state, fetches: state.fetches + cutFetches } satisfies PagesState) } : {};
-    await db.update(runs).set({ status: "active", ...made, ...seenNow, retries, updatedAt: end, costMicros: sql`${runs.costMicros} + ${spent}` }).where(ours);
+    await db.update(runs).set({ status: "active", ...made, ...seenNow, retries, updatedAt: end, warnings: notes(), costMicros: sql`${runs.costMicros} + ${spent}` }).where(ours);
     return { kind: "ok", live: true, nextAt: new Date(Date.parse(end) + RETRY_BACKOFF_MS * 2 ** (retries - 1)).toISOString() };
   }
 
@@ -937,16 +996,22 @@ export async function researchStep(
     while (kept.length > 0 && kept.at(-1)!.type === "thinking" && !(kept.at(-1) as { signature?: string }).signature) kept.pop();
     content = kept;
   }
-  const got = openedOf(content);
   const searchedPages = [...new Set([...state.pages, ...pagesOf(content)])];
+  const got = openedOf(content, [...searchedPages, ...state.opened]);
   const openedPages = [...new Set([...state.opened, ...got.opened])];
+  if (got.unseen.length > 0) {
+    // Recorded, and no more: the probe found the API drops a query it never saw and refuses a path it never saw, so
+    // nothing of the model's writing left in one. Real runs show here how often the model changes an address.
+    noted.add("asked_unseen_address");
+    console.warn(JSON.stringify({ level: "warn", msg: "lifeos-research: a fetch was asked for an address the run never saw", run: runId, call: n, asked: got.unseen }));
+  }
   const uses = content.filter((b): b is Extract<ContentBlock, { type: "tool_use" }> => b.type === "tool_use");
   const submitted = uses.find((b) => b.name === "submit_result");
   const read = submitted ? researchResultSchema.safeParse(submitted.input) : null;
   if (read?.success) {
     const checked = checkResult(read.data, [...searchedPages, ...openedPages]);
-    const warnings = ownLink ? [...checked.warnings, "pages_off_own_link"].sort() : checked.warnings;
-    return finish("ready", null, spent, { ...tally, result: JSON.stringify(checked.result), warnings: JSON.stringify(warnings) });
+    for (const w of checked.warnings) noted.add(w);
+    return finish("ready", null, spent, { ...tally, result: JSON.stringify(checked.result) });
   }
   // A file in the conversation (a PDF: the page cap doesn't hold it) and another call needed: no call whose size can't be said.
   if (got.file) return finish("failed", "fetched_file", spent, tally);
@@ -976,7 +1041,7 @@ export async function researchStep(
   const end = endAt();
   const [written] = await db
     .update(runs)
-    .set({ status: "active", messages, seen: JSON.stringify(pagesNow), ...tally, repairs: claimed.repairs + (next ? 1 : 0), updatedAt: end, costMicros: sql`${runs.costMicros} + ${spent}` })
+    .set({ status: "active", messages, seen: JSON.stringify(pagesNow), ...tally, repairs: claimed.repairs + (next ? 1 : 0), updatedAt: end, warnings: notes(), costMicros: sql`${runs.costMicros} + ${spent}` })
     .where(ours)
     .returning({ id: runs.id });
   if (!written) {

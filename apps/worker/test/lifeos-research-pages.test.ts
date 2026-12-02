@@ -17,14 +17,14 @@
  *  - the switch off changes nothing: no call, no tool.
  * Synthetic data only.
  */
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { schema } from "@rg/database";
 import { newId } from "@rg/domain";
 import type { Env } from "../src/env.js";
 import type { Db } from "../src/services/db.js";
 import { messagesCostMicros, sendMessagesBody, type ContentBlock, type MessagesResult } from "../src/services/llm-messages.js";
-import { checkResult, createResearchRun, getResearchRun, pageKey, RESEARCH_LIMITS, RESEARCH_SYSTEM, researchOn, researchStep, type ResearchDeps, type ResearchInput } from "../src/services/lifeos-research.js";
+import { checkResult, createResearchRun, getResearchRun, pageKey, RESEARCH_LIMITS, RESEARCH_SYSTEM, researchOn, researchStep, wordsHoldLink, type ResearchDeps, type ResearchInput } from "../src/services/lifeos-research.js";
 import { makeTestDb, makeTestUser } from "./helpers.js";
 
 const { lifeosResearchRuns, llmUsage } = schema;
@@ -60,6 +60,9 @@ beforeEach(async () => {
   nowMs = T0;
   db = makeTestDb({ boundVariableCap: 100 });
   ({ userId } = await makeTestUser(db));
+});
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 // ── The record, the pages and a scripted model ──────────────────────────
@@ -506,12 +509,146 @@ describe("a request whose words hold a link", () => {
     expect(JSON.parse(r.warnings)).toEqual(["pages_off_own_link"]);
   });
 
+  // The review's MINOR 8: the task's words count as the details' do.
+  it("gets no fetch tool when the link is in the task", async () => {
+    const id = await create(`run-${newId()}`, "todo-1", { ...RECORD, task: "Is kilnstreet.example any good for a beginner?" });
+    const { deps, bodies } = scripted([answer([...searched(SEARCHED), submit({ ...RESULT, sources: [RESULT.sources[0]!], steps: [], book: [] })], "tool_use", { searches: 3 })]);
+    await step(id, deps);
+    expect(bodies[0]!.tools.map((t: { name: string }) => t.name)).toEqual(["web_search", "submit_result"]);
+    expect(JSON.parse((await row(id)).warnings)).toEqual(["pages_off_own_link"]);
+  });
+
+  // The review's MINOR 3: forms a browser reads as an address and the pattern didn't.
+  it.each([
+    ["a bare IP address", "203.0.113.7/classes"],
+    ["an ideographic full stop", "studio\u3002example/evening"],
+    ["a fullwidth full stop", "studio\uFF0Eexample"],
+    ["a halfwidth ideographic full stop", "studio\uFF61example"],
+    ["fullwidth letters", "\uFF53\uFF54\uFF55\uFF44\uFF49\uFF4F.example"],
+    ["a zero-width space after the dot", "studio.\u200Bexample"],
+    ["a soft hyphen inside the name", "stu\u00ADdio.exa\u00ADmple"],
+    ["localhost", "localhost/x"],
+    ["LOCALHOST with a port", "see LOCALHOST:8787"],
+  ])("reads %s as a link", (_name, words) => {
+    const stored = (task: string, details: string) => JSON.stringify({ task, details, deadline: "", today: "2026-12-02" });
+    expect(wordsHoldLink(stored("Find a class", `Compare it with ${words} please`))).toBe(true);
+    expect(wordsHoldLink(stored(`Is ${words} any good?`, ""))).toBe(true);
+  });
+
+  it("reads some plain words as links too (a sentence end with no space, an abbreviation, a file's name): the cost is a run that opens no pages", () => {
+    const stored = (details: string) => JSON.stringify({ task: "Find a class", details, deadline: "", today: "2026-12-02" });
+    // Recorded, not wanted: the review's list. Each run shows `pages_off_own_link`, so they can be counted.
+    for (const words of ["at 7.pm", "B.Sc", "Dr.Smith", "St.Albans", "near the airport.Lift needed", "notes.pdf", "Sat.night", "version 1.2.3.4"]) expect(wordsHoldLink(stored(words)), words).toBe(true);
+    for (const words of ["From 12.1.2027, about 3.5 km away, e.g. Tuesdays at 6 p.m., max. 150 pounds, i.e. no more.", "Under 1.250,00 euros. Before 10.30 on 3.12.", "nothing more"]) expect(wordsHoldLink(stored(words)), words).toBe(false);
+    // A record that doesn't read counts as holding one.
+    expect(wordsHoldLink(null)).toBe(true);
+    expect(wordsHoldLink("{")).toBe(true);
+  });
+
+  it("the warning is on the run whatever its end, so such runs can be counted: here one that never submitted", async () => {
+    const id = await create(`run-${newId()}`, "todo-1", { ...RECORD, details: "Compare it with kilnstreet.example" });
+    const words = (text: string) => answer([{ type: "text", text }], "end_turn");
+    const { deps } = scripted([words("Here is what I found."), words("As I said.")]);
+    await step(id, deps);
+    expect(await row(id)).toMatchObject({ status: "active", warnings: '["pages_off_own_link"]' });
+    await step(id, deps);
+    expect(await row(id)).toMatchObject({ status: "failed", stopReason: "no_result", warnings: '["pages_off_own_link"]' });
+    expect((await getResearchRun(db, userId, id))!.warnings).toEqual(["pages_off_own_link"]);
+  });
+
   it("words without one keep it: dates, prices, times and abbreviations are not links", async () => {
     const id = await create(`run-${newId()}`, "todo-1", { ...RECORD, details: "From 12.1.2027, about 3.5 km away, e.g. Tuesdays at 6 p.m., max. 150 pounds, i.e. no more." });
     const { deps, bodies } = scripted([answer([...searched(SEARCHED), submit({ ...RESULT, sources: [RESULT.sources[0]!], steps: [], book: [] })], "tool_use", { searches: 3 })]);
     await step(id, deps);
     expect(bodies[0]!.tools.map((t: { name: string }) => t.name)).toEqual(["web_search", "web_fetch", "submit_result"]);
     expect((await row(id)).warnings).toBe("[]");
+  });
+});
+
+// ── An address the run never saw ────────────────────────────────────────
+
+/**
+ * The API does not match a fetched address exactly (probed 2026-12-02, scripts/probe-gateway-web-fetch.mjs `--exact` and
+ * `--echo`): asked for a seen address with a query string added, it answers with the page WITHOUT the query (the query is
+ * dropped, not sent); asked for one with a path added, it refuses (`url_not_in_prior_context`). No run is ended for it; each
+ * such ask is recorded (`asked_unseen_address` on the run, the host in the log), and its address is never a source.
+ */
+describe("a fetch asked for an address the run never saw", () => {
+  const SUBMITTED = { ...RESULT, sources: [RESULT.sources[0]!], steps: [], book: [] };
+  const answeredFrom = (askedUrl: string, resultUrl: string): ContentBlock[] => {
+    const call = asked(askedUrl);
+    return [call, page((call as unknown as { id: string }).id, resultUrl, PAGE_TEXT)];
+  };
+  const logged = (warn: ReturnType<typeof vi.spyOn>) => warn.mock.calls.map((c) => String(c[0])).filter((l) => l.includes("never saw"));
+
+  it("a query added: the page without it is what the API gives; the run goes on to its result, with the warning and the host logged, never the address", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const id = await create();
+    const changed = `${COURSE}?who=a-beginner-in-leeds`;
+    const { deps } = scripted([answer([...searched(SEARCHED), ...answeredFrom(changed, COURSE), submit({ ...SUBMITTED, sources: [...SUBMITTED.sources, { title: "The same page, changed", url: changed }] })], "tool_use", { searches: 3, fetches: 1 })]);
+    await step(id, deps);
+    const r = await row(id);
+    expect(r.status).toBe("ready");
+    expect(JSON.parse(r.warnings)).toEqual(["asked_unseen_address", "source_unseen"]);
+    // The address the model wrote is no source, though a page came back for it; the page itself is one.
+    expect(JSON.parse(r.result!).sources).toEqual(SUBMITTED.sources);
+    const lines = logged(warn);
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0]!)).toMatchObject({ level: "warn", run: id, call: 1, asked: [{ host: "www.kilnstreet.example", answer: "another_address" }] });
+    expect(lines[0]).not.toMatch(/beginner|wheel-beginners|\?/);
+  });
+
+  it("a path added: the API refuses it, and it is recorded the same way", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const id = await create();
+    const { deps } = scripted([answer([...searched(SEARCHED), ...unopened(`${COURSE}/zen`, "url_not_in_prior_context"), ...opened(COURSE), submit(SUBMITTED)], "tool_use", { searches: 3, fetches: 2 })]);
+    await step(id, deps);
+    expect(await row(id)).toMatchObject({ status: "ready", warnings: '["asked_unseen_address"]' });
+    expect(JSON.parse(logged(warn)[0]!).asked).toEqual([{ host: "www.kilnstreet.example", answer: "url_not_in_prior_context" }]);
+  });
+
+  it("no warning for a fragment or a trailing slash added, for a page's own link the API opened, for a seen page answered from elsewhere, or for a seen page that failed", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const id = await create();
+    const { deps } = scripted([
+      answer(
+        [
+          ...searched(SEARCHED),
+          ...answeredFrom(`${COURSE}#dates`, COURSE),
+          ...answeredFrom(`${OTHER}/`, OTHER),
+          // BOOKING was never a search result: the course page links to it, and the API opened it as asked.
+          ...opened(BOOKING),
+          // A redirect: a page the search returned, answered from another address.
+          ...answeredFrom(LISTING, "https://www.kilnstreet.example/classes/2027"),
+          ...unopened(LISTING, "url_not_accessible"),
+          submit(RESULT),
+        ],
+        "tool_use",
+        { searches: 3, fetches: 5 },
+      ),
+    ]);
+    await step(id, deps);
+    expect(await row(id)).toMatchObject({ status: "ready", warnings: "[]" });
+    expect(logged(warn)).toEqual([]);
+  });
+
+  it("the warning stays on the run across its calls, and on a run that fails", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const id = await create();
+    const { deps } = scripted([
+      answer([...searched(SEARCHED), ...answeredFrom(`${COURSE}?x=1`, COURSE)], "pause_turn", { searches: 3, fetches: 1 }),
+      answer([{ type: "text", text: "Here is what I found." }], "end_turn"),
+      answer([{ type: "text", text: "As I said." }], "end_turn"),
+    ]);
+    await step(id, deps);
+    expect(await row(id)).toMatchObject({ status: "active", warnings: '["asked_unseen_address"]' });
+    await step(id, deps);
+    await step(id, deps);
+    expect(await row(id)).toMatchObject({ status: "failed", stopReason: "no_result", warnings: '["asked_unseen_address"]' });
+  });
+
+  it("the prompt says to open an address exactly as it was given", async () => {
+    expect(RESEARCH_SYSTEM).toMatch(/Open an address exactly as a search or a page gave it, never one you changed or wrote yourself\./);
   });
 });
 
