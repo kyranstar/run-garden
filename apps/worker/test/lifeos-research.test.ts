@@ -456,7 +456,8 @@ describe("an injected page", () => {
   it("the checker alone: a source the run saw stands, under its normal form", () => {
     const seen = ["www.alta.com/lift-tickets"];
     const out = checkResult({ ...RESULT, sources: [{ title: "Alta", url: "https://WWW.alta.com/lift-tickets/#top" }] }, seen);
-    expect(out.result.sources).toEqual([{ title: "Alta", url: "https://WWW.alta.com/lift-tickets/#top" }]);
+    // Stored as the address that was checked (build 2b-B1's review, MINOR 9): the name in lower case, the rest as written.
+    expect(out.result.sources).toEqual([{ title: "Alta", url: "https://www.alta.com/lift-tickets/#top" }]);
     expect(out.warnings).toEqual([]);
   });
 });

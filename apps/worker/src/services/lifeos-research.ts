@@ -284,7 +284,7 @@ ${pages ? PAGES_PASSAGE : NO_PAGES_PASSAGE}
 Then call submit_result once, with:
 - summary: one or two sentences saying what you found, for the person;
 - steps, in order, each one thing to do in one sitting, at most twelve: title (short and plain, one line), minutes (5 to 240), wait (days to wait after the step before, 0 when none), daytime (true when it needs office hours), weekdays (true when only Monday to Friday), outing (true when they go somewhere for it), before ("evening_before" for an outing, "at_time" otherwise), prompt (when Claude could do the step with them, such as filling in an online form, comparing options on a site or drafting a letter: a complete prompt they can paste, under 2,000 characters, never their personal details; "" otherwise) and source (the index of its page in sources, or -1). Never give a step a date or a time;
-- sources: the title and url of each page you used, only pages your searches in this run returned${pages ? " or you opened" : ""};
+- sources: the title and url of each page you used, eight at most, the booking pages among them, only pages your searches in this run returned${pages ? " or you opened" : ""};
 - faster and disagreement: at most two short sentences each, "" when there's none; unknowns: one short sentence each, five at most;
 - comparison, when the request compares options: options (2 to 6 names), rows (each a factor and one value per option, in the options' order), pick (the option you'd choose, if one) and why (one sentence);
 - book, when something can be booked online: for each such option, pick (its name, as the comparison's options have it when there is a comparison) and source (the index in sources of the page where they would book it).
@@ -500,6 +500,9 @@ function pagesOf(content: ContentBlock[]): string[] {
   return out;
 }
 
+/** The sources a phone keeps (LifeOS `TodoLimits.sources`): the first eight. */
+const PHONE_SOURCES = 8;
+
 /** Limit what the result can carry (the spec review §3, injection): sources an https page this run's searches returned or
  * that it opened (`seen`: both), no link in its words, a prompt's links only to a site of those pages, a booking entry only
  * for a source that stands. What breaks a rule is dropped, with its warning. */
@@ -526,28 +529,42 @@ export function checkResult(result: ResearchResult, seen: readonly string[]): { 
     return text;
   };
   const moved = new Map<number, number>();
-  const sources: ResearchResult["sources"] = [];
+  let sources: ResearchResult["sources"] = [];
   result.sources.forEach((s, i) => {
-    let https = false;
+    let parsed: URL | null = null;
     try {
-      https = new URL(s.url).protocol === "https:";
+      parsed = new URL(s.url);
     } catch {
-      https = false;
+      parsed = null;
     }
-    if (!https) return void warnings.add("source_not_https");
+    if (parsed?.protocol !== "https:") return void warnings.add("source_not_https");
     if (!pages.has(pageKey(s.url) ?? "")) return void warnings.add("source_unseen");
     moved.set(i, sources.length);
-    sources.push({ title: plain(s.title), url: s.url });
+    // Stored as the address that was checked (the review's MINOR 9), never the model's own string: a tab or a space in it,
+    // a full stop of another script, a backslash a browser reads as a slash all read as one address here and another there.
+    sources.push({ title: plain(s.title), url: parsed.href });
   });
   const c = result.comparison;
-  const book = result.book?.flatMap((b) => {
+  let book = result.book?.flatMap((b) => {
     const at = moved.get(b.source);
     const pick = plain(b.pick);
     return at === undefined || pick === "" ? [] : [{ pick, source: at }];
   });
+  // More sources than the phone keeps (the review's MINOR 4): the booked ones first, in their order, so the page to book on
+  // is never the one the phone cuts. Every index into the sources follows.
+  let placed = (at: number | undefined): number => at ?? -1;
+  if (sources.length > PHONE_SOURCES && book && book.length > 0) {
+    const booked = new Set(book.map((b) => b.source));
+    const order = [...sources.keys()].sort((a, b) => Number(booked.has(b)) - Number(booked.has(a)) || a - b);
+    const to = new Map(order.map((from, at) => [from, at]));
+    const before = sources;
+    sources = order.map((from) => before[from]!);
+    placed = (at) => (at === undefined ? -1 : to.get(at)!);
+    book = book.map((b) => ({ ...b, source: placed(b.source) }));
+  }
   const checked: ResearchResult = {
     summary: plain(result.summary),
-    steps: result.steps.map((s) => ({ ...s, title: plain(s.title), prompt: prompt(s.prompt), source: moved.get(s.source) ?? -1 })),
+    steps: result.steps.map((s) => ({ ...s, title: plain(s.title), prompt: prompt(s.prompt), source: placed(moved.get(s.source)) })),
     sources,
     faster: plain(result.faster),
     disagreement: plain(result.disagreement),
