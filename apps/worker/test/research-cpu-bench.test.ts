@@ -278,7 +278,7 @@ it("measures the research step", async () => {
     storage.alarm = null;
     await object.alarm({ isRetry: false, retryCount: 0 } as AlarmInvocationInfo);
   });
-  // Build 2b-B1: the same largest history, and an answer that also opened six pages at their cap (~290 KB more).
+  // Build 2b-B1: the same largest history, and an answer that also opened a call's pages at their cap (three: ~145 KB more).
   const answer4 = stream(4, false, RESEARCH_LIMITS.fetchesPerCall);
   sizes.push(`paused answer with ${RESEARCH_LIMITS.fetchesPerCall} pages ${answer4.reduce((n, c) => n + c.length, 0)} B`);
   await measure("r4", "r4. the largest step with pages: ~490 KB sent, 8 more searches and a call's pages at their cap appended", largest, async (w) => {

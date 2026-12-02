@@ -69,10 +69,17 @@
  *    and in any case 7 days after it ended (`sweepResearchRuns`, hourly); a run ended early drops its conversation at once.
  *    Its costs stay in `llm_usage`; its row keeps only IDs-only telemetry.
  *
- * Workers Free: a step's JavaScript stays well inside 10 ms of CPU — the conversation is kept as JSON text and never parsed
- * here, only appended to (step 0 measured a recorded 8-search reply's step at its largest at a scaled ~4 ms; six pages at
- * their cap add ~290 KB to a run's conversation, each arriving as one event). A step spends at most 9 D1 statements and one
- * fetch.
+ * Workers Free: a request has 10 ms of CPU, and a step that passes it dies and is taken back. The conversation is kept as
+ * JSON text and never parsed here, only appended to. What was measured (test/research-cpu-bench.test.ts, the real step,
+ * scaled to the reference machine; its go-live budget is 6 ms at p50 and 10 ms at p95):
+ *  - a recorded 8-search reply's step at its largest, no pages: ~4 ms (step 0, 2026-11-30; 3.6 to 4.0 since);
+ *  - the same with SIX pages at their cap in the one answer (~1.03 MB written): 6.2, 6.5, 6.8 and 7.2 ms at p50, over the
+ *    budget each of the four times the bench's assertions ran (the re-check, 2026-12-02). A page at its cap in an answer
+ *    is about 0.45 ms. That is why a call opens three;
+ *  - with THREE (~880 KB written; no real step is larger): 5.10 ms at p50 and 5.49 at p95, the assertions run and passed
+ *    (2026-12-02, the Mac at 0.97 of the reference, load 4.6 on 8 cores);
+ *  - a fetched file of 2 MB, which the reader stops reading at 512 KB: ~2 ms.
+ * A step spends at most 9 D1 statements and one fetch.
  */
 import { and, eq, inArray, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
