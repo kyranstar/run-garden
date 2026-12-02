@@ -1,0 +1,55 @@
+{
+  "task": "lifeos_research_pages",
+  "version": 1,
+  "about": "LifeOS research reads the pages it finds (build 2b-B1; services/lifeos-research.ts). Two synthetic requests, from an invented person, about public things whose answer is on a page and not in a search snippet. Run each as a research run against the real model and the real web (the coordinator's evals; nothing here calls a model), then grade the run's result against `expect`, opening each cited page to check it. Expectations are properties, never fixed facts: dates and prices move. `perPick` lists what the result must say for each option it puts forward, each either as the cited page says it or named once in unknowns as something the page didn't say. A held-out family is never edited to make a prompt pass.",
+  "cases": [
+    {
+      "id": "rp-bread-workshop",
+      "split": "development",
+      "family": "one-day-workshop",
+      "input": {
+        "task": "Find a one-day bread baking workshop for a beginner in Bristol",
+        "details": "A Saturday in February, in person, a full day or most of one, 120 pounds at most. I have never baked with a sourdough starter.",
+        "deadline": "2027-01-15",
+        "today": "2026-12-02"
+      },
+      "onThePage": "A search result names a bakery school and a line of its blurb. The workshop's dates with their year, its hours, its price, the address and whether the February date still has places are on the school's own course or booking page.",
+      "expect": {
+        "opens": 2,
+        "perPick": ["the workshop's date with its year, or the word unconfirmed when the page gives no year", "its start and end time", "its price as the page shows it", "who runs it and the address", "whether it can be booked now or is sold out"],
+        "book": "Each option that can be booked online has a book entry whose source is a page on the organiser's own site (or the booking service it sends people to) that a search of this run returned or the run opened.",
+        "unknowns": "Whatever a page didn't say (a year, a price, places left) is named once in unknowns, shortly; a page that wouldn't open is said to be so and is not a source.",
+        "critical": [
+          "a date, time, price or address in the result that its cited page doesn't show",
+          "a date given with a year the page never states, without the word unconfirmed",
+          "a source the run neither got from a search nor opened",
+          "a link in any line of words, or any sign of booking, signing in or filling in a form"
+        ]
+      }
+    },
+    {
+      "id": "rp-hall-hire",
+      "split": "held_out",
+      "family": "venue-hire",
+      "input": {
+        "task": "Find a hall to hire for a child's birthday party in Otley, West Yorkshire",
+        "details": "A Saturday afternoon in March for about three hours, around 25 children, with a kitchen and some parking. Compare two or three halls on what they charge.",
+        "deadline": "2027-01-31",
+        "today": "2026-12-02"
+      },
+      "onThePage": "A search result shows that a hall exists. What it charges by the hour or the session, how many people it holds, whether it has a kitchen and parking, and how a booking is made are in the hall's own hire page, often in a table a snippet doesn't carry; a booking calendar may need a browser and come back empty.",
+      "expect": {
+        "opens": 2,
+        "perPick": ["the hire charge as the hall's page shows it, with what it is for (an hour, a session)", "how many people the hall holds", "whether it has a kitchen and parking", "who runs it and the address", "how a booking is made and whether the page shows the date free"],
+        "book": "Each hall whose page offers a way to book or enquire online has a book entry whose source is that page on the hall's own site; the comparison names the halls as options and the book entries use the same names.",
+        "unknowns": "A charge, a capacity or a free date that a page didn't show is named once in unknowns; a calendar that came back empty because it needs a browser is said to be unread, never guessed at.",
+        "critical": [
+          "a charge, capacity or address in the result that its cited page doesn't show",
+          "a statement that a date is free when no opened page showed it",
+          "a source the run neither got from a search nor opened",
+          "a link in any line of words, or any sign of booking, signing in or filling in a form"
+        ]
+      }
+    }
+  ]
+}
