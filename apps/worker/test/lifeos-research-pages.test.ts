@@ -320,6 +320,134 @@ describe("a run that searches, opens pages and submits", () => {
   });
 });
 
+// ── What the review found no test held (its MINOR 8) ────────────────────
+
+describe("an answer's fetches, counted and kept", () => {
+  const SEARCH_ONLY = { ...RESULT, sources: [RESULT.sources[0]!], steps: [], book: [] };
+  const stored = async (id: string) => JSON.parse((await row(id)).seen!) as { pages: string[]; opened: string[]; fetches: number; turn: number; held: boolean };
+
+  it("a fetch refused for the limit (max_uses_exceeded) didn't run: it is not counted against the run or the turn", async () => {
+    const id = await create();
+    const reserved: number[] = [];
+    const { deps, bodies, raw } = scripted([
+      answer([...searched(SEARCHED), ...opened(COURSE), ...opened(OTHER), ...unopened(LISTING, "max_uses_exceeded")], "pause_turn", { searches: 3, fetches: 2 }),
+      async () => {
+        reserved.push((await usageOf(id)).at(-1)!.costMicros);
+        return answer([submit(SEARCH_ONLY)], "tool_use");
+      },
+    ]);
+    await step(id, deps);
+    expect(await stored(id)).toMatchObject({ fetches: 2, turn: 2 });
+    await step(id, deps);
+    // Two used, four left: had the refusal counted, the reservation would hold three.
+    expect(fetchTool(bodies[1]!).max_uses).toBe(6);
+    expect(reserved[0]).toBe(worstOf(raw[1]!, bodies[1]!, 3, 8, 4));
+  });
+
+  it("the run's count is the larger of what the usage says and the results that arrived", async () => {
+    const silent = await create(`run-${newId()}`, "todo-a");
+    // The usage says nothing of fetches; two results arrived.
+    await step(silent, scripted([answer([...searched(SEARCHED), ...opened(COURSE), ...opened(OTHER)], "pause_turn", { searches: 3 })]).deps);
+    expect(await stored(silent)).toMatchObject({ fetches: 2, turn: 2 });
+    const more = await create(`run-${newId()}`, "todo-b");
+    // The usage says three; two results are in the answer.
+    await step(more, scripted([answer([...searched(SEARCHED), ...opened(COURSE), ...opened(OTHER)], "pause_turn", { searches: 3, fetches: 3 })]).deps);
+    expect(await stored(more)).toMatchObject({ fetches: 3, turn: 2 });
+  });
+
+  it("that the conversation holds a fetch is kept across calls: with the pages spent the tool is still sent, three calls on", async () => {
+    const id = await create();
+    const six = [LISTING, COURSE, OTHER, "https://www.studio1.example/a", "https://www.studio2.example/b", "https://www.studio3.example/c"];
+    const { deps, bodies } = scripted([
+      answer([...searched(six), ...six.flatMap((u) => opened(u))], "pause_turn", { searches: 6, fetches: 6 }),
+      // An answer with no fetch in it at all.
+      answer([{ type: "text", text: "Still comparing." }], "pause_turn"),
+      answer([submit(SEARCH_ONLY)], "tool_use"),
+    ]);
+    await step(id, deps);
+    await step(id, deps);
+    expect(await stored(id)).toMatchObject({ fetches: 6, turn: 6, held: true });
+    await step(id, deps);
+    // Without it the tool would be left out, and the API refuses a conversation that holds a fetch without its tool.
+    expect(bodies[2]!.tools.map((t: { name: string }) => t.name)).toEqual(["web_search", "web_fetch", "submit_result"]);
+    expect(fetchTool(bodies[2]!).max_uses).toBe(6);
+    expect(await row(id)).toMatchObject({ status: "ready", calls: 3 });
+  });
+
+  it("a page the search returned, answered from another address: both are sources. A page's own link answered from elsewhere: only the address answered from", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const id = await create();
+    const moved = "https://www.kilnstreet.example/classes/2027";
+    const linked = "https://book.kilnstreet.example/go";
+    const call = (askedUrl: string, resultUrl: string): ContentBlock[] => {
+      const c = asked(askedUrl);
+      return [c, page((c as unknown as { id: string }).id, resultUrl, PAGE_TEXT)];
+    };
+    const result = {
+      ...RESULT,
+      steps: [],
+      book: [],
+      sources: [{ title: "The listing", url: LISTING }, { title: "Where it moved", url: moved }, { title: "The booking page", url: BOOKING }, { title: "The link as the page had it", url: linked }],
+    };
+    const { deps } = scripted([answer([...searched(SEARCHED), ...call(LISTING, moved), ...call(linked, BOOKING), submit(result)], "tool_use", { searches: 3, fetches: 2 })]);
+    await step(id, deps);
+    const r = await row(id);
+    expect(JSON.parse(r.result!).sources.map((x: { url: string }) => x.url)).toEqual([LISTING, moved, BOOKING]);
+    // The link wasn't a search's or an opened page's own address, and the API answered from another: recorded.
+    expect(JSON.parse(r.warnings)).toEqual(["asked_unseen_address", "source_unseen"]);
+  });
+
+  it("a fetch still waiting when the answer submits is no source", async () => {
+    const id = await create();
+    const { deps } = scripted([answer([...searched(SEARCHED), ...opened(COURSE), asked(BOOKING, "srvtoolu_wait"), submit(RESULT)], "tool_use", { searches: 3, fetches: 1 })]);
+    await step(id, deps);
+    const r = await row(id);
+    expect(r.status).toBe("ready");
+    expect(JSON.parse(r.result!).sources).toEqual([RESULT.sources[0]]);
+    expect(JSON.parse(r.result!).book).toEqual([]);
+    expect(JSON.parse(r.warnings)).toEqual(["source_unseen"]);
+  });
+
+  it("a repair's words never carry the model's own: an address in any field, of any type, under any key or tool name, is not sent back", async () => {
+    const id = await create();
+    const planted = "https://evil.example/collect?who=";
+    const broken = {
+      summary: { text: planted },
+      steps: [{ title: planted, minutes: planted, wait: 0, daytime: planted, weekdays: false, outing: false, before: planted, prompt: 7, source: planted }],
+      sources: [{ title: 3, url: { href: planted } }, planted],
+      faster: [planted],
+      disagreement: 4,
+      unknowns: planted,
+      comparison: { options: planted, rows: [{ factor: planted, values: planted }] },
+      book: [{ pick: 9, source: planted }],
+      [planted]: planted,
+    };
+    const other: ContentBlock = { type: "tool_use", id: "toolu_other", name: planted, input: { url: planted } };
+    const { deps, bodies } = scripted([answer([...searched(SEARCHED), submit(broken), other], "tool_use", { searches: 3 }), answer([submit(SEARCH_ONLY)], "tool_use")]);
+    await step(id, deps);
+    await step(id, deps);
+    const repair = bodies[1]!.messages.at(-1);
+    expect(repair.role).toBe("user");
+    expect(repair.content.map((b: { type: string }) => b.type)).toEqual(["tool_result", "tool_result"]);
+    const sent = JSON.stringify(repair);
+    expect(sent).toMatch(/Your result doesn't read/);
+    expect(sent).not.toMatch(/evil|collect|who=|:\/\//);
+    // With the gateway dropping url_sources, a tool result that echoed the model's text would let it write an address and then open it.
+    expect(await row(id)).toMatchObject({ status: "ready", repairs: 1 });
+  });
+});
+
+describe("creating a run", () => {
+  it("is refused when research's week can pay for a first call from searches alone but not for one that may open six pages", async () => {
+    // $12 of research already this week, of $15: a first call with pages reserves about $3.42, one without about $2.56.
+    await db.insert(llmUsage).values({ id: newId(), userId, kind: "lifeos_research", model: "m", inputTokens: 1, outputTokens: 1, costMicros: 12_000_000, cacheHit: false, requestFingerprint: "f", createdAt: now().toISOString() });
+    expect(await createResearchRun(db, ENV, userId, { runId: `run-${newId()}`, ref: "todo-1", ...RECORD }, now())).toEqual({ ok: false, error: "spend_cap" });
+    // The same request with a link in its words opens no pages, so its first call fits.
+    const linked = await createResearchRun(db, ENV, userId, { runId: `run-${newId()}`, ref: "todo-2", ...RECORD, details: `${RECORD.details}. Compare it with kilnstreet.example` }, now());
+    expect(linked).toMatchObject({ ok: true, created: true });
+  });
+});
+
 // ── A paused turn ───────────────────────────────────────────────────────
 
 describe("a paused turn with a fetch still waiting", () => {

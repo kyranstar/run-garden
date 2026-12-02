@@ -481,8 +481,8 @@ interface UnseenAsk {
   answer: string;
 }
 
-/** The answer's fetches: the pages the API answered with something in them (under the address answered from, and under the
- * one asked for when the run had seen that one: a redirect); how many ran (`made`: every result but one refused for the
+/** The answer's fetches: the pages the API answered with something in them, each under the address it was answered from
+ * (never the one asked for: one the run had seen is a source already); how many ran (`made`: every result but one refused for the
  * limit, which the limit doesn't count twice); whether one was a file, not text (a PDF: the page cap doesn't hold it);
  * whether the answer holds a fetch at all, waiting or done; and the asks for an address the run never saw.
  *
@@ -532,10 +532,11 @@ function openedOf(content: ContentBlock[], seenBefore: Iterable<string> = []): {
     const source = c.content?.source;
     if (source?.type !== "text") file = true;
     if (typeof source?.data !== "string" || source.data.trim() === "") continue;
-    for (const key of [answeredKey, askSeen ? askKey : null]) {
-      if (!key) continue;
-      opened.push(key);
-      seen.add(key);
+    // Only the address the API answered from: an asked-for one that the run had seen is a source already, and one it had
+    // not seen is no proof of anything.
+    if (answeredKey) {
+      opened.push(answeredKey);
+      seen.add(answeredKey);
     }
   }
   return { opened, made, file, held, unseen };
