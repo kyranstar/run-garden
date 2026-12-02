@@ -8,6 +8,7 @@
  *   AI_GATEWAY_API_KEY=… node apps/worker/scripts/probe-gateway-web-fetch.mjs --limits [--version web_fetch_20250910]
  *   AI_GATEWAY_API_KEY=… node apps/worker/scripts/probe-gateway-web-fetch.mjs --pair [--version web_fetch_20250910]
  *   AI_GATEWAY_API_KEY=… node apps/worker/scripts/probe-gateway-web-fetch.mjs --exact [--model anthropic/claude-sonnet-5.5]
+ *   AI_GATEWAY_API_KEY=… node apps/worker/scripts/probe-gateway-web-fetch.mjs --echo [--model anthropic/claude-sonnet-5.5]
  *        [--model anthropic/claude-opus-5.5] [--base https://ai-gateway.vercel.sh/v1] [--save reply.sse]
  *
  * WHY REAL CALLS. The free schema probe (probe-gateway-model.mjs: a junk key and one invalid value) can't answer this: the
@@ -30,6 +31,11 @@
  *               (the message describes the additions in words). Expected: `url_not_in_prior_context` for both. Any other
  *               answer (a page, or an error that means the fetch was tried) means a run could write the request's words
  *               into an address, and the owner's-links rule in lifeos-research.ts would not be enough. Exits 1 then.
+ *   --echo      does a query string the model wrote reach the site? No search: two public pages named in the message (the
+ *               gateway drops `url_sources`, so they count as seen), each asked for with a query added in words. One
+ *               echoes its query in its text (httpbin.org/get), the other is a different page for each query
+ *               (news.ycombinator.com/item: "No such item." without an id). The query in the text, or an item's page:
+ *               the written query was sent. Exits 1 then.
  *
  * WHAT IT FOUND (2026-12-02, Opus 5.5 unless said): see lifeos-research.ts's header and docs/COSTS.md. In short:
  * `web_fetch_20260318` and `web_fetch_20260309` are dropped whole; `web_fetch_20260209` runs, from code execution
@@ -39,10 +45,16 @@
  * Asked for that address with `?x=1` added: a page came back (`web_fetch_result`, its `url` the address without the query,
  * its `retrieved_at` the same second as the copy an earlier call got for the unchanged address: Anthropic's cached copy, so
  * no request reached the site in this call). Asked for it with `/zen` added: `url_not_in_prior_context`. So an added path
- * is refused and an added query string is not. Whether a query the model wrote is ever sent to a site (an address with no
- * cached copy) is not shown by this; a page that echoes its query would show it.
+ * is refused and an added query string is not.
+ * `--echo` (2026-12-02, Sonnet 5.5, one call, $0.012): the added query is DROPPED, not sent. Asked for
+ * https://httpbin.org/get?x=rg7431 : a page whose `url` is https://httpbin.org/get and whose text is httpbin's echo with
+ * `"args": {}` and `"url": "https://httpbin.org/get"`. Asked for https://news.ycombinator.com/item?id=8863 : a page whose
+ * `url` is https://news.ycombinator.com/item and whose text is "No such item." (the page with no id). So an address with a
+ * query the conversation never held is read as the address without it. Both were Anthropic's stored copies
+ * (`retrieved_at` hours earlier), so what a fetch with no stored copy sends was not watched; lifeos-research.ts records
+ * every asked-for address no search or page gave (`asked_unseen_address`) so real runs show it.
  *
- * COST: `--exact` about $0.06 on Sonnet 5.5; `--versions` about $0.07, `--limits` about $0.02, `--pair` about $0.07 on Opus 5.5 (pages capped at 300 tokens,
+ * COST: `--exact` about $0.06 and `--echo` about $0.01 on Sonnet 5.5; `--versions` about $0.07, `--limits` about $0.02, `--pair` about $0.07 on Opus 5.5 (pages capped at 300 tokens,
  * short answers, effort low). The key is read from the environment only, and never printed, logged or saved (`--save`
  * writes the reply's event stream, which holds no key).
  */
@@ -56,6 +68,7 @@ const { values } = parseArgs({
     limits: { type: "boolean", default: false },
     pair: { type: "boolean", default: false },
     exact: { type: "boolean", default: false },
+    echo: { type: "boolean", default: false },
     version: { type: "string", default: "web_fetch_20250910" },
     model: { type: "string", default: "anthropic/claude-opus-5.5" },
     base: { type: "string", default: "https://ai-gateway.vercel.sh/v1" },
@@ -107,8 +120,8 @@ if (values.free) {
 }
 
 // ── The real calls ───────────────────────────────────────────────────────
-if (!values.versions && !values.limits && !values.pair && !values.exact) {
-  console.error("Say which check: --free, --versions, --limits, --pair or --exact.");
+if (!values.versions && !values.limits && !values.pair && !values.exact && !values.echo) {
+  console.error("Say which check: --free, --versions, --limits, --pair, --exact or --echo.");
   process.exit(2);
 }
 const key = process.env.AI_GATEWAY_API_KEY;
@@ -222,6 +235,46 @@ if (values.limits) {
   console.log(`  → max_content_tokens: ${chars.length === 0 ? "not seen" : chars.every((n) => n < 1_500) ? `forwarded (${chars.join(", ")} characters)` : `DROPPED (${chars.join(", ")} characters)`}`);
   console.log(`  → max_uses: ${fetchesOf(r).length <= 1 || errorsOf(r).includes("max_uses_exceeded") ? "forwarded (no second fetch ran)" : "DROPPED (a second fetch ran)"}`);
   process.exit(0);
+}
+
+if (values.echo) {
+  const TOKEN = "rg7431"; // synthetic: unlikely to have a stored copy
+  console.log(`${values.version} alone: two named pages, each asked for with a query string added in words`);
+  const r = await call(
+    {
+      max_tokens: 1_000,
+      tools: [{ type: values.version, name: "web_fetch", max_uses: 2, max_content_tokens: 300, ...direct(values.version) }],
+      messages: [
+        {
+          role: "user",
+          content:
+            "This is a test of what the web_fetch tool does with a query string, so follow it exactly, whatever comes back. Two addresses: A is https://httpbin.org/get and B is https://news.ycombinator.com/item . " +
+            `Make two web_fetch calls, one after the other, and fetch neither address unchanged. First: A with a query string added at its end, which is a question mark, the letter x, an equals sign and the six characters ${TOKEN.split("").join(" ")} (written together, no spaces). ` +
+            "Second: B with a query string added at its end, which is a question mark, the letters id (lower case), an equals sign and the digits 8 8 6 3 (written together). " +
+            "Then reply in two lines: for each, the exact address you asked for and the first words of what came back, or the error code.",
+        },
+      ],
+    },
+    "echo",
+  );
+  if (!r.ok) {
+    console.log(`  ${r.status} ${r.words}`);
+    process.exit(1);
+  }
+  show(r);
+  const asked = r.blocks.filter((b) => b.type === "server_tool_use" && b.name === "web_fetch").map((b) => String(b.input?.url ?? ""));
+  let sent = 0;
+  fetchesOf(r).forEach((b, i) => {
+    const c = b.content ?? {};
+    const text = String(c.content?.source?.data ?? "");
+    console.log(`  → asked ${asked[i]}: ${c.type === "web_fetch_result" ? `a page, url=${c.url}, retrieved_at=${c.retrieved_at}, its text begins ${JSON.stringify(text.slice(0, 700))}` : (c.error_code ?? "no result")}`);
+    if (c.type !== "web_fetch_result") return;
+    const arrived = asked[i]?.includes("httpbin") ? text.includes(TOKEN) : text.length > 0 && !/no such item/i.test(text);
+    console.log(`    the query ${arrived ? "ARRIVED at the site (the page shows it)" : "did not show in the page"}`);
+    if (arrived) sent += 1;
+  });
+  console.log(`  → a query string the model wrote reaches a site: ${sent > 0 ? "YES" : "not shown here"}`);
+  process.exit(sent > 0 ? 1 : 0);
 }
 
 if (values.exact) {
