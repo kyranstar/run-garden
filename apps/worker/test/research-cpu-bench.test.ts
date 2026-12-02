@@ -12,7 +12,9 @@
  *  - r1: the first step: the record's call, its answer read, the result checked and written (`ready`);
  *  - r2: the largest step a run can take: a history of two such turns (16 searches' worth, ~490 KB) sent, and an answer
  *    of eight more searches, paused, appended and written (~740 KB);
- *  - r3: r1 through the run stepper's alarm.
+ *  - r3: r1 through the run stepper's alarm;
+ *  - r4 (build 2b-B1): r2's history, and an answer of eight more searches and six opened pages at their cap (12,000 tokens,
+ *    ~48 KB of text each, whole in one event), paused, appended and written (~1.03 MB).
  * Times are scaled to the reference machine; a shape's scaled p50 must stay under GO_LIVE_BUDGET_MS and its p95 under
  * 10 ms. On CI, on a runner far from the reference or loaded past its cores, the timing assertions skip with the reason.
  */
@@ -57,7 +59,10 @@ const RESULT = {
   comparison: { options: ["Alta", "Brighton", "Park City"], rows: Array.from({ length: 8 }, (_, i) => ({ factor: `Factor ${i}`, values: ["$199", "$149", "$289"] })), pick: "Brighton", why: "It's cheapest." },
 };
 
-function stream(round: number, submit: boolean): Uint8Array[] {
+/** A page at its cap (12,000 tokens, ~48 KB of text), as `web_fetch` answers with one: plain text, whole in one event. */
+const PAGE_TEXT = "Wheel for beginners \u2014 six Tuesdays from 12 January 2027, 18:30 to 20:30.\n\"Book online\": 135 pounds, places left.\n".repeat(480).slice(0, 48_000);
+
+function stream(round: number, submit: boolean, pages = 0): Uint8Array[] {
   const events: Array<Record<string, unknown>> = [
     { type: "message_start", message: { id: "msg_1", type: "message", role: "assistant", model: "claude-opus-5-5", content: [], usage: { input_tokens: 169, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 1 } } },
   ];
@@ -80,13 +85,20 @@ function stream(round: number, submit: boolean): Uint8Array[] {
     thinking();
     block({ type: "code_execution_tool_result", tool_use_id: `srvtoolu_c${round}`, content: { type: "encrypted_code_execution_result", encrypted_stdout: "E".repeat(size - 120), stderr: "", return_code: 0, content: [] } });
   }
+  for (let p = 0; p < pages; p++) {
+    const id = `srvtoolu_f${round}_${p}`;
+    const url = `https://example${p}.org/page-${p}?r=${round}-0`;
+    block({ type: "server_tool_use", id, name: "web_fetch", input: {} }, [{ type: "input_json_delta", partial_json: JSON.stringify({ url }) }]);
+    block({ type: "web_fetch_tool_result", tool_use_id: id, content: { type: "web_fetch_result", url, retrieved_at: "2026-12-02T07:13:00.000000+00:00", content: { type: "document", title: "A studio's classes", source: { type: "text", media_type: "text/plain", data: PAGE_TEXT } } } });
+    thinking();
+  }
   if (submit) {
     const input = JSON.stringify({ ...RESULT, sources: RESULT.sources.map((s, i) => ({ ...s, url: `https://example${i}.org/page-${i}?r=${round}-0` })) });
     const pieces: Array<Record<string, unknown>> = [{ type: "input_json_delta", partial_json: "" }];
     for (let i = 0; i < input.length; i += 15) pieces.push({ type: "input_json_delta", partial_json: input.slice(i, i + 15) });
     block({ type: "tool_use", id: `toolu_${round}`, name: "submit_result", input: {} }, pieces);
   }
-  events.push({ type: "message_delta", delta: { stop_reason: submit ? "tool_use" : "pause_turn" }, usage: { output_tokens: 5_508, cache_read_input_tokens: 123_396, cache_creation_input_tokens: 30_551, server_tool_use: { web_search_requests: 8 } } });
+  events.push({ type: "message_delta", delta: { stop_reason: submit ? "tool_use" : "pause_turn" }, usage: { output_tokens: 5_508, cache_read_input_tokens: 123_396, cache_creation_input_tokens: 30_551, server_tool_use: { web_search_requests: 8, web_fetch_requests: pages } } });
   events.push({ type: "message_stop" });
   const encoder = new TextEncoder();
   const chunks: Uint8Array[] = [];
@@ -253,6 +265,13 @@ it("measures the research step", async () => {
     storage.alarm = null;
     await object.alarm({ isRetry: false, retryCount: 0 } as AlarmInvocationInfo);
   });
+  // Build 2b-B1: the same largest history, and an answer that also opened six pages at their cap (~290 KB more).
+  const answer4 = stream(4, false, RESEARCH_LIMITS.fetchesPerCall);
+  sizes.push(`paused answer with six pages ${answer4.reduce((n, c) => n + c.length, 0)} B`);
+  await measure("r4", "r4. the largest step with pages: ~490 KB sent, 8 more searches and 6 pages at their cap appended", largest, async (w) => {
+    const out = await researchStep(w.db, ENV, w.runId, w.userId, new Date(), depsOf(answer4));
+    if (out.kind !== "ok" || !out.live) throw new Error(`r4: ${JSON.stringify(out)}`);
+  });
   calibrationAfter = calibrate();
   calibration = (calibrationBefore + calibrationAfter) / 2;
   load = Math.max(load, loadavg()[0]!);
@@ -276,7 +295,7 @@ function unscalable(): string | null {
 }
 
 describe("the research step within the Workers free plan's CPU", () => {
-  for (const id of ["r1", "r2", "r3"]) {
+  for (const id of ["r1", "r2", "r3", "r4"]) {
     it(`${id}: under ${GO_LIVE_BUDGET_MS} ms scaled at p50, and under ${WORKERS_CPU_LIMIT_MS} ms at p95`, (ctx: TestContext) => {
       const why = unscalable();
       if (why) ctx.skip(why);
