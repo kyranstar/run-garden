@@ -22,6 +22,7 @@ import { onOfflineDbReplaced } from "./offline/idb.js";
 import { meWithOfflineFallback } from "./offline/me.js";
 import { OutboxSync } from "./components/outbox-sync.js";
 import { PlayerMusicTools, WorkoutMusicLine } from "./music/dock.js";
+import { WrappedScreen } from "./screens/wrapped/wrapped.js";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -196,6 +197,26 @@ function PlayerRoute() {
   return <PlayerScreen workoutId={workoutId} tools={<PlayerMusicTools />} musicLine={(m) => <WorkoutMusicLine {...m} />} />;
 }
 
+/** Wrapped: full screen, outside the shell, signed in. `/wrapped` is the year in season; `/wrapped/2025` a past one. */
+function WrappedRoute() {
+  const { year } = useParams();
+  const me = useQuery({ queryKey: ["me"], queryFn: () => meWithOfflineFallback(), retry: false, networkMode: "online" });
+  if (me.isLoading) {
+    return (
+      <div className="wr-stage wr-ground-night">
+        <Spinner label="Signing in" />
+      </div>
+    );
+  }
+  if (me.isError && me.error instanceof ApiError && me.error.status === 401) return <Navigate to="/welcome" replace />;
+  const asked = year && /^\d{4}$/.test(year) ? Number(year) : undefined;
+  return (
+    <ErrorBoundary title="Couldn't show Wrapped">
+      <WrappedScreen year={asked} />
+    </ErrorBoundary>
+  );
+}
+
 export function App() {
   // Another tab opened a newer version of the offline database: this page runs older code than what stores its
   // sessions now, and its connection has let go — reload onto the new build (audit 2b-A M-11).
@@ -209,6 +230,8 @@ export function App() {
           <Route path="/welcome" element={<WelcomeRoute />} />
           <Route path="/onboarding" element={<OnboardingRoute />} />
           <Route path="/session/:workoutId" element={<PlayerRoute />} />
+          <Route path="/wrapped" element={<WrappedRoute />} />
+          <Route path="/wrapped/:year" element={<WrappedRoute />} />
           <Route path="/*" element={<AuthedApp />} />
         </Routes>
       </BrowserRouter>

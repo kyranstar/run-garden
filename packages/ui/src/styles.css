@@ -14325,3 +14325,475 @@ button.coach-cite:focus-visible {
   font-size: var(--text-xs);
   font-weight: var(--weight-regular);
 }
+
+/* ── Run Garden Wrapped (screens/wrapped) ───────────────────────────────────
+   A story of slides, each on a ground from the garden's year: night soil, moss,
+   plum dusk, pollen, rain, bark, frost. A ground sets its inks; the three
+   discipline hues (validated all-pairs against the three dark grounds, where
+   every chart that uses them sits) are fixed; adventures fold into a neutral.
+   The serif face comes from `.display` in the markup; the one size per slide
+   that is fluid (the slide's fact, sized against the card) is marked
+   `scale-exempt` where it is set. Everything else is on the scales. */
+
+.wr-stage {
+  --wr-run: #00a888;
+  --wr-strength: #e76624;
+  --wr-yoga: #9887ef;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklab, var(--wr-bg) 72%, #000);
+  color: var(--wr-ink);
+  transition: background-color 450ms ease;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* A ground's faint wash is its own ink, thinned: tracks, ghosts, the close button. */
+.wr-ground-night { --wr-bg: #13201a; --wr-ink: #efe9da; --wr-soft: #a9b5a6; --wr-accent: #e8c86a; --wr-adventure: #8f9a8c; --wr-faint: color-mix(in srgb, var(--wr-ink) 13%, transparent); }
+.wr-ground-moss { --wr-bg: #173325; --wr-ink: #f2eedf; --wr-soft: #b7c9b0; --wr-accent: #d8e9a8; --wr-adventure: #93a68d; --wr-faint: color-mix(in srgb, var(--wr-ink) 13%, transparent); }
+.wr-ground-plum { --wr-bg: #241c33; --wr-ink: #f3ecf5; --wr-soft: #bfb0cf; --wr-accent: #f2b6c8; --wr-adventure: #9a8fa8; --wr-faint: color-mix(in srgb, var(--wr-ink) 13%, transparent); }
+.wr-ground-pollen { --wr-bg: #efd98c; --wr-ink: #2a2414; --wr-soft: #5f5226; --wr-accent: #8a5a12; --wr-adventure: #7d7458; --wr-faint: color-mix(in srgb, var(--wr-ink) 10%, transparent); }
+.wr-ground-rain { --wr-bg: #dfe8ee; --wr-ink: #1c2b3a; --wr-soft: #4a5d70; --wr-accent: #3f5f9e; --wr-adventure: #74818d; --wr-faint: color-mix(in srgb, var(--wr-ink) 9%, transparent); --wr-cold: #3f6fb5; --wr-mild: #b9c3c9; --wr-warm: #c4622d; }
+.wr-ground-bark { --wr-bg: #4a2f1d; --wr-ink: #f6ead8; --wr-soft: #d6bd9c; --wr-accent: #f0a85a; --wr-adventure: #b49c80; --wr-faint: color-mix(in srgb, var(--wr-ink) 13%, transparent); }
+.wr-ground-frost { --wr-bg: #eef1ec; --wr-ink: #1f2a24; --wr-soft: #55635a; --wr-accent: #3e7a52; --wr-adventure: #7d8a80; --wr-faint: color-mix(in srgb, var(--wr-ink) 8%, transparent); }
+
+.wr-panel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  padding: max(env(safe-area-inset-top), var(--space-5)) var(--space-7) max(env(safe-area-inset-bottom), var(--space-7));
+  background: var(--wr-bg);
+  overflow: hidden;
+  transition: background-color 450ms ease;
+  /* Type scales with the card, not the window: a desktop card sets like a phone. */
+  container-type: inline-size;
+}
+@media (min-width: 640px) and (min-height: 640px) {
+  .wr-panel {
+    height: min(92dvh, 880px);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xl);
+    padding: var(--space-6) var(--space-8) var(--space-7);
+  }
+}
+
+.wr-top {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+.wr-top > span { flex: 1; }
+.wr-progress {
+  flex: 1;
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wr-seg {
+  flex: 1;
+  height: 3px;
+  border-radius: var(--radius-hair);
+  background: var(--wr-faint);
+  transition: background-color 250ms ease;
+}
+.wr-seg-done,
+.wr-seg-now { background: var(--wr-ink); }
+.wr-close {
+  width: var(--tap);
+  height: var(--tap);
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-round);
+  background: var(--wr-faint);
+  color: var(--wr-ink);
+  cursor: pointer;
+}
+.wr-close:focus-visible,
+.wr-btn:focus-visible { outline: 2px solid var(--wr-accent); outline-offset: 2px; }
+
+/* The tap zones: a third for back, the rest for on. The slide sits above them but lets taps through. */
+.wr-tap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.wr-tap:disabled { cursor: default; }
+.wr-tap-prev { left: 0; width: 33%; }
+.wr-tap-next { right: 0; width: 67%; }
+.wr-tap:focus-visible { outline: 2px solid var(--wr-accent); outline-offset: -6px; border-radius: var(--radius-lg); }
+
+.wr-slide {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding-top: var(--space-8);
+  pointer-events: none;
+}
+.wr-slide button,
+.wr-slide a { pointer-events: auto; }
+
+/* Type: the app's display face (`.display`), set large, carries every slide's one fact. */
+.wr-head { animation: wr-fade 420ms ease both; }
+.wr-big {
+  margin: 0;
+  font-weight: var(--weight-medium);
+  line-height: 0.95;
+  letter-spacing: -0.025em;
+  font-variant-numeric: lining-nums;
+  text-wrap: balance;
+  color: var(--wr-ink);
+}
+.wr-big-xl {
+  /* scale-exempt (stage-fluid): the slide's one fact, sized against the story card */
+  font-size: clamp(3.4rem, 19.4cqi, 5.6rem);
+}
+.wr-big-l {
+  /* scale-exempt (stage-fluid): the slide's one fact, sized against the story card */
+  font-size: clamp(2.6rem, 13.7cqi, 4.2rem);
+}
+.wr-big-m {
+  /* scale-exempt (stage-fluid): the slide's one fact, sized against the story card */
+  font-size: clamp(2.1rem, 10.8cqi, 3.3rem);
+}
+.wr-line {
+  margin: var(--space-4) 0 0;
+  max-width: 30ch;
+  font-family: var(--font);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-regular);
+  line-height: 1.42;
+  color: var(--wr-ink);
+  text-wrap: pretty;
+}
+.wr-foot {
+  margin: 0;
+  max-width: 36ch;
+  font-family: var(--font);
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular);
+  line-height: 1.45;
+  color: var(--wr-soft);
+  text-wrap: pretty;
+}
+.wr-soft { color: var(--wr-soft); }
+.wr-caption {
+  margin: var(--space-4) 0 0;
+  text-align: center;
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  color: var(--wr-soft);
+}
+
+.wr-viz {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wr-viz-top { align-items: flex-start; }
+.wr-viz-short { flex: 0 1 auto; min-height: 0; }
+.wr-viz-stack { flex-direction: column; align-items: stretch; gap: var(--space-8); }
+.wr-viz-stack > * { width: 100%; }
+.wr-figure { margin: 0; width: 100%; }
+.wr-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 100%;
+  overflow: visible;
+}
+.wr-ring,
+.wr-clock { max-width: 360px; max-height: min(52dvh, 360px); }
+.wr-things { max-height: 150px; }
+
+/* Chart inks. SVG text is set in the drawing's own viewBox units, so it scales with the drawing. */
+.wr-axis-label {
+  /* scale-exempt (graphic): viewBox units, scaled with its chart */
+  font-size: 8px;
+  font-weight: var(--weight-medium);
+  fill: var(--wr-soft);
+}
+.wr-axis-strong { fill: var(--wr-ink); font-weight: var(--weight-bold); }
+.wr-axis-faint { opacity: 0.5; }
+.wr-value-label {
+  /* scale-exempt (graphic): viewBox units, scaled with its chart */
+  font-size: 9px;
+  font-weight: var(--weight-bold);
+  fill: var(--wr-ink);
+}
+.wr-baseline { stroke: var(--wr-soft); stroke-opacity: 0.45; stroke-width: 1; }
+.wr-grid { stroke: var(--wr-faint); stroke-width: 0.8; }
+
+.wr-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  color: var(--wr-ink);
+}
+.wr-legend li { display: inline-flex; align-items: center; gap: var(--space-3); }
+.wr-swatch { width: 10px; height: 10px; border-radius: var(--radius-round); }
+
+/* The ring */
+.wr-ring-rest { stroke: var(--wr-faint); stroke-width: 0.8; }
+.wr-ring-day { stroke-width: 1.1; stroke-linecap: round; }
+.wr-ring-year {
+  /* scale-exempt (graphic): viewBox units, scaled with the ring */
+  font-size: 17px;
+  font-weight: var(--weight-medium);
+  fill: var(--wr-soft);
+  letter-spacing: -0.02em;
+}
+
+/* Medals, mountains, things */
+.wr-medal { fill: #a8770f; }
+.wr-medal-face { fill: none; stroke: #f4dd9a; stroke-opacity: 0.75; stroke-width: 0.7; }
+.wr-medal-ghost { fill: none; stroke: #a8770f; stroke-opacity: 0.45; stroke-width: 1; }
+.wr-medal-ribbon { fill: var(--wr-accent); }
+.wr-medal-ribbon-b { fill: var(--wr-accent); fill-opacity: 0.6; }
+.wr-mtn { fill: var(--wr-faint); stroke: var(--wr-soft); stroke-opacity: 0.6; stroke-width: 1; stroke-linejoin: round; }
+.wr-mtn-fill { fill: var(--wr-accent); }
+.wr-flag-pole { stroke: var(--wr-ink); stroke-width: 1.2; }
+.wr-flag { fill: var(--wr-ink); }
+.wr-thing { fill: var(--wr-accent); }
+.wr-thing-ghost { fill: var(--wr-faint); }
+
+/* The clock */
+.wr-clock-face { fill: var(--wr-faint); }
+.wr-clock-tick { stroke: var(--wr-soft); stroke-opacity: 0.7; stroke-width: 1; stroke-linecap: round; }
+
+/* Weekdays */
+.wr-bar { fill: var(--wr-ink); fill-opacity: 0.22; }
+.wr-bar-top { fill: var(--wr-accent); }
+
+/* The wall calendar: one green, light to dark, on frost. */
+.wr-calendar { max-height: min(46dvh, 420px); }
+.wr-cal { stroke: none; }
+.wr-cal-0 { fill: #dde3db; }
+.wr-cal-1 { fill: #b6d2bb; }
+.wr-cal-2 { fill: #80b18e; }
+.wr-cal-3 { fill: #4f8a62; }
+.wr-cal-4 { fill: #2c5c3c; }
+.wr-cal-streak { stroke: var(--wr-ink); stroke-width: 1.3; }
+
+/* Temperature, heart, sleep */
+.wr-temp-dot { fill: var(--wr-ink); fill-opacity: 0.72; }
+.wr-hr { fill: none; stroke: var(--wr-accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.wr-hr-dot { fill: var(--wr-accent); }
+.wr-hr-end { fill: var(--wr-accent); stroke: var(--wr-bg); stroke-width: 2; }
+.wr-bed-dot { fill: var(--wr-ink); fill-opacity: 0.7; }
+.wr-usual { stroke: var(--wr-accent); stroke-width: 1.6; stroke-dasharray: 3 3; }
+
+/* Records and counters: type only. */
+.wr-records,
+.wr-counters {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-7);
+  margin: 0;
+}
+.wr-records dt { font-size: var(--text-md); line-height: 1.3; color: var(--wr-soft); }
+.wr-records dd { margin: 0; }
+.wr-record-value {
+  /* scale-exempt (stage-fluid): a record, sized against the story card */
+  font-size: clamp(2.1rem, 11.4cqi, 3rem);
+  font-weight: var(--weight-medium);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--wr-ink);
+}
+.wr-counters { gap: var(--space-8); }
+.wr-counter dd { margin: 0; }
+.wr-counter .wr-line { margin-top: var(--space-3); }
+.wr-counter-value {
+  /* scale-exempt (stage-fluid): a count, sized against the story card */
+  font-size: clamp(2.6rem, 14.8cqi, 4rem);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Strength's top moves */
+.wr-topbars { display: flex; flex-direction: column; gap: var(--space-5); margin: 0; padding: 0; list-style: none; }
+.wr-topbar-text { display: flex; justify-content: space-between; gap: var(--space-5); font-size: var(--text-md); line-height: 1.3; }
+.wr-topbar-track { margin-top: var(--space-2); height: 6px; border-radius: var(--radius-hair); background: var(--wr-faint); overflow: hidden; }
+.wr-topbar-fill { height: 100%; border-radius: var(--radius-hair); background: var(--wr-accent); }
+
+/* Moves as words */
+.wr-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.15em 0.55em;
+  margin: 0;
+  line-height: 1.12;
+  text-align: center;
+  color: var(--wr-ink);
+}
+.wr-word { white-space: nowrap; }
+
+/* The herbarium: this year's species on pressed-paper plates. */
+.wr-herbarium { width: 100%; }
+.wr-specimens {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wr-specimens-1 { grid-template-columns: minmax(0, 200px); justify-content: center; }
+.wr-specimens-2 { grid-template-columns: repeat(2, minmax(0, 160px)); justify-content: center; }
+.wr-specimen { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-1); }
+.wr-specimen-plate {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: #f3efe1;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+.wr-specimen-plate .codex-sprite { position: absolute; inset: 6%; width: 88%; height: 88%; }
+.wr-rarity-uncommon { box-shadow: inset 0 0 0 2px #8fb3dc; }
+.wr-rarity-rare { box-shadow: inset 0 0 0 2px #d49ccd; }
+.wr-specimen-name { margin-top: var(--space-3); font-size: var(--text-sm); font-weight: var(--weight-medium); line-height: 1.2; }
+.wr-specimen-when { font-size: var(--text-xs); line-height: 1.2; }
+.wr-more { margin: var(--space-5) 0 0; text-align: center; font-size: var(--text-sm); }
+
+/* The coach */
+.wr-bubble-you { fill: var(--wr-accent); }
+.wr-bubble-coach { fill: var(--wr-ink); fill-opacity: 0.1; }
+.wr-bubble-n {
+  /* scale-exempt (graphic): viewBox units, scaled with the bubbles */
+  font-size: 19px;
+  font-weight: var(--weight-medium);
+  fill: var(--wr-ink);
+}
+.wr-bubble-who {
+  /* scale-exempt (graphic): viewBox units, scaled with the bubbles */
+  font-size: 9px;
+  font-weight: var(--weight-medium);
+  fill: var(--wr-soft);
+}
+.wr-on-you { fill: var(--wr-bg); }
+
+/* The balance triangle */
+.wr-tri { fill: var(--wr-faint); stroke: var(--wr-soft); stroke-opacity: 0.6; stroke-width: 1; stroke-linejoin: round; }
+.wr-tri-center { fill: var(--wr-soft); }
+.wr-tri-halo { fill: var(--wr-accent); fill-opacity: 0.22; }
+.wr-tri-dot { fill: var(--wr-accent); stroke: var(--wr-bg); stroke-width: 2; }
+
+/* Intro and outro */
+.wr-intro { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; }
+.wr-intro-plant { width: min(56%, 220px); margin-bottom: var(--space-4); }
+.wr-intro-plant .codex-sprite { height: auto; aspect-ratio: 1; }
+.wr-sprout { width: 84px; margin-bottom: var(--space-6); }
+.wr-sprout-stem { fill: none; stroke: var(--wr-accent); stroke-width: 3; stroke-linecap: round; }
+.wr-sprout-leaf { fill: var(--wr-accent); }
+.wr-year {
+  margin: 0;
+  /* scale-exempt (stage-fluid): the year itself, as large as the card allows */
+  font-size: clamp(5.5rem, 35cqi, 9.5rem);
+  font-weight: var(--weight-medium);
+  line-height: 0.82;
+  letter-spacing: -0.045em;
+  font-variant-numeric: lining-nums;
+  color: var(--wr-ink);
+}
+.wr-hint { margin: var(--space-6) 0 0; font-size: var(--text-sm); color: var(--wr-soft); text-align: center; }
+.wr-outro { flex: 1; display: flex; flex-direction: column; gap: var(--space-7); }
+.wr-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+  margin: var(--space-4) 0 0;
+}
+.wr-stats dd { margin: var(--space-1) 0 0; font-size: var(--text-sm); }
+.wr-stat-value {
+  /* scale-exempt (stage-fluid): a closing number, sized against the story card */
+  font-size: clamp(2.2rem, 11.4cqi, 3rem);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  letter-spacing: -0.025em;
+  font-variant-numeric: lining-nums;
+}
+.wr-persona { margin: 0; font-style: italic; font-size: var(--text-xl); color: var(--wr-accent); }
+.wr-actions { margin-top: auto; display: flex; flex-direction: column; gap: var(--space-4); }
+.wr-btn {
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-7);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--wr-ink);
+  color: var(--wr-bg);
+  font-family: var(--font);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+.wr-btn-quiet { background: transparent; color: var(--wr-ink); box-shadow: inset 0 0 0 1.5px var(--wr-ink); }
+.wr-status { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: var(--space-6); align-items: flex-start; }
+
+/* The way in, on the garden picture. */
+.wr-chip { text-decoration: none; }
+
+/* One reveal per slide: the words, then the picture draws in. */
+.wr-draw {
+  animation-duration: 700ms;
+  animation-delay: calc(var(--d, 0s) + 180ms);
+  animation-fill-mode: both;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.wr-fade,
+.wr-ring-day.wr-draw { animation-name: wr-fade; }
+.wr-ring-day.wr-draw { animation-duration: 260ms; }
+.wr-grow-up { animation-name: wr-grow-y; transform-box: view-box; }
+.wr-grow-right { animation-name: wr-grow-x; transform-origin: left center; }
+.wr-pop { animation-name: wr-pop; transform-box: fill-box; transform-origin: center; }
+.wr-rise { animation-name: wr-rise; animation-duration: 900ms; }
+.wr-trace { stroke-dasharray: 1; stroke-dashoffset: 1; animation: wr-trace 1.3s 250ms cubic-bezier(0.3, 0.6, 0.2, 1) forwards; }
+@keyframes wr-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wr-grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes wr-grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes wr-pop { from { opacity: 0; transform: scale(0.3); } to { opacity: 1; transform: scale(1); } }
+@keyframes wr-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes wr-trace { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .wr-stage,
+  .wr-panel,
+  .wr-head,
+  .wr-draw,
+  .wr-seg { animation: none !important; transition: none !important; }
+  .wr-trace { stroke-dashoffset: 0; }
+}

@@ -65,6 +65,8 @@ export interface WrappedInput {
 const MIN_RECORD_RUN_METERS = 1000;
 /** A best km faster than this is a GPS jump, not a run. */
 const FASTEST_PLAUSIBLE_SEC_PER_KM = 150;
+/** The moves Wrapped names, most practised first (the screen sets them as a flow of words). */
+export const WRAPPED_TOP_MOVES = 12;
 /** Sports that count steps on foot. */
 const ON_FOOT = new Set(["run", "walk", "hike"]);
 
@@ -308,7 +310,7 @@ function movesOf(sessions: WrappedInput["moveSessions"]): WrappedDto["moves"] {
     distinct: count.size,
     top: [...count.entries()]
       .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
-      .slice(0, 5)
+      .slice(0, WRAPPED_TOP_MOVES)
       .map(([name, sessions]) => ({ name, sessions })),
   };
 }

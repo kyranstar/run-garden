@@ -7,6 +7,7 @@ import type {
   GardenEvent,
   GardenWeatherState,
   GrowthBodyDto,
+  WrappedDto,
   GrowthPeriod,
   LineBlock,
   ObjectiveBoardDto,
@@ -3645,6 +3646,8 @@ export const api = {
   objectiveBoard: () => get<ObjectiveBoardDto>("/api/objectives/board"),
   /** Growth's body map (the new shape §7): each area's work over the last 30 or 90 days, what carried it, what was quiet, the holds. */
   growthBody: (period: GrowthPeriod) => get<GrowthBodyDto>(`/api/growth/body?period=${period}`),
+  /** Run Garden Wrapped: the year looked back on. No year reads the one in season (December: this year; January: last). */
+  wrapped: (year?: number) => get<WrappedDto>(year ? `/api/wrapped?year=${year}` : "/api/wrapped"),
 };
 
 /** Exact shape of `GET /api/sessions/:workoutId/review-basis` (services/session-review-basis.ts). */

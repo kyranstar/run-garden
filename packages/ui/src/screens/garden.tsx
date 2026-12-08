@@ -55,6 +55,7 @@ import { AskCoach, useCoachSeeing } from "./studio/coach-ask.js";
 import { dayFocus, workoutFocus } from "./studio/coach-focus.js";
 import { BodyCheck } from "./today/body-check.js";
 import { useWatchCatchUp } from "../components/watch-catch-up.js";
+import { WrappedChip } from "./wrapped/wrapped-entry.js";
 import {
   CATEGORY_ORDER,
   DisciplineNudges,
@@ -1912,6 +1913,8 @@ export function GardenScreen() {
           >
             {sceneFull ? <IconClose size={14} /> : "⤢"}
           </button>
+          {/* In December and January, the year looked back on. */}
+          {viewingLive && !sceneFull ? <WrappedChip today={todayDate} /> : null}
         </div>
       </div>
     ),
