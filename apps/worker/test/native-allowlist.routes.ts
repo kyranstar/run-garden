@@ -231,6 +231,8 @@ export const ROUTE_CLASSES: Record<string, Classified> = {
   "GET /api/objectives/:id/progress": "gated",
   "ALL /api/growth/*": "gated",
   "GET /api/growth/body": "gated",
+  "ALL /api/wrapped/*": "gated",
+  "GET /api/wrapped": "gated",
   "ALL /api/import/*": "gated",
   "POST /api/import/standalone": "gated",
   "POST /api/import/provenance": "gated",

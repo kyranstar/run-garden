@@ -112,11 +112,11 @@ describe("wrappedSlides", () => {
     expect(s.big).toBe(`${["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][top]}s`);
   });
 
-  it("the garden slide counts species and says who moved in", () => {
+  it("the garden slide counts species and says who arrived", () => {
     const s = slideOf(wrappedSlides(syntheticYear(), KM), "garden")!;
     expect(s.big).toBe("6 new species");
     expect(s.line).toBe("Your garden went from 14 plants to 55.");
-    expect(s.foot).toBe("Bees, butterflies and frogs moved in. First visit from a heron.");
+    expect(s.foot).toBe("Bees, butterflies and frogs arrived in the garden. First visit from a heron.");
   });
 
   it("the heart slide counts the beats saved only when resting heart rate fell", () => {

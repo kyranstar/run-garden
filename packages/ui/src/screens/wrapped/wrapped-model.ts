@@ -489,7 +489,7 @@ export function wrappedSlides(w: WrappedDto, opts: { units: Units; weightUnit: W
     const arrivals = g.wildlife.map((x) => x.kind);
     const firsts = g.visitors.filter((v) => v.first).map((v) => v.kind);
     const notes: string[] = [];
-    if (arrivals.length > 0) notes.push(`${capitalize(listOf(arrivals))} moved in.`);
+    if (arrivals.length > 0) notes.push(`${capitalize(listOf(arrivals))} arrived in the garden.`);
     if (firsts.length > 0) notes.push(`First ${firsts.length === 1 ? "visit" : "visits"} from ${articleList(firsts)}.`);
     out.push({
       id: "garden",
