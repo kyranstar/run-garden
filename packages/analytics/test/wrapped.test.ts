@@ -210,6 +210,16 @@ describe("computeWrapped", () => {
     expect(out.sleep?.bedtimes[0]).toBe(1470);
     expect(computeWrapped(input([act("2026-03-01")], { sleep: nights.slice(0, 6) })).sleep).toBeNull();
   });
+
+  it("keeps each night counted, in date order, whether or not the feed gave a bedtime", () => {
+    // COROS's sleep feed gives lengths only: no bedtime, every night still a night.
+    const nights = [5, 1, 3, 2, 4, 6, 7].map((d) => ({ date: `2026-03-0${d}`, seconds: (6 + d / 2) * 3600, bedMinute: null }));
+    const short = { date: "2026-03-08", seconds: 3600, bedMinute: null }; // under two hours: not a night
+    const out = computeWrapped(input([act("2026-03-01")], { sleep: [...nights, short] }));
+    expect(out.sleep?.bedtimes).toEqual([]);
+    expect(out.sleep?.byNight.map((n) => n.date)).toEqual(["2026-03-01", "2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06", "2026-03-07"]);
+    expect(out.sleep?.byNight[0]).toEqual({ date: "2026-03-01", seconds: 6.5 * 3600 });
+  });
 });
 
 describe("streaks", () => {

@@ -13,7 +13,6 @@ import { SpeciesSpriteCard } from "../codex.js";
 import { wrappedSlides, type WrappedSlide } from "./wrapped-model.js";
 import {
   BalanceTriangle,
-  BedtimeStrip,
   Bubbles,
   HeartLine,
   Herbarium,
@@ -21,6 +20,7 @@ import {
   Medals,
   MonthColumns,
   Mountains,
+  NightBars,
   StartClock,
   Thermometer,
   Things,
@@ -338,7 +338,7 @@ function SlideBody({ slide, onAgain, onHome }: { slide: WrappedSlide; onAgain: (
         <>
           <Head big={slide.big} line={slide.line} />
           <div className="wr-viz">
-            <BedtimeStrip bedtimes={slide.bedtimes} usual={slide.usual} />
+            <NightBars chart={slide.chart} />
           </div>
           <Foot text={slide.foot} />
         </>

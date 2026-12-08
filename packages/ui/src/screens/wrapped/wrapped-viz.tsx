@@ -7,7 +7,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { WrappedKind } from "@rg/domain";
 import { SpeciesSpriteCard } from "../codex.js";
-import { fmtClockMinute, fmtInt, KIND_LABEL, pressedPlates, type LegendItem, type ThingIcon } from "./wrapped-model.js";
+import { fmtClockMinute, fmtInt, KIND_LABEL, pressedPlates, type LegendItem, type NightChart, type ThingIcon } from "./wrapped-model.js";
 
 const KIND_VAR: Record<WrappedKind, string> = {
   run: "var(--wr-run)",
@@ -596,36 +596,64 @@ export function WordFlow({ words }: { words: Array<{ name: string; weight: numbe
   );
 }
 
-// ── Bedtimes ──────────────────────────────────────────────────────────────
+// ── Nights ────────────────────────────────────────────────────────────────
 
-export function BedtimeStrip({ bedtimes, usual }: { bedtimes: number[]; usual: number | null }) {
-  const W = 260;
-  const H = 120;
-  const lo = 20 * 60;
-  const hi = 26 * 60 + 30;
-  const shown = bedtimes.filter((b) => b >= lo && b <= hi);
-  const x = (m: number) => 10 + ((m - lo) / (hi - lo)) * (W - 20);
-  const base = 88;
-  const stacks = new Map<number, number>();
-  const dots = shown.map((b) => {
-    const bin = Math.round(b / 10) * 10;
-    const k = stacks.get(bin) ?? 0;
-    stacks.set(bin, k + 1);
-    return { bin, k };
-  });
-  const deepest = Math.max(1, ...stacks.values());
-  const step = Math.min(5, 70 / deepest);
-  const r = Math.max(1, Math.min(2.2, step * 0.45));
+/**
+ * Each night a dot on its own day, at the hours slept: a night sky, sparse where the watch stayed off. The average is a
+ * dashed line named in the gutter; the longest night is the bright one.
+ */
+export function NightBars({ chart }: { chart: NightChart }) {
+  const W = 300;
+  const H = 190;
+  const left = 30;
+  const right = W - 6;
+  const base = 164;
+  const ceiling = 10;
+  const y = (h: number) => base - ((h - chart.floor) / (chart.top - chart.floor)) * (base - ceiling);
+  const slot = (right - left) / chart.span;
+  const r = Math.max(1.6, Math.min(3, slot * 0.42));
+  const cx = (at: number) => left + at * slot + slot / 2;
+  const avgY = y(chart.avgHours);
+  const grid: number[] = [];
+  // Every two hours over a short range, else every four.
+  const step = chart.top - chart.floor <= 8 ? 2 : 4;
+  for (let h = Math.ceil(chart.floor / step) * step; h <= chart.top; h += step) grid.push(h);
+  if (!grid.includes(chart.floor)) grid.unshift(chart.floor);
+  const ordered = [...chart.bars.keys()].sort((a, b) => Number(chart.bars[a]!.longest) - Number(chart.bars[b]!.longest));
   return (
-    <svg className="wr-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Bedtimes over ${shown.length} nights${usual !== null ? `, usually around ${fmtClockMinute(usual)}` : ""}.`}>
-      <line x1={10} x2={W - 10} y1={base + 0.5} y2={base + 0.5} className="wr-baseline" />
-      {dots.map((d, i) => (
-        <circle key={i} cx={x(d.bin)} cy={base - 4 - step * d.k} r={r} className="wr-bed-dot wr-draw wr-pop" style={delay(0.003 * i)} />
+    <svg className="wr-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={chart.summary}>
+      {grid.map((h) => (
+        <g key={h}>
+          <line x1={left} x2={right} y1={y(h) + 0.5} y2={y(h) + 0.5} className={h === chart.floor ? "wr-baseline" : "wr-grid"} />
+          {Math.abs(y(h) - avgY) < 9 ? null : (
+            <text x={left - 6} y={y(h) + 3} textAnchor="end" className="wr-axis-label">
+              {h} h
+            </text>
+          )}
+        </g>
       ))}
-      {usual !== null ? <line x1={x(usual)} x2={x(usual)} y1={10} y2={base} className="wr-usual" /> : null}
-      {[20, 22, 24, 26].map((h) => (
-        <text key={h} x={x(h * 60)} y={base + 18} textAnchor="middle" className="wr-axis-label">
-          {h === 24 ? "midnight" : fmtClockMinute(h * 60).replace(":00", "")}
+      <line x1={left} x2={right} y1={avgY} y2={avgY} className="wr-avg" />
+      <text x={left - 6} y={avgY + 3} textAnchor="end" className="wr-avg-label">
+        avg
+      </text>
+      {ordered.map((i) => {
+        const b = chart.bars[i]!;
+        return (
+          <circle
+            key={i}
+            cx={cx(b.at)}
+            cy={y(b.hours)}
+            r={b.longest ? r * 1.7 : r}
+            className={`wr-draw wr-pop ${b.longest ? "wr-night-top" : "wr-night"}`}
+            style={delay((1.2 * b.at) / chart.span)}
+          >
+            <title>{b.label}</title>
+          </circle>
+        );
+      })}
+      {chart.months.map((m) => (
+        <text key={m.at} x={left + m.at * slot} y={base + 16} textAnchor="start" className="wr-axis-label">
+          {m.label}
         </text>
       ))}
     </svg>

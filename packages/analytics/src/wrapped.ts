@@ -325,6 +325,7 @@ function sleepOf(rows: WrappedInput["sleep"]): WrappedDto["sleep"] {
     avgSeconds: Math.round(total / nights.length),
     totalSeconds: total,
     longest: { date: longest.date, seconds: longest.seconds },
+    byNight: [...nights].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).map((r) => ({ date: r.date, seconds: r.seconds })),
     // Evening bedtimes stay as they are; one after midnight reads as the night before's, past 1440.
     bedtimes: nights.flatMap((r) => (r.bedMinute === null ? [] : [r.bedMinute < 12 * 60 ? r.bedMinute + 1440 : r.bedMinute])),
   };

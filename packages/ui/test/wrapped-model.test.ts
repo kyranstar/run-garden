@@ -13,6 +13,7 @@ import {
   fmtClockMinute,
   HERBARIUM_MAX,
   listOf,
+  nightChart,
   pressedPlates,
   weighAgainst,
   withDistinctGrounds,
@@ -120,6 +121,45 @@ describe("wrappedSlides", () => {
     expect(s.big).toBe("6 new species");
     expect(s.line).toBe("Your garden went from 14 plants to 55.");
     expect(s.foot).toBe("Bees, butterflies and frogs arrived in the garden. First visit from a heron.");
+  });
+
+  it("draws the nights on their own days, with no bedtimes at all (COROS gives lengths only)", () => {
+    const input = syntheticYearInput();
+    const w = computeWrapped({ ...input, sleep: input.sleep.map((n) => ({ ...n, bedMinute: null })) });
+    const s = slideOf(wrappedSlides(w, KM), "sleep")!;
+    expect(s.line).toBe(`of sleep a night, over ${w.sleep!.nights} nights.`);
+    expect(s.chart.bars).toHaveLength(w.sleep!.nights);
+    expect(s.chart.bars.filter((b) => b.longest)).toHaveLength(1);
+
+    const chart = nightChart(
+      [
+        { date: "2026-08-30", seconds: 7 * 3600 },
+        { date: "2026-08-31", seconds: 6.5 * 3600 },
+        { date: "2026-09-12", seconds: 11 * 3600 + 50 * 60 },
+        { date: "2026-10-02", seconds: 8 * 3600 },
+      ],
+      8 * 3600,
+      "2026-09-12",
+    );
+    expect(chart.span).toBe(34);
+    expect(chart.bars.map((b) => b.at)).toEqual([0, 1, 13, 33]);
+    expect(chart.bars[2]).toEqual({ at: 13, hours: 11 + 50 / 60, longest: true, label: "September 12: 11 h 50 m" });
+    // A night past ten hours lifts the top to the next even hour; the floor stays at four.
+    expect(chart.top).toBe(12);
+    expect(chart.floor).toBe(4);
+    // August's two last nights leave no room for its name before September's; October, two days old at the end, none
+    // for its own.
+    expect(chart.months).toEqual([{ at: 2, label: "Sep" }]);
+    const early = nightChart([{ date: "2026-08-10", seconds: 3 * 3600 }, { date: "2026-10-20", seconds: 8 * 3600 }], 5.5 * 3600, "2026-10-20");
+    expect(early.months).toEqual([
+      { at: 0, label: "Aug" },
+      { at: 22, label: "Sep" },
+      { at: 52, label: "Oct" },
+    ]);
+    // A three-hour night lowers the floor to two.
+    expect(early.floor).toBe(2);
+    expect(chart.summary).toBe("4 nights of sleep from August 30 to October 2, 8 h 0 m on average.");
+    expect(nightChart([], 0, "").bars).toEqual([]);
   });
 
   it("names a visitor in words, not by its id", () => {

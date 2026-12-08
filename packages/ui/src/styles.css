@@ -14606,8 +14606,10 @@ button.coach-cite:focus-visible {
 .wr-hr { fill: none; stroke: var(--wr-accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .wr-hr-dot { fill: var(--wr-accent); }
 .wr-hr-end { fill: var(--wr-accent); stroke: var(--wr-bg); stroke-width: 2; }
-.wr-bed-dot { fill: var(--wr-ink); fill-opacity: 0.7; }
-.wr-usual { stroke: var(--wr-accent); stroke-width: 1.6; stroke-dasharray: 3 3; }
+.wr-night { fill: var(--wr-ink); fill-opacity: 0.7; }
+.wr-night-top { fill: var(--wr-accent); stroke: var(--wr-bg); stroke-width: 1; }
+.wr-avg { stroke: var(--wr-accent); stroke-width: 1.2; stroke-dasharray: 3 3; stroke-opacity: 0.85; }
+.wr-avg-label { fill: var(--wr-accent); font-size: 9px; font-weight: var(--weight-bold); } /* scale-exempt (graphic): viewBox units */
 
 /* Records and counters: type only. */
 .wr-records,

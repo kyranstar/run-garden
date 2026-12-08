@@ -121,7 +121,10 @@ export interface WrappedDto {
     avgSeconds: number;
     totalSeconds: number;
     longest: { date: LocalDate; seconds: number };
-    /** Lights out, minutes after midnight (after-midnight bedtimes run past 1440). */
+    /** Each night counted, by the day it ended, in date order. */
+    byNight: Array<{ date: LocalDate; seconds: number }>;
+    /** Lights out, minutes after midnight (after-midnight bedtimes run past 1440). Empty when the watch's sleep feed
+     * gives no start times (COROS's gives only lengths). */
     bedtimes: number[];
   } | null;
   garden: {

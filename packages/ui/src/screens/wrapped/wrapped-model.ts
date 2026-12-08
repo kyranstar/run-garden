@@ -73,7 +73,7 @@ export type WrappedSlide =
       top: Array<{ name: string; value: string; share: number }>;
     })
   | (Base & { kind: "moves"; big: string; line: string; words: Array<{ name: string; weight: number }> })
-  | (Base & { kind: "sleep"; big: string; line: string; foot: string | null; bedtimes: number[]; usual: number | null })
+  | (Base & { kind: "sleep"; big: string; line: string; foot: string | null; chart: NightChart })
   | (Base & {
       kind: "garden";
       big: string;
@@ -181,6 +181,57 @@ export function clockPersona(minutes: readonly number[]): { persona: string; lin
     if (early * 2 >= n) return { persona: "Early riser", line: `${fmtInt(early)} of your ${total} sessions started before 7 am.` };
   }
   return { persona: top.persona, line: `${fmtInt(n)} of your ${total} sessions started ${top.phrase}.` };
+}
+
+// ── Nights ────────────────────────────────────────────────────────────────
+
+export interface NightChart {
+  /** Days from the first night counted to the last, inclusive: a bar sits on its day, a gap is a night not counted. */
+  span: number;
+  /** The chart's top, whole hours: ten, or the next even hour above the longest night. */
+  top: number;
+  /** Its floor: four hours, or lower when a night was shorter. Nights are dots, read by position, so the floor need not be zero. */
+  floor: number;
+  avgHours: number;
+  bars: Array<{ at: number; hours: number; longest: boolean; label: string }>;
+  /** Where each month after the first night's begins (the first night's month at 0). */
+  months: Array<{ at: number; label: string }>;
+  /** One line for a screen reader. */
+  summary: string;
+}
+
+/** The year's nights as dots on their own days, the longest marked. */
+export function nightChart(byNight: ReadonlyArray<{ date: string; seconds: number }>, avgSeconds: number, longestDate: string): NightChart {
+  const first = byNight[0];
+  const last = byNight[byNight.length - 1];
+  if (!first || !last) return { span: 1, top: 10, floor: 4, avgHours: avgSeconds / 3600, bars: [], months: [], summary: "No nights counted." };
+  const origin = dayIndex(first.date);
+  const span = dayIndex(last.date) - origin + 1;
+  const most = Math.max(...byNight.map((n) => n.seconds)) / 3600;
+  const least = Math.min(...byNight.map((n) => n.seconds)) / 3600;
+  const year = Number(first.date.slice(0, 4));
+  const months: NightChart["months"] = [{ at: 0, label: MONTHS[Number(first.date.slice(5, 7)) - 1]!.slice(0, 3) }];
+  for (let m = Number(first.date.slice(5, 7)) + 1; m <= Number(last.date.slice(5, 7)); m += 1) {
+    months.push({ at: dayIndex(`${year}-${String(m).padStart(2, "0")}-01`) - origin, label: MONTHS[m - 1]!.slice(0, 3) });
+  }
+  // A first night late in its month leaves no room for that month's name before the next one's; a month only just begun
+  // at the end has no room for its own.
+  if (months.length > 1 && months[1]!.at < span * 0.075) months.shift();
+  if (months.length > 1 && months[months.length - 1]!.at > span * 0.925) months.pop();
+  return {
+    span,
+    top: Math.max(10, Math.ceil(most / 2) * 2),
+    floor: Math.min(4, Math.max(0, Math.floor((least - 0.5) / 2) * 2)),
+    avgHours: avgSeconds / 3600,
+    bars: byNight.map((n) => ({
+      at: dayIndex(n.date) - origin,
+      hours: n.seconds / 3600,
+      longest: n.date === longestDate,
+      label: `${fmtDate(n.date)}: ${fmtHoursMinutes(n.seconds)}`,
+    })),
+    months,
+    summary: `${count(byNight.length, "night", "nights")} of sleep from ${fmtDate(first.date)} to ${fmtDate(last.date)}, ${fmtHoursMinutes(avgSeconds)} on average.`,
+  };
 }
 
 // ── The herbarium ─────────────────────────────────────────────────────────
@@ -501,8 +552,7 @@ export function wrappedSlides(w: WrappedDto, opts: { units: Units; weightUnit: W
       big: fmtHoursMinutes(sl.avgSeconds),
       line: `of sleep a night, over ${count(sl.nights, "night", "nights")}.${usual !== null ? ` Lights out, usually around ${fmtClockMinute(usual)}.` : ""}`,
       foot: `Longest: ${fmtHoursMinutes(sl.longest.seconds)} on ${fmtDate(sl.longest.date)}.`,
-      bedtimes: sl.bedtimes,
-      usual,
+      chart: nightChart(sl.byNight, sl.avgSeconds, sl.longest.date),
     });
   }
 
