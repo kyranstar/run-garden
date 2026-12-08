@@ -8,6 +8,7 @@ import { wrappedWindowFor } from "@rg/domain";
 import {
   balancePersona,
   clockPersona,
+  creatureName,
   dayIndex,
   fmtClockMinute,
   HERBARIUM_MAX,
@@ -119,6 +120,13 @@ describe("wrappedSlides", () => {
     expect(s.big).toBe("6 new species");
     expect(s.line).toBe("Your garden went from 14 plants to 55.");
     expect(s.foot).toBe("Bees, butterflies and frogs arrived in the garden. First visit from a heron.");
+  });
+
+  it("names a visitor in words, not by its id", () => {
+    const input = syntheticYearInput();
+    const w = computeWrapped({ ...input, garden: { ...input.garden, visitors: [{ kind: "luna_moth", first: true }, { kind: "owl", first: true }] } });
+    expect(slideOf(wrappedSlides(w, KM), "garden")!.foot).toBe("Bees, butterflies and frogs arrived in the garden. First visits from a luna moth and an owl.");
+    expect(creatureName("luna_moth")).toBe("luna moth");
   });
 
   it("a garden begun this year has no 'from': it holds its plants now, or held them by the year's end", () => {

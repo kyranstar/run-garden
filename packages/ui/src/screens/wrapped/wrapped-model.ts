@@ -508,8 +508,8 @@ export function wrappedSlides(w: WrappedDto, opts: { units: Units; weightUnit: W
 
   const g = w.garden;
   if (g.unlocked.length > 0 || g.planted > 0) {
-    const arrivals = g.wildlife.map((x) => x.kind);
-    const firsts = g.visitors.filter((v) => v.first).map((v) => v.kind);
+    const arrivals = g.wildlife.map((x) => creatureName(x.kind));
+    const firsts = g.visitors.filter((v) => v.first).map((v) => creatureName(v.kind));
     const notes: string[] = [];
     if (arrivals.length > 0) notes.push(`${capitalize(listOf(arrivals))} arrived in the garden.`);
     if (firsts.length > 0) notes.push(`First ${firsts.length === 1 ? "visit" : "visits"} from ${articleList(firsts)}.`);
@@ -615,6 +615,11 @@ export function listOf(items: string[]): string {
 }
 
 /** "a heron and an owl". */
+/** A wildlife or visitor kind as words: `luna_moth` is a luna moth. */
+export function creatureName(kind: string): string {
+  return kind.replace(/_/g, " ");
+}
+
 function articleList(kinds: string[]): string {
   return listOf(kinds.map((k) => `${article(k)} ${k}`));
 }
