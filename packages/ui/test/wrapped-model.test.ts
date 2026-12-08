@@ -10,7 +10,9 @@ import {
   clockPersona,
   dayIndex,
   fmtClockMinute,
+  HERBARIUM_MAX,
   listOf,
+  pressedPlates,
   weighAgainst,
   withDistinctGrounds,
   wrappedSlides,
@@ -117,6 +119,28 @@ describe("wrappedSlides", () => {
     expect(s.big).toBe("6 new species");
     expect(s.line).toBe("Your garden went from 14 plants to 55.");
     expect(s.foot).toBe("Bees, butterflies and frogs arrived in the garden. First visit from a heron.");
+  });
+
+  it("a garden begun this year has no 'from': it holds its plants now, or held them by the year's end", () => {
+    const input = syntheticYearInput();
+    const begun = (today?: string) => {
+      const i = syntheticYearInput(today);
+      return computeWrapped({ ...i, garden: { ...input.garden, plantsAtStart: 0, plantsNow: 14 } });
+    };
+    expect(slideOf(wrappedSlides(begun(), KM), "garden")!.line).toBe("Your garden began this year, and holds 14 plants now.");
+    expect(slideOf(wrappedSlides(begun("2027-01-10"), KM), "garden")!.line).toBe("Your garden began this year, and held 14 plants by December 31.");
+  });
+
+  it("presses every species while they fit, else the rarest eight, in the order they arrived", () => {
+    const six = Array.from({ length: 6 }, (_, i) => ({ id: `s${i}`, rarity: "common" }));
+    expect(pressedPlates(six)).toEqual({ shown: six, more: 0 });
+    const rarities = ["common", "rare", "common", "uncommon", "common", "common", "rare", "uncommon", "common", "common", "uncommon", "common"];
+    const twelve = rarities.map((rarity, i) => ({ id: `s${i}`, rarity }));
+    const { shown, more } = pressedPlates(twelve);
+    expect(more).toBe(4);
+    // Two rare, three uncommon, then the three earliest common — kept in arrival order.
+    expect(shown.map((s) => s.id)).toEqual(["s0", "s1", "s2", "s3", "s4", "s6", "s7", "s10"]);
+    expect(HERBARIUM_MAX).toBe(8);
   });
 
   it("the heart slide counts the beats saved only when resting heart rate fell", () => {

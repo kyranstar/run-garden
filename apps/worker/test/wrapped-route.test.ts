@@ -199,12 +199,9 @@ describe("GET /api/wrapped", () => {
     await activity("2026-02-01T07:00");
     const ev = (kind: string, date: string, seq: number, o: Partial<typeof schema.gardenEvents.$inferInsert> = {}) =>
       db.insert(schema.gardenEvents).values({ id: newId(), userId, kind, date, seq, simulationVersion: 1, createdAt: T0, ...o });
-    await ev("plant_added", "2025-11-01", 1);
-    await ev("plant_added", "2025-11-02", 1);
-    await ev("plant_died", "2025-11-03", 1);
+    // The event log is no ledger of plants: a stray `plant_added` changes no count.
     await ev("plant_added", "2026-03-01", 1);
-    await ev("plant_added", "2026-03-02", 1);
-    await ev("plant_added", "2026-12-20", 1); // after today
+    await seedGarden();
     await ev("wildlife_arrived", "2026-03-03", 2, { wildlifeId: "bees" });
     await ev("wildlife_arrived", "2026-05-03", 2, { wildlifeId: "bees" });
     await ev("wildlife_arrived", "2025-05-03", 2, { wildlifeId: "frogs" });
@@ -233,6 +230,7 @@ describe("GET /api/wrapped", () => {
 
     const { body } = await get();
     expect(body.garden.unlocked.map((u) => u.speciesId)).toEqual(SPECIES_UNLOCKED_2026);
+    // Living at the start: the last checkpoint before 1 January (one living, one dead). Now: the live projection.
     expect(body.garden).toMatchObject({ planted: 2, plantsAtStart: 1, plantsNow: 3 });
     expect(body.garden.wildlife).toEqual([{ kind: "bees", date: "2026-03-03" }]);
     expect(body.garden.visitors).toEqual([
@@ -241,6 +239,15 @@ describe("GET /api/wrapped", () => {
     ]);
     expect(body.coach).toEqual({ yours: 3, coach: 1, busiest: { date: "2026-03-01", count: 2 } });
     expect(body.saves).toEqual({ moves: 1 });
+  });
+
+  it("counts a finished year's plants from its last checkpoint, not from the garden as it is now", async () => {
+    await activity("2025-06-01T07:00");
+    await seedGarden();
+    const { status, body } = await get("?year=2025");
+    expect(status).toBe(200);
+    // 2025 began before the garden did; it ended with the 29 December checkpoint (one living, one dead), both planted in 2025.
+    expect(body.garden).toMatchObject({ plantsAtStart: 0, plantsNow: 1, planted: 2 });
   });
 
   it("a year with nothing in it is empty, and says nothing it cannot back", async () => {
@@ -267,3 +274,28 @@ describe("GET /api/wrapped", () => {
 
 /** Only 2026's unlock, only this athlete's. */
 const SPECIES_UNLOCKED_2026 = ["maple"];
+
+/**
+ * A garden begun in November 2025: weekly checkpoints (the last of 2025 holds one living plant and one dead), and the live
+ * projection now holding three living plants (two planted in 2026) and the dead one. Someone else's garden beside it.
+ */
+async function seedGarden() {
+  const plant = (id: string, plantedAt: string, state = "thriving") => ({ id, speciesId: "birch", category: "tree", plantedAt, state });
+  const snap = (date: string, plants: ReturnType<typeof plant>[], who = userId) =>
+    db.insert(schema.gardenSnapshots).values({ id: `${who}:${date}`, userId: who, date, snapshot: { plants }, simulationVersion: 1, createdAt: T0 });
+  await snap("2025-11-03", [plant("a", "2025-11-01"), plant("b", "2025-11-02"), plant("x", "2025-11-02")]);
+  await snap("2025-12-29", [plant("a", "2025-11-01"), plant("b", "2025-11-02", "dead")]);
+  await snap("2026-12-07", [plant("a", "2025-11-01"), plant("b", "2025-11-02", "dead"), plant("c", "2026-03-01")]);
+  await snap("2025-12-29", [plant("z", "2025-01-01"), plant("y", "2025-01-01")], otherId);
+  const row = (id: string, plantedAt: string, state: string, who = userId) => ({
+    id: `${who}:${id}`, userId: who, speciesId: "birch", category: "tree", plantedAt, health: 1, hydration: 1, maturity: 1,
+    bloomProgress: 0, state, posX: 0, posY: 0, region: 0,
+  });
+  await db.insert(schema.gardenPlants).values([
+    row("a", "2025-11-01", "thriving"),
+    row("b", "2025-11-02", "dead"),
+    row("c", "2026-03-01", "thirsty"),
+    row("d", "2026-03-02", "thriving"),
+    row("z", "2026-01-05", "thriving", otherId),
+  ]);
+}

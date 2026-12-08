@@ -14512,7 +14512,6 @@ button.coach-cite:focus-visible {
   align-items: center;
   justify-content: center;
 }
-.wr-viz-top { align-items: flex-start; }
 .wr-viz-short { flex: 0 1 auto; min-height: 0; }
 .wr-viz-stack { flex-direction: column; align-items: stretch; gap: var(--space-8); }
 .wr-viz-stack > * { width: 100%; }
@@ -14674,6 +14673,8 @@ button.coach-cite:focus-visible {
 }
 .wr-specimens-1 { grid-template-columns: minmax(0, 200px); justify-content: center; }
 .wr-specimens-2 { grid-template-columns: repeat(2, minmax(0, 160px)); justify-content: center; }
+.wr-specimens-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
+.wr-specimens-4 .wr-specimen-name { font-size: var(--text-xs); }
 .wr-specimen { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-1); }
 .wr-specimen-plate {
   position: relative;

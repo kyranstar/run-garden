@@ -347,7 +347,7 @@ function SlideBody({ slide, onAgain, onHome }: { slide: WrappedSlide; onAgain: (
       return (
         <>
           <Head big={slide.big} line={slide.line} />
-          <div className={`wr-viz${slide.species.length > 6 ? " wr-viz-top" : ""}`}>{slide.species.length > 0 ? <Herbarium species={slide.species} /> : <Sprout />}</div>
+          <div className="wr-viz">{slide.species.length > 0 ? <Herbarium species={slide.species} /> : <Sprout />}</div>
           <Foot text={slide.foot} />
         </>
       );

@@ -7,7 +7,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { WrappedKind } from "@rg/domain";
 import { SpeciesSpriteCard } from "../codex.js";
-import { fmtClockMinute, fmtInt, KIND_LABEL, type LegendItem, type ThingIcon } from "./wrapped-model.js";
+import { fmtClockMinute, fmtInt, KIND_LABEL, pressedPlates, type LegendItem, type ThingIcon } from "./wrapped-model.js";
 
 const KIND_VAR: Record<WrappedKind, string> = {
   run: "var(--wr-run)",
@@ -634,13 +634,13 @@ export function BedtimeStrip({ bedtimes, usual }: { bedtimes: number[]; usual: n
 
 // ── The herbarium ─────────────────────────────────────────────────────────
 
-const HERBARIUM_MAX = 9;
-
 export function Herbarium({ species }: { species: Array<{ id: string; name: string; when: string; rarity: string }> }) {
-  const shown = species.slice(0, HERBARIUM_MAX);
+  const { shown, more } = pressedPlates(species);
+  // Up to six sit three to a row; seven or eight sit four to a row, so two rows always leave the card room.
+  const cols = shown.length > 6 ? 4 : Math.min(3, shown.length);
   return (
     <div className="wr-herbarium">
-      <ul className={`wr-specimens wr-specimens-${Math.min(3, shown.length)}`}>
+      <ul className={`wr-specimens wr-specimens-${cols}`}>
         {shown.map((s, i) => (
           <li key={s.id} className="wr-specimen wr-draw wr-pop" style={delay(0.08 * i)}>
             <div className={`wr-specimen-plate${s.rarity !== "common" ? ` wr-rarity-${s.rarity}` : ""}`}>
@@ -651,7 +651,7 @@ export function Herbarium({ species }: { species: Array<{ id: string; name: stri
           </li>
         ))}
       </ul>
-      {species.length > shown.length ? <p className="wr-soft wr-more">And {species.length - shown.length} more.</p> : null}
+      {more > 0 ? <p className="wr-soft wr-more">And {more} more.</p> : null}
     </div>
   );
 }

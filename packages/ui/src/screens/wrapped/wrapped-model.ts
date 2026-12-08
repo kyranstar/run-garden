@@ -183,6 +183,28 @@ export function clockPersona(minutes: readonly number[]): { persona: string; lin
   return { persona: top.persona, line: `${fmtInt(n)} of your ${total} sessions started ${top.phrase}.` };
 }
 
+// ── The herbarium ─────────────────────────────────────────────────────────
+
+/** Plates a card holds: two rows of four, or one or two rows of three up to six. */
+export const HERBARIUM_MAX = 8;
+const RARITY_RANK: Record<string, number> = { rare: 0, uncommon: 1, common: 2 };
+
+/**
+ * Which of the year's species get a plate: all of them while they fit, else the rarest (earliest first among equals),
+ * shown in the order they arrived. `more` counts the rest.
+ */
+export function pressedPlates<T extends { rarity: string }>(species: readonly T[]): { shown: T[]; more: number } {
+  if (species.length <= HERBARIUM_MAX) return { shown: [...species], more: 0 };
+  const keep = new Set(
+    species
+      .map((s, i) => ({ i, rank: RARITY_RANK[s.rarity] ?? 3 }))
+      .sort((a, b) => a.rank - b.rank || a.i - b.i)
+      .slice(0, HERBARIUM_MAX)
+      .map((x) => x.i),
+  );
+  return { shown: species.filter((_, i) => keep.has(i)), more: species.length - HERBARIUM_MAX };
+}
+
 // ── The balance ───────────────────────────────────────────────────────────
 
 /** The year's training mix as a plant of the garden. */
@@ -497,9 +519,14 @@ export function wrappedSlides(w: WrappedDto, opts: { units: Units; weightUnit: W
       ground: "moss",
       big: g.unlocked.length > 0 ? `${count(g.unlocked.length, "new species", "new species")}` : `${count(g.planted, "plant", "plants")}`,
       line:
-        g.plantsNow > g.plantsAtStart
-          ? `Your garden went from ${count(g.plantsAtStart, "plant", "plants")} to ${fmtInt(g.plantsNow)}.`
-          : `${count(g.planted, "plant", "plants")} planted this year.`,
+        g.plantsAtStart === 0 && g.plantsNow > 0
+          ? // A garden begun this year has no "from".
+            `Your garden began this year, and ${w.partial ? "holds" : "held"} ${count(g.plantsNow, "plant", "plants")} ${w.partial ? "now" : "by December 31"}.`
+          : g.plantsNow > g.plantsAtStart
+            ? `Your garden went from ${count(g.plantsAtStart, "plant", "plants")} to ${fmtInt(g.plantsNow)}.`
+            : g.planted > 0
+              ? `${count(g.planted, "plant", "plants")} planted this year.`
+              : "New to your codex this year.",
       foot: notes.length > 0 ? notes.join(" ") : null,
       species: g.unlocked.map((u) => ({ id: u.speciesId, name: u.name, when: MONTHS[Number(u.date.slice(5, 7)) - 1]!, rarity: u.rarity })),
     });

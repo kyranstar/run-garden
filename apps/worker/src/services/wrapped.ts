@@ -8,7 +8,8 @@
  *  - resting heart rate and VO2max by day, and the nights of sleep;
  *  - the app's performed sessions, one physical session once (`sessionPerActivity`), and their done sets summed per
  *    move by SQLite;
- *  - the garden: species unlocked, plants added and lost, wildlife arrived, rare visitors seen;
+ *  - the garden: species unlocked; living plants when the year began and when it ended (or now), counted inside the
+ *    garden's own snapshots by SQLite, since the event log is no ledger of plants; wildlife arrived; rare visitors seen;
  *  - how many messages went each way with the coach, and the saved posts that became moves.
  *
  * WRAPPED_STATEMENTS statements, whatever the year held (the session's own statement aside).
@@ -19,6 +20,8 @@ import {
   coachMessages,
   dailyHealth,
   gardenEvents,
+  gardenPlants,
+  gardenSnapshots,
   gardenUnlocks,
   gardenVisitors,
   performedSessions,
@@ -124,15 +127,7 @@ export async function readWrapped(db: Db, userId: string, tz: string, w: Wrapped
       .select({ speciesId: gardenUnlocks.speciesId, date: gardenUnlocks.unlockedOn })
       .from(gardenUnlocks)
       .where(and(eq(gardenUnlocks.userId, userId), between(gardenUnlocks.unlockedOn, w.from, w.to))),
-    db
-      .select({
-        addedBefore: sql<number>`coalesce(sum(case when ${gardenEvents.kind} = 'plant_added' and ${gardenEvents.date} < ${w.from} then 1 else 0 end), 0)`,
-        diedBefore: sql<number>`coalesce(sum(case when ${gardenEvents.kind} = 'plant_died' and ${gardenEvents.date} < ${w.from} then 1 else 0 end), 0)`,
-        added: sql<number>`coalesce(sum(case when ${gardenEvents.kind} = 'plant_added' and ${gardenEvents.date} >= ${w.from} then 1 else 0 end), 0)`,
-        died: sql<number>`coalesce(sum(case when ${gardenEvents.kind} = 'plant_died' and ${gardenEvents.date} >= ${w.from} then 1 else 0 end), 0)`,
-      })
-      .from(gardenEvents)
-      .where(and(eq(gardenEvents.userId, userId), inArray(gardenEvents.kind, ["plant_added", "plant_died"]), lte(gardenEvents.date, w.to))),
+    db.all(plantCountsSql(userId, w)) as Promise<Array<{ atStart: number | null; atEnd: number | null; planted: number | null }>>,
     db
       .select({ kind: gardenEvents.wildlifeId, date: sql<string>`min(${gardenEvents.date})` })
       .from(gardenEvents)
@@ -249,8 +244,7 @@ export async function readWrapped(db: Db, userId: string, tz: string, w: Wrapped
   const coachBy = new Map(coach.map((c) => [c.role, Number(c.n)]));
   const yours = coachBy.get("user") ?? 0;
   const theirs = coachBy.get("coach") ?? 0;
-  const counts = plantCounts[0] ?? { addedBefore: 0, diedBefore: 0, added: 0, died: 0 };
-  const plantsAtStart = Math.max(0, Number(counts.addedBefore) - Number(counts.diedBefore));
+  const counts = plantCounts[0];
   const savedMoves = Number(saves[0]?.n ?? 0);
 
   return computeWrapped({
@@ -270,9 +264,9 @@ export async function readWrapped(db: Db, userId: string, tz: string, w: Wrapped
           return sp ? [{ speciesId: u.speciesId, name: sp.name, rarity: sp.rarity, category: sp.category, date: u.date }] : [];
         })
         .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.speciesId < b.speciesId ? -1 : 1)),
-      planted: Number(counts.added),
-      plantsAtStart,
-      plantsNow: Math.max(0, plantsAtStart + Number(counts.added) - Number(counts.died)),
+      planted: Number(counts?.planted ?? 0),
+      plantsAtStart: Number(counts?.atStart ?? 0),
+      plantsNow: Number(counts?.atEnd ?? 0),
       wildlife: wildlife
         .flatMap((x) => (x.kind ? [{ kind: x.kind, date: x.date }] : []))
         .sort((a, b) => (a.date < b.date ? -1 : 1)),
@@ -282,4 +276,31 @@ export async function readWrapped(db: Db, userId: string, tz: string, w: Wrapped
     saves: savedMoves > 0 ? { moves: savedMoves } : null,
     races,
   });
+}
+
+/**
+ * Living plants when the year began and when it ended, and how many were planted in it, as one statement. The garden's
+ * event log is not a ledger of plants (a resim or a seed adds plants with no `plant_added`), so the counts come from the
+ * garden's own state: the weekly checkpoint before 1 January for the start; for the end, the live projection
+ * (`garden_plants`) while the year is running, else the last checkpoint inside it. A dead plant stays in a snapshot as
+ * habitat (state `dead`), so it is counted as planted but not as living.
+ */
+function plantCountsSql(userId: string, w: WrappedWindow) {
+  const livingIn = (cmp: "<" | "<=", date: LocalDate) => sql`(
+    SELECT count(*) FROM ${gardenSnapshots} s, json_each(s.snapshot, '$.plants') p
+    WHERE s.id = (SELECT id FROM ${gardenSnapshots} WHERE ${gardenSnapshots.userId} = ${userId} AND ${gardenSnapshots.date} ${sql.raw(cmp)} ${date}
+                  ORDER BY ${gardenSnapshots.date} DESC LIMIT 1)
+      AND coalesce(json_extract(p.value, '$.state'), '') <> 'dead')`;
+  const plantedIn = sql`(
+    SELECT count(*) FROM ${gardenSnapshots} s, json_each(s.snapshot, '$.plants') p
+    WHERE s.id = (SELECT id FROM ${gardenSnapshots} WHERE ${gardenSnapshots.userId} = ${userId} AND ${gardenSnapshots.date} <= ${w.to}
+                  ORDER BY ${gardenSnapshots.date} DESC LIMIT 1)
+      AND json_extract(p.value, '$.plantedAt') >= ${w.from})`;
+  const atEnd = w.partial
+    ? sql`(SELECT count(*) FROM ${gardenPlants} WHERE ${gardenPlants.userId} = ${userId} AND ${gardenPlants.state} <> 'dead')`
+    : livingIn("<=", w.to);
+  const planted = w.partial
+    ? sql`(SELECT count(*) FROM ${gardenPlants} WHERE ${gardenPlants.userId} = ${userId} AND ${gardenPlants.plantedAt} >= ${w.from})`
+    : plantedIn;
+  return sql`SELECT ${livingIn("<", w.from)} AS atStart, ${atEnd} AS atEnd, ${planted} AS planted`;
 }
