@@ -46,6 +46,7 @@ import { templateRoutes } from "./routes/templates.js";
 import { musicRoutes } from "./routes/music.js";
 import { todayBodyRoutes } from "./routes/today-body.js";
 import { growthRoutes } from "./routes/growth.js";
+import { wrappedRoutes } from "./routes/wrapped.js";
 import { nativeRoutes } from "./routes/native.js";
 import { nativeLibraryRoutes } from "./routes/native-library.js";
 import { nativeTakeBackRoutes } from "./routes/native-take-back.js";
@@ -147,6 +148,7 @@ app.route("/api/objectives/board", objectiveBoardRoutes);
 app.route("/api/objectives", objectiveRoutes);
 // Growth's body map (the new shape §7).
 app.route("/api/growth", growthRoutes);
+app.route("/api/wrapped", wrappedRoutes);
 app.route("/api/import", importRoutes);
 app.route("/api/library", libraryRoutes);
 app.route("/api/workouts", workoutRoutes);

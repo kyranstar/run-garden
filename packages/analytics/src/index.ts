@@ -18,3 +18,4 @@ export * from "./lowIntensityShare.js";
 export * from "./discipline.js";
 export * from "./strength.js";
 export * from "./condition.js";
+export * from "./wrapped.js";

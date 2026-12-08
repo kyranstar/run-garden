@@ -38,6 +38,7 @@ export * from "./workout-doc.js";
 export * from "./profile.js";
 export * from "./objective-board.js";
 export * from "./growth.js";
+export * from "./wrapped.js";
 export * from "./training-lines.js";
 export * from "./revisability.js";
 export * from "./plan-prompts.js";
