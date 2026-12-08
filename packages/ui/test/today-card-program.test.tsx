@@ -79,7 +79,13 @@ const garden = {
 let root: Root | null = null;
 let host: HTMLDivElement | null = null;
 
-beforeEach(() => {
+beforeEach(async () => {
+  // The page's offline database is opened once and shared across this file's cases (it outlives a stubbed indexedDB):
+  // each case starts with no save waiting. A save left by an earlier case makes the session pending — Done, no Start,
+  // nothing about the watch — as soon as Today reads the outbox, which a slow runner does before the card's actions
+  // (CI, 2026-12-08: the "On your watch" cases).
+  const db = await offlineDb().catch(() => null);
+  if (db) for (const e of await outboxEntries(db)) await discardEntry(db, e.key);
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(`${TODAY}T08:00:00`));
   features.player = true;
@@ -243,11 +249,7 @@ describe("a sent session on Today (Phase 3 Task 8; approved mocks §2 'Today · 
 });
 
 describe("Log your session (Phase 3 Task 10; approved mocks §3)", () => {
-  // The page's offline database is opened once and shared across this file's cases: each starts with no save waiting.
-  beforeEach(async () => {
-    const db = await offlineDb().catch(() => null);
-    if (db) for (const e of await outboxEntries(db)) await discardEntry(db, e.key);
-  });
+  // Each case starts with no save waiting (the file's beforeEach).
   const done = slot({ completionState: "completed" });
   const offer = (over: Record<string, unknown> = {}) => ({ workoutId: SLOT, title: "Program one", date: TODAY, seconds: 1920, category: "strength", ...over });
   const button = (root: ParentNode, name: string) => [...root.querySelectorAll("button, a")].find((b) => b.textContent?.trim() === name);
