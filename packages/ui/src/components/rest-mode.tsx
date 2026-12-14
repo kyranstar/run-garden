@@ -1,11 +1,12 @@
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@rg/api-client";
+import type { GardenRestModeDto } from "@rg/domain";
 import { Banner, formatDayShort } from "../components.js";
 
 /** The garden payload's rest mode (`GET /api/garden` → `restMode`); off when an old cached payload lacks it. */
-export function restModeOf(data: Record<string, unknown> | undefined): { active: boolean; until: string | null } {
-  return (data?.restMode as { active: boolean; until: string | null } | undefined) ?? { active: false, until: null };
+export function restModeOf(data: { restMode?: GardenRestModeDto } | undefined): GardenRestModeDto {
+  return data?.restMode ?? { active: false, until: null };
 }
 
 /**
