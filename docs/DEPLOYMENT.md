@@ -8,7 +8,7 @@ Mac. Budget expectations: [COSTS.md](COSTS.md).
 
 - A **Cloudflare account** (free plan works; Workers paid plan `$5/mo`
   recommended for headroom — see [COSTS.md](COSTS.md))
-- **Node 20+** and **pnpm** (`corepack enable`; version pinned in
+- **Node 22** (`.nvmrc`) and **pnpm** (`corepack enable`; version pinned in
   `package.json` `packageManager`)
 - **Rust toolchain + Bun** — only for building the desktop app
   ([DESKTOP_APP.md](DESKTOP_APP.md))

@@ -15,9 +15,14 @@ name: Deploy
 # apps/worker/wrangler.toml must contain a real database_id
 # (from `wrangler d1 create run-garden-db`) before this workflow can succeed.
 
+# A push to main deploys only once CI has passed on that commit — typecheck, the full suite, the migration checks AND
+# the Playwright smoke run (card 8 of the 2026-12-14 review: deploy used to re-run its own checks on push and never
+# waited for the e2e job). A manual run (workflow_dispatch) still gates itself on typecheck and the full suite below.
 on:
   workflow_dispatch:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
 
 concurrency:
@@ -28,30 +33,39 @@ jobs:
   deploy:
     name: Migrate D1 + deploy worker
     runs-on: ubuntu-latest
+    # From CI: only a green run of a push to main (not a PR's or a manual run's).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     # wrangler otherwise appends all it prints to a debug log on disk
     # (docs/STAGING.md, "Production-data rules").
     env:
       WRANGLER_WRITE_LOGS: "false"
     steps:
+      # The commit CI passed, not whatever main points to by now.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - uses: pnpm/action-setup@v4
 
       # Node 22: wrangler v4 (>= 4.107) requires Node 22+ at runtime.
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Same gate as CI (see ci.yml): typecheck and the full test suite must
-      # be green before anything touches prod (D1 migrate, worker deploy).
+      # A manual run has no CI run behind it: the same gate as CI (see ci.yml) runs here, so typecheck and the full
+      # suite are green before anything touches prod. A run from CI has passed both on this very commit already.
       - name: Typecheck all packages
+        if: github.event_name == 'workflow_dispatch'
         run: pnpm -r typecheck
 
       - name: Unit + integration tests (vitest)
+        if: github.event_name == 'workflow_dispatch'
         run: pnpm test
 
       # The worker serves apps/web/dist via the [assets] binding, so the web

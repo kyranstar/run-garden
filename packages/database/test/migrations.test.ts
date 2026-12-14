@@ -96,3 +96,35 @@ describe("Phase 1 migrations (0024–0028) are expand-only", () => {
     }
   });
 });
+
+/**
+ * Expand, then contract (card 8 of the Run Garden review, 2026-12-14). Migrations run BEFORE the new Worker deploys
+ * (deploy.yml), so for a while — and for good, if the deploy fails — the OLD code runs on the NEW schema. A migration
+ * that drops or renames a table or column breaks that old code. So from 0042 on, a migration only adds (expand); a
+ * drop or rename ships later, in a file of its own whose first line is `-- contract: <why it is safe now>`, once no
+ * deployed code reads what it removes. 0000–0041 predate the rule (0007 and 0014 drop) and are history.
+ */
+describe("migrations from 0042 on expand; a drop or rename is a marked contract step", () => {
+  const FIRST_RULED = 42;
+  const ruled = files.filter((f) => Number(f.slice(0, 4)) >= FIRST_RULED);
+  const code = (f: string): string =>
+    readFileSync(join(dir, f), "utf8")
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("--"))
+      .join("\n");
+
+  it("no unmarked migration drops or renames", () => {
+    for (const f of ruled) {
+      const text = readFileSync(join(dir, f), "utf8");
+      if (/^-- contract: \S/.test(text)) continue;
+      expect(code(f), `${f} drops or renames: mark it "-- contract: <why>" on its first line and ship it after the code`).not.toMatch(
+        /\b(DROP\s+(TABLE|COLUMN|VIEW)|RENAME\s+(TO|COLUMN))\b/i,
+      );
+    }
+  });
+
+  it("the rule's own check catches a drop (the pattern is not dead)", () => {
+    expect("ALTER TABLE `x` DROP COLUMN `y`").toMatch(/\b(DROP\s+(TABLE|COLUMN|VIEW)|RENAME\s+(TO|COLUMN))\b/i);
+    expect("ALTER TABLE `x` RENAME TO `z`").toMatch(/\b(DROP\s+(TABLE|COLUMN|VIEW)|RENAME\s+(TO|COLUMN))\b/i);
+  });
+});

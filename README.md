@@ -78,7 +78,7 @@ curl -X POST http://localhost:8787/api/dev/fixture-login -c cookies.txt
 curl -X POST http://localhost:8787/api/dev/seed -b cookies.txt
 ```
 
-> **Node versions:** tests need Node 21 (better-sqlite3 native ABI); wrangler and the builds need Node 22. `nvm use 21` for `pnpm test`, `nvm use 22` for everything else.
+> **Node version:** Node 22 for everything: tests, builds and wrangler (`.nvmrc`; `nvm use`). CI and deploy read the same file.
 
 Other root scripts: `pnpm typecheck`, `pnpm test`, `pnpm build:web`, `pnpm coros:census`, `pnpm db:generate`.
 
