@@ -45,6 +45,7 @@ import {
   recoveryScoreFrom,
   simulateDay,
   SIMULATION_VERSION,
+  hourWindow,
   SPECIES_BY_ID,
   speciesCodex,
   WILDLIFE_HINTS,
@@ -285,7 +286,7 @@ export const MISS_ONCE_FROM = "2026-11-11";
  * day on or after MISS_ONCE_FROM, counting a debit on any recorded day before it. A day before the gate: its misses as they
  * are, as before this change.
  */
-async function notDebitedBefore(db: Db, userId: string, date: string, due: Array<{ workoutId: string }>): Promise<Array<{ workoutId: string }>> {
+async function notDebitedBefore<M extends { workoutId: string }>(db: Db, userId: string, date: string, due: M[]): Promise<M[]> {
   // The gate itself: a day before it is built as it always was (stored history replays as it did).
   if (due.length === 0 || date < MISS_ONCE_FROM) return due;
   const debited = new Set<string>();
@@ -352,14 +353,7 @@ export async function buildDayInput(
         // so reading effectiveTime made eveningRunCount (Moonflower, the
         // fireflies) unreachable no matter how many real evening runs
         // landed. The planned slot answers only when no activity matched.
-        window:
-          startHourLocal !== undefined
-            ? startHourLocal >= 17
-              ? "evening"
-              : "morning"
-            : w.effectiveTime < "12:00"
-              ? "morning"
-              : "evening",
+        window: hourWindow(startHourLocal ?? Number(w.effectiveTime.slice(0, 2))),
         distanceMeters: activity?.distanceMeters ?? undefined,
         startHourLocal,
       });
@@ -410,7 +404,7 @@ export async function buildDayInput(
       // instead of reading every unplanned entry as an "easy run".
       category: a.sport === "strength" ? "strength" : a.sport === "yoga" ? "yoga" : "easy",
       discipline: a.sport as Discipline,
-      window: (a.startTimeLocal ?? a.startTime).slice(11, 16) < "12:00" ? "morning" : "evening",
+      window: hourWindow(Number((a.startTimeLocal ?? a.startTime).slice(11, 13))),
       unplanned: true,
       distanceMeters: a.distanceMeters ?? undefined,
       startHourLocal: Number((a.startTimeLocal ?? a.startTime).slice(11, 13)),
@@ -462,7 +456,7 @@ export async function buildDayInput(
   // by hand loses that day to the match, which overwrites it; the debit itself is never lost. One read, the join
   // stopping at no row for every account without such a completion.
   const lapsed = await db
-    .select({ id: plannedWorkouts.id })
+    .select({ id: plannedWorkouts.id, category: plannedWorkouts.category, sport: plannedWorkouts.sport })
     .from(plannedWorkouts)
     .innerJoin(
       workoutCompletionMatches,
@@ -481,8 +475,12 @@ export async function buildDayInput(
       ),
     );
   const due = [
-    ...resolvedHere.filter((w) => w.sanctionedBy !== "coach").map((w) => ({ workoutId: w.id })),
-    ...lapsed.map((w) => ({ workoutId: w.id })),
+    // Card 3 (SIMULATION_VERSION 8): each miss says whose it is, so the engine's discipline table decides what it costs
+    // (only a missed run costs water; a missed lift or yoga session slows its own clock, nothing more).
+    ...resolvedHere
+      .filter((w) => w.sanctionedBy !== "coach")
+      .map((w) => ({ workoutId: w.id, discipline: disciplineOf(w.category, w.sport) })),
+    ...lapsed.map((w) => ({ workoutId: w.id, discipline: disciplineOf(w.category, w.sport) })),
   ];
   // A MISS DEBITS ONCE, WHATEVER ITS DATE (from MISS_ONCE_FROM on). A missed or skipped session moved after its debit landed
   // lands again on its new day by the rule above (max of its day and its resolution's), and was debited twice. One already

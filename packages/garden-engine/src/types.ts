@@ -9,7 +9,7 @@ import type {
 } from "@rg/domain";
 
 /** 7: every real run brings the rain and resets the run clock, on the plan or not (2026-11-17). */
-export const SIMULATION_VERSION = 7;
+export const SIMULATION_VERSION = 8;
 
 /** The three disciplines the garden listens to; each drives its own axis. */
 export type Discipline = "run" | "strength" | "yoga";
@@ -197,7 +197,11 @@ export interface GardenDayInput {
   /** A planned rest day that was correctly observed. */
   restObserved: boolean;
   /** Runs explicitly skipped or aged out, resolved on this date. */
-  missedRuns: Array<{ workoutId: string }>;
+  missedRuns: Array<{
+    workoutId: string;
+    /** The missed session's discipline (v8). Only a missed run costs water; absent reads as a run, as before v8. */
+    discipline?: "run" | "strength" | "yoga";
+  }>;
   restModeActive: boolean;
   /** True when no plan covers this day (plan gap → no penalties). */
   planGap: boolean;

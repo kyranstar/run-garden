@@ -355,15 +355,15 @@ export function BalanceStrip({
 /** What each axis feeds in the ecosystem — the tri-discipline story, spelled out. */
 const AXIS_ECO: Record<DisciplineKey, { feeds: string; damageNow: string }> = {
   run: {
-    feeds: "Runs are the rain — hydration, growth, and every new planting.",
+    feeds: "Runs are the rain — hydration, growth, and most new plantings.",
     damageNow: "The garden is drying now — one run brings the rain back.",
   },
   strength: {
-    feeds: "Lifting feeds the soil — saplings grow faster and the meadow thickens.",
+    feeds: "Lifting builds the garden's structure — each session grows a tree or shrub, and every third plants one lifting unlocked.",
     damageNow: "The soil is thinning now — one session feeds it.",
   },
   yoga: {
-    feeds: "Yoga & mobility tend the meadow's life — variety, blooms, and the butterflies they bring.",
+    feeds: "Yoga & mobility tend the meadow's life — each session opens a bloom, and every third plants a flower yoga unlocked.",
     damageNow: "The meadow is quieting now — one session wakes it.",
   },
 };
@@ -400,7 +400,7 @@ export function BalanceDetail({
   let countdown: ReactNode;
   if (days === null) {
     countdown = (
-      <>No {label.toLowerCase()} sessions yet — the garden only counts what you start.</>
+      <>No {label.toLowerCase()} sessions yet. This part of the garden starts with your first one, and nothing fades before then.</>
     );
   } else {
     const toDamage = t.damageStartDay - days;

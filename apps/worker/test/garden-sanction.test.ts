@@ -122,7 +122,7 @@ describe("resolution landing dates (audit#2 #9)", () => {
     // The resolution day carries it (the old same-day intersection satisfied
     // neither day, so the skip vanished from the garden entirely).
     const onResolutionDay = await buildDayInput(db, userId, today, prefs);
-    expect(onResolutionDay.missedRuns).toEqual([{ workoutId: "w-late" }]);
+    expect(onResolutionDay.missedRuns).toEqual([{ workoutId: "w-late", discipline: "run" }]);
   });
 
   it("an advance sanction (resolved BEFORE its day) earns its mercy on the workout day", async () => {

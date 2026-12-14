@@ -6,6 +6,7 @@ import { choosePosition, chooseDeadWoodHost, chooseHostTree } from "./layout.js"
 import { pick, roll } from "./prng.js";
 import { SPECIES, speciesOrThrow, type Species } from "./species.js";
 import { gateSatisfied, matureTreeCount as codexMatureTreeCount } from "./unlocks.js";
+import { DISCIPLINES, NEGLECT, type DisciplineRule } from "./disciplines.js";
 import {
   DEFAULT_GARDEN_CONFIG,
   SIMULATION_VERSION,
@@ -306,9 +307,11 @@ export function simulateDay(
   }
   const shieldedToday = adventureFrozen || dewToday;
 
-  // 1. Missed runs resolved today (explicit skips / aged-out) — dryness debt only.
+  // 1. Missed runs resolved today (explicit skips / aged-out) — dryness debt only. Only a missed RUN: a missed lift
+  //    or yoga session costs no water (v8, the discipline table); its own clock already says it was missed.
   if (!state.restMode && !shieldedToday) {
     for (const missed of input.missedRuns) {
+      if (!DISCIPLINES[missed.discipline ?? "run"].missCostsWater) continue;
       state.moisture = Math.max(0.05, state.moisture - 0.06);
       for (const p of livingPlants(snapshot.plants)) {
         p.hydration = Math.max(0, p.hydration - 0.1);
@@ -324,15 +327,20 @@ export function simulateDay(
 
   // 3. Strength and yoga axis effects — every session counts, planned or not
   //    (unlike the planting rewards, which stay planned-run only).
-  for (const _session of strengthSessions) {
+  //    v8: each also leaves something you can SEE that day, in its own layer (the discipline table).
+  for (const session of strengthSessions) {
     state.strengthSessionCount += 1;
     state.soilHealth = Math.min(1, state.soilHealth + 0.05);
     state.moisture = Math.min(1, state.moisture + 0.08);
+    growStructure(snapshot, emit, session);
+    plantForDiscipline(snapshot, "strength", state.strengthSessionCount, session, input.date, emit);
   }
-  for (const _session of yogaSessions) {
+  for (const session of yogaSessions) {
     state.yogaSessionCount += 1;
     tendLifeAxis(state, 0.04, 0.03);
     state.moisture = Math.min(1, state.moisture + 0.08);
+    openABloom(snapshot, emit, session);
+    plantForDiscipline(snapshot, "yoga", state.yogaSessionCount, session, input.date, emit);
   }
 
   // 3b. Adventures tend the garden: life bonus (shared reservoirs), a light
@@ -378,19 +386,22 @@ export function simulateDay(
     if (state.daysSinceStrength >= 3) emit({ kind: "soil_tended" });
     state.daysSinceStrength = 0;
     state.hasStrength = true;
-  } else if (!state.restMode && !shieldedToday && !dayOpen) state.daysSinceStrength += 1;
+  } else if (!state.restMode && !shieldedToday && !dayOpen && clockRuns("strength", state.hasStrength)) state.daysSinceStrength += 1;
   if (yogaSessions.length > 0) {
     if (state.daysSinceYoga >= 3) emit({ kind: "life_tended" });
     state.daysSinceYoga = 0;
     state.hasYoga = true;
-  } else if (!state.restMode && !shieldedToday && !dayOpen) state.daysSinceYoga += 1;
+  } else if (!state.restMode && !shieldedToday && !dayOpen && clockRuns("yoga", state.hasYoga)) state.daysSinceYoga += 1;
 
   // 6. Neglect: each axis wilts on its own clock, gently and with a floor.
   if (!state.restMode && !input.planGap && !shieldedToday && !dayOpen) {
-    if (state.daysSinceStrength > 7) {
-      state.soilHealth = Math.max(0.2, state.soilHealth - 0.02);
+    // v8: only a discipline once taken up can be neglected (its clock starts at the first session).
+    if (clockRuns("strength", state.hasStrength) && state.daysSinceStrength > DISCIPLINES.strength.damageStartDay) {
+      state.soilHealth = Math.max(NEGLECT.strength.floor, state.soilHealth - NEGLECT.strength.perDay);
     }
-    if (state.daysSinceYoga > 7) fadeLifeAxis(state, 0.015);
+    if (clockRuns("yoga", state.hasYoga) && state.daysSinceYoga > DISCIPLINES.yoga.damageStartDay) {
+      fadeLifeAxis(state, NEGLECT.yoga.perDay);
+    }
   }
 
   // 7. Which disciplines this Mon–Sun week has seen.
@@ -510,6 +521,60 @@ function fadeLifeAxis(state: EngineGardenState, amount: number): void {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Run effects
+
+/** Whether a discipline's clock runs yet: from genesis, or only once its first session has happened. */
+function clockRuns(discipline: "strength" | "yoga", taken: boolean | undefined): boolean {
+  const rule: DisciplineRule = DISCIPLINES[discipline];
+  return rule.clockStarts === "genesis" || taken === true;
+}
+
+/** A lift's visible effect (v8): the least-grown living tree or shrub grows by a run's worth that day. */
+function growStructure(
+  snapshot: GardenSnapshot,
+  emit: (e: Omit<GardenEvent, "id" | "date" | "seq" | "simulationVersion">) => void,
+  session: CompletedRunInput,
+): void {
+  const target = livingPlants(snapshot.plants)
+    .filter((p) => (p.category === "tree" || p.category === "shrub") && p.maturity < 1)
+    .sort((a, b) => a.maturity - b.maturity || a.id.localeCompare(b.id))[0];
+  if (!target) return;
+  const species = speciesOrThrow(target.speciesId);
+  target.maturity = Math.min(1, target.maturity + 2 / species.growthDays);
+  if (target.state === "seed" || target.state === "growing") {
+    target.state = target.maturity >= 0.7 ? "mature" : target.maturity > 0.05 ? "growing" : "seed";
+  }
+  emit({ kind: "plant_state_changed", plantId: target.id, speciesId: target.speciesId, workoutId: session.workoutId, detail: "grew" });
+}
+
+/** A yoga session's visible effect (v8): the grown flowering plant furthest from bloom opens. */
+function openABloom(
+  snapshot: GardenSnapshot,
+  emit: (e: Omit<GardenEvent, "id" | "date" | "seq" | "simulationVersion">) => void,
+  session: CompletedRunInput,
+): void {
+  const target = livingPlants(snapshot.plants)
+    .filter((p) => speciesOrThrow(p.speciesId).flowers && p.maturity >= 0.9 && p.bloomProgress < 1)
+    .sort((a, b) => a.bloomProgress - b.bloomProgress || a.id.localeCompare(b.id))[0];
+  if (!target) return;
+  target.bloomProgress = 1;
+  emit({ kind: "plant_state_changed", plantId: target.id, speciesId: target.speciesId, workoutId: session.workoutId, detail: "bloomed" });
+}
+
+/** Every Nth session of a discipline plants one of the species that discipline unlocked (v8). Before, a lift's or a
+ * yoga session's species waited for a later run to plant it. */
+function plantForDiscipline(
+  snapshot: GardenSnapshot,
+  discipline: "strength" | "yoga",
+  sessionCount: number,
+  session: CompletedRunInput,
+  date: LocalDate,
+  emit: (e: Omit<GardenEvent, "id" | "date" | "seq" | "simulationVersion">) => void,
+): void {
+  const rule = DISCIPLINES[discipline];
+  if (rule.plantEvery <= 0 || sessionCount % rule.plantEvery !== 0) return;
+  const gateKind = discipline === "strength" ? "strength_sessions" : "yoga_sessions";
+  plantFromPool(snapshot, [...rule.plantCategories], session, date, emit, `${discipline}`, (s) => s.unlock.kind === gateKind);
+}
 
 function applyRun(
   snapshot: GardenSnapshot,
@@ -698,8 +763,9 @@ function plantFromPool(
   date: LocalDate,
   emit: (e: Omit<GardenEvent, "id" | "date" | "seq" | "simulationVersion">) => void,
   seedTag: string,
+  only?: (s: Species) => boolean,
 ): boolean {
-  const eligible = eligibleSpecies(snapshot, categories);
+  const eligible = eligibleSpecies(snapshot, categories).filter((s) => !only || only(s));
   if (eligible.length === 0) return false;
   // Rarity-weighted deterministic pick.
   const weights = eligible.map((s) => (s.rarity === "rare" ? 1 : s.rarity === "uncommon" ? 2 : 4));
@@ -886,10 +952,12 @@ function evaluateWildlife(
   );
   // Any discipline still being practiced keeps the garden alive for its
   // visitors — the individual axes wilt on their own clocks instead.
+  // v8: a discipline never taken up has no clock running (it starts at the first session), so its 0 must not read
+  // as "practised today" and keep the visitors forever.
   const daysSinceAnyDiscipline = Math.min(
     s.daysSinceCompletedRun,
-    s.daysSinceStrength,
-    s.daysSinceYoga,
+    s.hasStrength ? s.daysSinceStrength : Infinity,
+    s.hasYoga ? s.daysSinceYoga : Infinity,
   );
   const inDecline = daysSinceAnyDiscipline >= cfg.dormancyStartDays || s.restMode;
 

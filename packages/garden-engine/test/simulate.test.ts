@@ -118,6 +118,17 @@ function advanceEmptyDays(snapshot: GardenSnapshot, from: string, count: number)
   return { snapshot: s, events: allEvents, nextDate: date };
 }
 
+/** A garden whose owner has lifted and done yoga once, on its first day: v8 starts those clocks at the first session. */
+function practised(): GardenSnapshot {
+  return simulateDay(initialSnapshot(START), {
+    ...emptyDay(START),
+    completedRuns: [
+      { workoutId: "strength-first", category: "strength", discipline: "strength", unplanned: true },
+      { workoutId: "yoga-first", category: "yoga", discipline: "yoga", unplanned: true },
+    ],
+  }).snapshot;
+}
+
 describe("garden basics", () => {
   it("starts with a small living meadow", () => {
     const g = initialSnapshot(START);
@@ -629,16 +640,16 @@ describe("tri-discipline ecosystem", () => {
   });
 
   it("neglected strength wilts the soil; rest mode and plan gaps pause it", () => {
-    const g = initialSnapshot(START);
+    const g = practised();
     const soil0 = g.state.soilHealth;
 
-    const ten = advanceEmptyDays(g, START, 10);
+    const ten = advanceEmptyDays(g, addDays(START, 1), 10);
     expect(ten.snapshot.state.daysSinceStrength).toBe(10);
     // Decay starts once the clock passes 7: days 8, 9, 10.
     expect(ten.snapshot.state.soilHealth).toBeCloseTo(soil0 - 0.06, 6);
 
     // Floors at 0.2 no matter how long the neglect runs.
-    const long = advanceEmptyDays(g, START, 60);
+    const long = advanceEmptyDays(g, addDays(START, 1), 60);
     expect(long.snapshot.state.soilHealth).toBeCloseTo(0.2, 6);
 
     // Rest mode freezes the clock and the decay.
@@ -738,8 +749,8 @@ describe("tri-discipline ecosystem", () => {
   });
 
   it("emits soil_tended once when a strength session lands after a real gap", () => {
-    const g = initialSnapshot(START);
-    const idle = advanceEmptyDays(g, START, 4);
+    const g = practised();
+    const idle = advanceEmptyDays(g, addDays(START, 1), 4);
     expect(idle.snapshot.state.daysSinceStrength).toBe(4);
 
     const { events } = simulateDay(idle.snapshot, sessionDay(idle.nextDate, "strength"));
@@ -765,8 +776,8 @@ describe("tri-discipline ecosystem", () => {
   });
 
   it("emits life_tended once when a yoga session lands after a real gap", () => {
-    const g = initialSnapshot(START);
-    const idle = advanceEmptyDays(g, START, 4);
+    const g = practised();
+    const idle = advanceEmptyDays(g, addDays(START, 1), 4);
     const { events } = simulateDay(idle.snapshot, sessionDay(idle.nextDate, "yoga"));
     expect(events.filter((e) => e.kind === "life_tended")).toHaveLength(1);
   });
@@ -998,7 +1009,7 @@ function adventureDay(date: string, extra: Partial<GardenDayInput> = {}): Garden
 
 describe("adventures", () => {
   it("freezes all clocks on a qualifying adventure day — freeze, never reset", () => {
-    let snap = initialSnapshot(START);
+    let snap = practised();
     // 3 plain days: run clock 3, strength/yoga clocks 3
     for (let i = 1; i <= 3; i++) snap = simulateDay(snap, emptyDay(addDays(START, i))).snapshot;
     const before = snap.state.daysSinceCompletedRun;
@@ -1011,7 +1022,7 @@ describe("adventures", () => {
   });
 
   it("a planned rest day that's also a qualifying adventure keeps the rest credit and still freezes the clocks", () => {
-    let snap = initialSnapshot(START);
+    let snap = practised();
     // 3 plain days: run clock 3, strength/yoga clocks 3.
     for (let i = 1; i <= 3; i++) snap = simulateDay(snap, emptyDay(addDays(START, i))).snapshot;
     const soilBefore = snap.state.soilHealth;
@@ -1052,7 +1063,7 @@ describe("adventures", () => {
   });
 
   it("recovery-aware grace: tired days after a trip are shielded, capped at 2", () => {
-    let snap = initialSnapshot(START);
+    let snap = practised();
     snap = simulateDay(snap, adventureDay(addDays(START, 1))).snapshot;
     const clocks = snap.state.daysSinceStrength;
     snap = simulateDay(snap, { ...emptyDay(addDays(START, 2)), recoveryScore: 40 }).snapshot;
@@ -1063,7 +1074,7 @@ describe("adventures", () => {
   });
 
   it("heuristic grace: a big day banks a shield for dates without health data", () => {
-    let snap = initialSnapshot(START);
+    let snap = practised();
     snap = simulateDay(snap, adventureDay(addDays(START, 1))).snapshot; // big → banks 1
     expect(snap.state.adventureGraceDays).toBe(1);
     const clocks = snap.state.daysSinceStrength;

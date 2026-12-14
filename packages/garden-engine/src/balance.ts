@@ -1,24 +1,21 @@
-import { DEFAULT_GARDEN_CONFIG, type EngineGardenState } from "./types.js";
+import { DISCIPLINES } from "./disciplines.js";
+import type { EngineGardenState } from "./types.js";
 
-/** Grace days before each discipline's clock starts costing health. */
+/** Grace days before each discipline's clock starts costing health — the discipline table's (card 3). */
 const GRACE_DAYS: { run: number; strength: number; yoga: number } = {
-  run: 2,
-  strength: 3,
-  yoga: 3,
+  run: DISCIPLINES.run.graceDays,
+  strength: DISCIPLINES.strength.graceDays,
+  yoga: DISCIPLINES.yoga.graceDays,
 };
 
 /** Each axis fades to zero health over 14 days once its grace period ends. */
 const DECAY_WINDOW_DAYS = 14;
 
-/**
- * The day each axis's neglect starts visibly damaging the garden — dryness for
- * runs (`drynessStartDays`), soil/life decay past day 7 for strength and yoga
- * (see simulate.ts `applyNeglect`). These are display anchors, not sim inputs.
- */
+/** The day each axis's neglect starts visibly damaging the garden: the engine's own numbers, from the table. */
 const DAMAGE_START_DAYS = {
-  run: DEFAULT_GARDEN_CONFIG.drynessStartDays,
-  strength: 7,
-  yoga: 7,
+  run: DISCIPLINES.run.damageStartDay,
+  strength: DISCIPLINES.strength.damageStartDay,
+  yoga: DISCIPLINES.yoga.damageStartDay,
 } as const;
 
 /**

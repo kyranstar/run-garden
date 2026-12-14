@@ -10,6 +10,7 @@ export {
   type BalanceProjectionInputs,
   type DisciplineBalance,
 } from "./balance.js";
+export { DISCIPLINES, NEGLECT, hourWindow, type DisciplineRule } from "./disciplines.js";
 export { conditionWord, deriveWeather, seasonOf } from "./condition.js";
 export { gardenForecast, type ForecastStage, type GardenForecast } from "./forecast.js";
 export { groundKindFor, initialSnapshot, simulateDay, replay } from "./simulate.js";

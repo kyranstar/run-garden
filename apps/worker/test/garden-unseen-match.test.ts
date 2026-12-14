@@ -118,11 +118,18 @@ function makeEnv(): Env {
 }
 
 describe("the scenario", () => {
-  it("as seeded: the misses debit, 6 of 8 done, no Keystone", async () => {
+  it("as seeded: the misses are recorded, 6 of 8 done, no Keystone", async () => {
     const db = makeTestDb({ boundVariableCap: 100 });
     await seed(db);
     expect(await coachBlockAdherence(db, USER, "cp-lift", BLOCK.start, BLOCK.end, unseenCompletions)).toBe(0.75);
-    expect(await missedEvents(db)).toEqual(MISSED.map((d) => [addDays(d, AUTO_MISS_DAYS), `cl-${d}`]));
+    // Each miss lands in its day's input as a lift miss. Since SIMULATION_VERSION 8 (the discipline table) a missed lift
+    // costs no water, so it no longer writes a missed_run event: only a missed run does.
+    const inputs = await db.select().from(gardenDayInputs).where(eq(gardenDayInputs.userId, USER));
+    for (const d of MISSED) {
+      const row = inputs.find((r) => r.date === addDays(d, AUTO_MISS_DAYS))!;
+      expect((row.input as unknown as GardenDayInput).missedRuns).toEqual([{ workoutId: `cl-${d}`, discipline: "strength" }]);
+    }
+    expect(await missedEvents(db)).toEqual([]);
     expect(await keystoneDays(db)).toEqual([]);
   });
 });
@@ -223,6 +230,6 @@ describe("defence in depth: an import matched onto the missed rows by a write th
     const onDay = await buildDayInput(db, USER, day, prefs);
     expect(onDay.completedRuns.map((r) => r.workoutId)).not.toContain(`cl-${day}`);
     expect(onDay.missedRuns).toEqual([]);
-    expect((await buildDayInput(db, USER, addDays(day, AUTO_MISS_DAYS), prefs)).missedRuns).toEqual([{ workoutId: `cl-${day}` }]);
+    expect((await buildDayInput(db, USER, addDays(day, AUTO_MISS_DAYS), prefs)).missedRuns).toEqual([{ workoutId: `cl-${day}`, discipline: "strength" }]);
   });
 });

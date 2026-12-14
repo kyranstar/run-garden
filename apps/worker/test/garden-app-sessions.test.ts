@@ -278,11 +278,15 @@ async function storedInputs(db: Db, userId = USER): Promise<Map<string, GardenDa
  * events were re-recorded at SIMULATION_VERSION 7 (2026-11-17: an unplanned run brings the rain and resets the run
  * clock), a change to the transition alone — the day inputs are still the pre-2d recording, byte for byte.
  */
+// Re-recorded at SIMULATION_VERSION 8 (the discipline table): v8 changes the rules on purpose (a lift grows structure,
+// yoga opens blooms, a missed lift or yoga session costs no water, one hourWindow rule), so this history's garden and
+// day inputs move with it. Recorded at v7 on the code before 2d: snapshot d08b9f5b…, events b5d21d7a… (591 rows),
+// day inputs c4bc6551… (233 rows). The 2d gates are still inert here: none of this history has an app or import row.
 const BEFORE_2D = {
-  snapshot: "d08b9f5b341eadd78c1859a04082af72159c2674563d7b0e7fd6739c0e6ef0a3",
-  events: "b5d21d7af27386cc59c2fa16f4a2bd2f8fea9bf5780ddfc193b5a39eac739e51",
-  eventRows: 591,
-  dayInputs: "c4bc6551d8c6205695c7a001978b13904010f5e1fbcf607fe742e321f11a5293",
+  snapshot: "196405f5753c03cec56c181b3d51e56b722665470d87f8aa18923c5d47a43a64",
+  events: "72d1a9b53f2ea958ffdf0ad573aa3ed7c69d192d1ba960e1ca14ba1a6173b304",
+  eventRows: 698,
+  dayInputs: "74730903c294676e19c3e3ca7df8ad912a98e38d9a3a1796a0a0d7fe618dc753",
   dayInputRows: 233,
   lastSimulatedDate: "2026-10-20",
 };
@@ -734,8 +738,10 @@ describe("ruling 2d-R2: a missed program slot changes the garden exactly as a mi
     const slot = await gardenWith({ planId: "prog-jaw", origin: "program", category: "yoga", sport: "yoga" });
     const planned = await gardenWith({ planId: PLAN, category: "yoga", sport: "run" });
     const none = await gardenWith(null);
-    expect(slot.input.missedRuns).toEqual([{ workoutId: "w-missed" }]);
+    expect(slot.input.missedRuns).toEqual([{ workoutId: "w-missed", discipline: "yoga" }]);
     expect(slot).toEqual(planned);
+    // Since SIMULATION_VERSION 8 (the discipline table) only a missed run costs water. A missed yoga session still counts
+    // gently: it lowers that week's adherence, so the consistent-weeks streak is not what the garden with no row makes.
     expect(slot.hash.snapshot).not.toBe(none.hash.snapshot);
   });
 });
