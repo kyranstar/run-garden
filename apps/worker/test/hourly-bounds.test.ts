@@ -35,7 +35,7 @@ async function lastReconcile(db: Db, userId: string) {
 describe("the hourly garden step", () => {
   it("walks at most a few days a run, persists where it stopped, and lands where one uncapped walk lands", { timeout: 60_000 }, async () => {
     const db = makeTestDb({ boundVariableCap: 100 });
-    const acct = await seedRealisticAccount(db, { gardenBehindDays: 12, newActivities: false });
+    const acct = await seedRealisticAccount(db, { gardenBehindDays: 3 * CRON_GARDEN_MAX_DAYS, newActivities: false });
     vi.stubGlobal("fetch", acct.fetchImpl);
     const start = (await loadGarden(db, acct.userId))!.state.lastSimulatedDate;
 

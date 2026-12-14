@@ -299,7 +299,9 @@ describe("a restore trusts the file's garden (B4 amended)", () => {
       onStatement: () => {
         if (!armed) return;
         n += 1;
-        if (n > 150) throw new Error("Too many API requests by single worker invocation.");
+        // Part way through the step's walk: the range build (perf/range-built-garden) reads a step's days in a handful of
+        // statements, so a step of CATCH_UP_MAX_DAYS now finishes inside the 150 this test once died at.
+        if (n > 60) throw new Error("Too many API requests by single worker invocation.");
       },
     });
     const { userId, prefs, today } = await restModeGarden(db, addDays(todayInZone("America/Los_Angeles"), -100));

@@ -132,7 +132,10 @@ describe("NEW-1: rows past the catch-up's cursor are no world's (B4 amended-2)",
         onStatement: () => {
           if (!armed) return;
           n += 1;
-          if (n > 400) throw new Error("Too many API requests by single worker invocation.");
+          // Part way through the step's walk, past the day the late run lands on: the range build
+          // (perf/range-built-garden) reads a step's days in a handful of statements, so a whole step now spends fewer
+          // than the 400 this test once died at.
+          if (n > 80) throw new Error("Too many API requests by single worker invocation.");
         },
       });
       const { userId, prefs } = await makeTestUser(db, { timezone: TZ });

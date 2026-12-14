@@ -47,6 +47,7 @@ import { savePerformedSession } from "../src/services/session-save.js";
 import { ingestActivities } from "../src/services/completion.js";
 import { makeTestDb, makeTestUser } from "./helpers.js";
 import { backup, entry, lb, v2Session } from "./fixtures/standalone-backup.js";
+import { proveRangeBuild } from "./garden-range-proof.js";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -743,5 +744,24 @@ describe("ruling 2d-R2: a missed program slot changes the garden exactly as a mi
     // Since SIMULATION_VERSION 8 (the discipline table) only a missed run costs water. A missed yoga session still counts
     // gently: it lowers that week's adherence, so the consistent-weeks streak is not what the garden with no row makes.
     expect(slot.hash.snapshot).not.toBe(none.hash.snapshot);
+  });
+});
+
+// ── The range build (perf/range-built-garden) ───────────────────────────────────────────────────────────────────────
+
+describe("the range build is the per-day build on this history (garden-range-proof.ts)", () => {
+  it("every day of the seeded history, with app sessions either side of the epoch and imports among them, as a read and as the walk builds it", async () => {
+    const db = makeTestDb({ boundVariableCap: 100 });
+    const prefs = await seededGarden(db);
+    // App sessions the day before the epoch and from it on, unplanned and completing a slot; imports beside them.
+    for (const [i, date] of [addDays(APP_SESSION_EPOCH, -1), APP_SESSION_EPOCH, "2026-10-09", "2026-10-14"].entries()) {
+      await activity(db, { id: `app-${i}`, date, time: "18:00", sport: i % 2 ? "yoga" : "strength", source: "app", seconds: 1860 });
+      await activity(db, { id: `imp-${i}`, date, time: "07:00", sport: "run", source: "import", meters: 5000 });
+    }
+    await workout(db, { id: "slot-app", date: "2026-10-13", category: "strength", sport: "strength", state: "completed", planId: "prog", origin: "program" });
+    await activity(db, { id: "app-slot", date: "2026-10-13", time: "18:30", sport: "strength", source: "app", seconds: 1860 });
+    await match(db, "slot-app", "app-slot", "app_session");
+    const proof = await proveRangeBuild(db, USER, prefs, GENESIS, addDays(TODAY, -1));
+    expect(proof.builtDays).toBe(BEFORE_2D.dayInputRows);
   });
 });

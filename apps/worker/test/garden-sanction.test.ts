@@ -9,6 +9,7 @@ import { addDays, newId, nowInstant, todayInZone } from "@rg/domain";
 import type { Db } from "../src/services/db.js";
 import { buildDayInput } from "../src/services/garden-sync.js";
 import { makeTestDb, makeTestUser } from "./helpers.js";
+import { proveRangeBuild } from "./garden-range-proof.js";
 
 async function seedSkip(
   db: Db,
@@ -275,5 +276,39 @@ describe("coached block completion (fairness spec §4)", () => {
     expect(input.coachedBlockCompleted).toBeUndefined();
     const wrongDay = await buildDayInput(db, userId, addDays(today, 1), prefs);
     expect(wrongDay.coachedBlockCompleted).toBeUndefined();
+  });
+});
+
+describe("the range build is the per-day build on these histories (perf/range-built-garden; garden-range-proof.ts)", () => {
+  it("sanctions in and out of their rolling weeks, late and early landings, and blocks ending together (one above 85%, one below, a bucket)", async () => {
+    const db = makeTestDb({ boundVariableCap: 100 });
+    const { userId, prefs } = await makeTestUser(db);
+    const today = todayInZone(prefs.timezone);
+    const end = addDays(today, -6);
+    const plan = async (id: string, startDate: string, endDate: string, outcomes: Array<{ state: string; sanctioned?: boolean }>) => {
+      await db.insert(schema.coachPlans).values({ id, userId, discipline: "run", name: id, status: "active", startDate, endDate, stampPrefix: id, createdAt: nowInstant(), updatedAt: nowInstant() });
+      for (const [i, o] of outcomes.entries()) {
+        const date = addDays(startDate, i);
+        await db.insert(schema.plannedWorkouts).values({
+          id: `${id}-${i}`, userId, planId: id, sourceWorkoutId: `${id}-${i}`, title: "S", category: "easy", sport: "run",
+          originalPlanDate: date, lastVerifiedCorosDate: date, effectiveDate: date, effectiveTime: "07:00", completionState: o.state,
+          resolutionDate: date, sanctionedBy: o.sanctioned ? "coach" : null, sourceContentFingerprint: "fp",
+          calendarBlockDurationSeconds: 3600, createdAt: nowInstant(), updatedAt: nowInstant(),
+        });
+      }
+    };
+    // Below 85% first, then above it, ending the same day; a bucket of one ending the day before.
+    await plan("low", addDays(end, -13), end, [{ state: "completed" }, { state: "skipped" }, { state: "skipped" }]);
+    await plan("high", addDays(end, -13), end, [{ state: "completed" }, { state: "completed" }, { state: "skipped", sanctioned: true }]);
+    await plan(`adhoc-run-${userId.slice(0, 8)}`, addDays(end, -1), addDays(end, -1), [{ state: "completed" }]);
+    await seedSkip(db, userId, "s1", addDays(today, -20), true);
+    await seedSkip(db, userId, "s2", addDays(today, -18), true);
+    await seedSkip(db, userId, "s3", addDays(today, -11), true);
+    await seedSkip(db, userId, "s4", addDays(today, -9), false, addDays(today, -7));
+    await seedSkip(db, userId, "s5", addDays(today, -3), true, addDays(today, -5));
+    await seedSkip(db, userId, "s6", addDays(today, -3), false);
+    const proof = await proveRangeBuild(db, userId, prefs, addDays(today, -30), addDays(today, 1));
+    expect(proof.reference.filter((d) => d.coachedBlockCompleted).map((d) => d.date)).toEqual([addDays(end, 1)]);
+    expect(proof.reference.filter((d) => d.restObserved).length).toBeGreaterThan(1);
   });
 });

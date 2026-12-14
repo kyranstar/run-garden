@@ -113,6 +113,7 @@ import { separateDayCollisions } from "../src/services/day-placement.js";
 import { calmDoc } from "./doc-workout-fixture.js";
 import { FakeGoogle } from "./fake-google-calendar.js";
 import { cloneTestDb, isWrite, makeTestDb, makeTestUser, mountRoutes } from "./helpers.js";
+import { proveRangeBuild } from "./garden-range-proof.js";
 
 const { coachProposals, coachRuns, corosWriteJobs, plannedWorkouts, providerConnections, syncIntents, syncNotes, trainingPlans } = schema;
 
@@ -1441,6 +1442,13 @@ describe("a missed session moved after its miss is debited once", () => {
   it("the gate: a miss moved across it — debited before it, landing on it — is debited once", async () => {
     const { w, id } = await missedThenMoved("2026-11-11", "2026-11-13");
     expect(debits(w, id)).toEqual(["2026-11-09"]);
+  });
+
+  it("the range build debits it once too, as a read and as the walk builds it, from genesis and from mid-way (perf/range-built-garden)", async () => {
+    const { w } = await missedThenMoved("2026-11-11", "2026-11-13");
+    const prefs = await loadPreferences(w.db, w.userId);
+    // From genesis the miss is first built on 11-09 and again landing on 11-11; from 11-10 its debit is a stored input's.
+    for (const from of [GENESIS, "2026-11-10", "2026-11-11"]) await proveRangeBuild(w.db, w.userId, prefs, from, "2026-11-13", { readFrom: GENESIS });
   });
 
   it("stored history (every day before the gate, as at deploy) replays as before the fix: a partial replay rebuilds it row for row; one from genesis lands the miss by the landing rule alone", async () => {

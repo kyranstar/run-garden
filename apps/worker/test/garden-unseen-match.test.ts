@@ -31,6 +31,7 @@ import { planRoutes } from "../src/routes/plan.js";
 import { activityRoutes } from "../src/routes/misc.js";
 import { createSession, SESSION_COOKIE } from "../src/auth/sessions.js";
 import { makeTestDb, mountRoutes } from "./helpers.js";
+import { proveRangeBuild } from "./garden-range-proof.js";
 import { backup, entry, lb, v2Session } from "./fixtures/standalone-backup.js";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -231,5 +232,13 @@ describe("defence in depth: an import matched onto the missed rows by a write th
     expect(onDay.completedRuns.map((r) => r.workoutId)).not.toContain(`cl-${day}`);
     expect(onDay.missedRuns).toEqual([]);
     expect((await buildDayInput(db, USER, addDays(day, AUTO_MISS_DAYS), prefs)).missedRuns).toEqual([{ workoutId: `cl-${day}`, discipline: "strength" }]);
+  });
+
+  it("the range build is the per-day build here: lapsed slots, unseen completions in a block's adherence and a week's (perf/range-built-garden)", async () => {
+    const db = makeTestDb({ boundVariableCap: 100 });
+    const prefs = await seed(db);
+    for (const [i, day] of MISSED.entries()) await bypassMatch(db, prefs, `cl-${day}`, await importedOn(db, IMPORTED_ON[i]!));
+    const proof = await proveRangeBuild(db, USER, prefs, GENESIS, addDays(TODAY, -1));
+    expect(proof.reference.filter((d) => d.missedRuns.length > 0).map((d) => d.date)).toEqual(MISSED.map((d) => addDays(d, AUTO_MISS_DAYS)));
   });
 });

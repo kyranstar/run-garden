@@ -20,7 +20,7 @@ import {
   coachMessages,
   dailyHealth,
   gardenEvents,
-  gardenPlants,
+  gardenState,
   gardenSnapshots,
   gardenUnlocks,
   gardenVisitors,
@@ -281,8 +281,8 @@ export async function readWrapped(db: Db, userId: string, tz: string, w: Wrapped
 /**
  * Living plants when the year began and when it ended, and how many were planted in it, as one statement. The garden's
  * event log is not a ledger of plants (a resim or a seed adds plants with no `plant_added`), so the counts come from the
- * garden's own state: the weekly checkpoint before 1 January for the start; for the end, the live projection
- * (`garden_plants`) while the year is running, else the last checkpoint inside it. A dead plant stays in a snapshot as
+ * garden's own state: the weekly checkpoint before 1 January for the start; for the end, the saved garden
+ * (`garden_state`'s snapshot) while the year is running, else the last checkpoint inside it. A dead plant stays in a snapshot as
  * habitat (state `dead`), so it is counted as planted but not as living.
  */
 function plantCountsSql(userId: string, w: WrappedWindow) {
@@ -296,11 +296,13 @@ function plantCountsSql(userId: string, w: WrappedWindow) {
     WHERE s.id = (SELECT id FROM ${gardenSnapshots} WHERE ${gardenSnapshots.userId} = ${userId} AND ${gardenSnapshots.date} <= ${w.to}
                   ORDER BY ${gardenSnapshots.date} DESC LIMIT 1)
       AND json_extract(p.value, '$.plantedAt') >= ${w.from})`;
+  // The year running: the garden as it is now, its saved snapshot (`garden_state`), read the way the checkpoints are.
+  const nowPlants = sql`${gardenState} g, json_each(g.snapshot, '$.plants') p WHERE g.user_id = ${userId}`;
   const atEnd = w.partial
-    ? sql`(SELECT count(*) FROM ${gardenPlants} WHERE ${gardenPlants.userId} = ${userId} AND ${gardenPlants.state} <> 'dead')`
+    ? sql`(SELECT count(*) FROM ${nowPlants} AND coalesce(json_extract(p.value, '$.state'), '') <> 'dead')`
     : livingIn("<=", w.to);
   const planted = w.partial
-    ? sql`(SELECT count(*) FROM ${gardenPlants} WHERE ${gardenPlants.userId} = ${userId} AND ${gardenPlants.plantedAt} >= ${w.from})`
+    ? sql`(SELECT count(*) FROM ${nowPlants} AND json_extract(p.value, '$.plantedAt') >= ${w.from})`
     : plantedIn;
   return sql`SELECT ${livingIn("<", w.from)} AS atStart, ${atEnd} AS atEnd, ${planted} AS planted`;
 }

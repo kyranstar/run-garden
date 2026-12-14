@@ -276,8 +276,8 @@ describe("GET /api/wrapped", () => {
 const SPECIES_UNLOCKED_2026 = ["maple"];
 
 /**
- * A garden begun in November 2025: weekly checkpoints (the last of 2025 holds one living plant and one dead), and the live
- * projection now holding three living plants (two planted in 2026) and the dead one. Someone else's garden beside it.
+ * A garden begun in November 2025: weekly checkpoints (the last of 2025 holds one living plant and one dead), and the saved
+ * garden now holding three living plants (two planted in 2026) and the dead one. Someone else's garden beside it.
  */
 async function seedGarden() {
   const plant = (id: string, plantedAt: string, state = "thriving") => ({ id, speciesId: "birch", category: "tree", plantedAt, state });
@@ -287,15 +287,9 @@ async function seedGarden() {
   await snap("2025-12-29", [plant("a", "2025-11-01"), plant("b", "2025-11-02", "dead")]);
   await snap("2026-12-07", [plant("a", "2025-11-01"), plant("b", "2025-11-02", "dead"), plant("c", "2026-03-01")]);
   await snap("2025-12-29", [plant("z", "2025-01-01"), plant("y", "2025-01-01")], otherId);
-  const row = (id: string, plantedAt: string, state: string, who = userId) => ({
-    id: `${who}:${id}`, userId: who, speciesId: "birch", category: "tree", plantedAt, health: 1, hydration: 1, maturity: 1,
-    bloomProgress: 0, state, posX: 0, posY: 0, region: 0,
-  });
-  await db.insert(schema.gardenPlants).values([
-    row("a", "2025-11-01", "thriving"),
-    row("b", "2025-11-02", "dead"),
-    row("c", "2026-03-01", "thirsty"),
-    row("d", "2026-03-02", "thriving"),
-    row("z", "2026-01-05", "thriving", otherId),
-  ]);
+  // The garden as it is now: its saved snapshot (what the year running counts; `garden_plants` is no longer written).
+  const now = (plants: ReturnType<typeof plant>[], who = userId) =>
+    db.insert(schema.gardenState).values({ userId: who, snapshot: { plants }, simulationVersion: 1, lastSimulatedDate: "2026-12-13", updatedAt: T0 });
+  await now([plant("a", "2025-11-01"), plant("b", "2025-11-02", "dead"), plant("c", "2026-03-01", "thirsty"), plant("d", "2026-03-02")]);
+  await now([plant("z", "2026-01-05")], otherId);
 }

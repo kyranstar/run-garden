@@ -5,7 +5,6 @@ import {
   dailyHealth,
   gardenDayInputs,
   gardenEvents,
-  gardenPlants,
   gardenSeen,
   gardenSnapshots,
   gardenState,
@@ -65,7 +64,7 @@ import { disciplineOf } from "@rg/analytics";
  * buildDayInput is re-run by every resim, so without this gate a resim would
  * retroactively mint dew across history the athlete already watched accrue
  * ("counts start at zero the day this ships" is a promise to them). */
-const DEW_EPOCH = "2026-08-19";
+export const DEW_EPOCH = "2026-08-19";
 
 /** App sessions (`activities.source = 'app'`) grow the garden from the day the player went live in production
  * (ruling 2d-R1), by the session's day on the athlete's own clock: it went live 2026-10-08 02:25Z, which was the
@@ -78,7 +77,7 @@ import { chunkedInsert, chunkIds, type Db } from "./db.js";
 import { plannedRowColumns } from "./planned-columns.js";
 import { isRestoring, loadAccountState, patchAccountState, restoreInProgress } from "./account-state.js";
 import { claimUserLock, releaseUserLock } from "./locks.js";
-import { coachBlockAdherence, COACHED_BLOCK_ADHERENCE, plansEndedOn } from "./coach-plans.js";
+import { coachBlockAdherence, COACHED_BLOCK_ADHERENCE, plansEndedBetween } from "./coach-plans.js";
 import { AUTO_MISS_DAYS } from "./reconcile-daily.js";
 import { REQUEST_REPLAY_MAX_DAYS } from "./cron-limits.js";
 import {
@@ -184,28 +183,11 @@ async function persistSnapshot(db: Db, userId: string, snapshot: GardenSnapshot)
   if (existing[0]) await db.update(gardenState).set(value).where(eq(gardenState.userId, userId));
   else await db.insert(gardenState).values({ userId, ...value });
 
-  // Projections for queries/diagnostics.
-  await db.delete(gardenPlants).where(eq(gardenPlants.userId, userId));
-  const plantRows = snapshot.plants.map((p) => ({
-    id: `${userId}:${p.id}`,
-    userId,
-    speciesId: p.speciesId,
-    category: p.category,
-    plantedAt: p.plantedAt,
-    sourceWorkoutId: p.sourceWorkoutId ?? null,
-    health: p.health,
-    hydration: p.hydration,
-    maturity: p.maturity,
-    bloomProgress: p.bloomProgress,
-    state: p.state,
-    posX: p.position.x,
-    posY: p.position.y,
-    region: p.position.region,
-    hostPlantId: p.hostPlantId ?? null,
-    diedAt: p.diedAt ?? null,
-    habitatRole: p.habitatRole ?? null,
-  }));
-  await chunkedInsert(plantRows, (batch) => db.insert(gardenPlants).values(batch));
+  // `garden_plants` is no longer written (perf/range-built-garden). It was a projection of `snapshot.plants`, deleted
+  // and reinserted whole on every persist — five rows a statement, so a garden of a hundred plants spent twenty-odd
+  // statements of every walk's budget on it — and its one reader, Wrapped's two counts of the year running, now counts
+  // the saved snapshot itself. The table and its rows stay (export and restore still carry them) until a later
+  // contract step drops it; nothing reads them.
   // audit#2 #22: `since` is the ARRIVAL date, not the walk-end date. A single
   // persist can land a walk spanning many days (or a whole resim), so
   // lastSimulatedDate is usually well past the day the wildlife actually
@@ -282,260 +264,197 @@ async function persistSnapshot(db: Db, userId: string, snapshot: GardenSnapshot)
 export const MISS_ONCE_FROM = "2026-11-11";
 
 /**
- * Of a day's misses, those no earlier day's recorded input has debited already (`buildDayInput`: a miss debits once) — for a
- * day on or after MISS_ONCE_FROM, counting a debit on any recorded day before it. A day before the gate: its misses as they
- * are, as before this change.
+ * WHICH EARLIER DAYS A RANGE'S MISSES COUNT AS RECORDED (`loadDayInputs`: a miss debits once, from MISS_ONCE_FROM on).
+ *
+ *  - `"built"`, the walk's: the inputs stored before `from`, and every day of the range before this one AS THIS LOAD
+ *    BUILDS IT. The walk writes each day's input before it builds the next (`walkForward`), so the per-day build read
+ *    exactly this: the days before the walk's first as stored, and the walk's own days as it had just written them.
+ *  - `"stored"`, a read's: the inputs stored before each day, as they stand. The preview folds days it never stores, and
+ *    a stored input it passes is the one the per-day build read there (`previewToday`).
+ *
+ * Over a single day the two are the same.
  */
-async function notDebitedBefore<M extends { workoutId: string }>(db: Db, userId: string, date: string, due: M[]): Promise<M[]> {
-  // The gate itself: a day before it is built as it always was (stored history replays as it did).
-  if (due.length === 0 || date < MISS_ONCE_FROM) return due;
-  const debited = new Set<string>();
-  for (const ids of chunkIds([...new Set(due.map((m) => m.workoutId))], 80)) {
-    const rows = await db.all<{ w: string }>(
-      sql`select distinct json_extract(m.value, '$.workoutId') as w from ${gardenDayInputs}, json_each(${gardenDayInputs.input}, '$.missedRuns') m where ${gardenDayInputs.userId} = ${userId} and ${gardenDayInputs.date} < ${date} and json_extract(m.value, '$.workoutId') in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})`,
-    );
-    for (const r of rows) debited.add(r.w);
-  }
-  return due.filter((m) => !debited.has(m.workoutId));
-}
+export type EarlierDays = "built" | "stored";
 
-/** Build the resolved inputs for one calendar day from the database. */
+/** Build the resolved inputs for one calendar day from the database: `loadDayInputs` over that day alone. */
 export async function buildDayInput(
   db: Db,
   userId: string,
   date: LocalDate,
   prefs: UserPreferences,
 ): Promise<GardenDayInput> {
-  const dayWorkouts = await db
-    .select(plannedRowColumns())
+  const [input] = await loadDayInputs(db, userId, date, date, prefs);
+  return input!;
+}
+
+/** `rows` grouped by `key`, each group in the order given. */
+function groupBy<T>(rows: readonly T[], key: (r: T) => string): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const r of rows) {
+    const k = key(r);
+    const list = out.get(k);
+    if (list) list.push(r);
+    else out.set(k, [r]);
+  }
+  return out;
+}
+
+/** A row's own place in its table, for the reads whose order must be the per-day read's (`loadDayInputs`). */
+const rowidOf = (table: typeof plannedWorkouts | typeof workoutCompletionMatches) => sql<number>`${table}.rowid`;
+
+/**
+ * THE RESOLVED INPUTS FOR EVERY DAY FROM `from` THROUGH `to`, in date order, from one read per source table for the whole
+ * range (perf/range-built-garden). Each day's input is the one the per-day build made, byte for byte: the same rows, read
+ * through the same windows (the ±1-day UTC window around a local date included, applied to each day in memory exactly as
+ * its own read applied it in SQL), in the same order (where the per-day read had no ORDER BY, the order its index gave:
+ * pinned here explicitly), and the same keys in the same order. garden-range-inputs.ts proves it against the per-day
+ * derivation as it stood (garden-day-input-reference.ts), across the realistic histories.
+ *
+ * What a range costs: the slots (one read, the week before `from` included for Mondays' adherence), their completions
+ * (one, with the matched activities and whether the garden sees them; only with a completed slot), the unmatched
+ * activities, the resolved slots, the active plans (and their bounds, for a NULL-dated plan), the nights, the coached
+ * blocks that ended (and each one's adherence, two reads, only when one did), and only when the range needs them: the
+ * earlier debits (a miss on or after MISS_ONCE_FROM), the rolling week of sanctions (a sanctioned skip), the recent runs
+ * (a settled night with no run that day). About ten statements, however many days.
+ */
+export async function loadDayInputs(
+  db: Db,
+  userId: string,
+  from: LocalDate,
+  to: LocalDate,
+  prefs: UserPreferences,
+  earlier: EarlierDays = "built",
+): Promise<GardenDayInput[]> {
+  if (to < from) return [];
+  const days = eachDay({ start: from, end: to });
+  // The slots of the range, and of the week before it: a Monday reads the week behind it, and the lapsed slots below are
+  // AUTO_MISS_DAYS behind their landing day.
+  const lookback = addDays(from, -Math.max(7, AUTO_MISS_DAYS));
+
+  // The per-day read (user_id, effective_date = ?, archived_at is null) walked planned_workouts_date_idx: a day's rows in
+  // rowid order. The range keeps that order within each day.
+  const slotRows = await db
+    .select({ ...plannedRowColumns(), rowid: rowidOf(plannedWorkouts) })
     .from(plannedWorkouts)
     .where(
       and(
         eq(plannedWorkouts.userId, userId),
-        eq(plannedWorkouts.effectiveDate, date),
+        gte(plannedWorkouts.effectiveDate, lookback),
+        lte(plannedWorkouts.effectiveDate, to),
         isNull(plannedWorkouts.archivedAt),
       ),
-    );
+    )
+    .orderBy(asc(plannedWorkouts.effectiveDate), asc(rowidOf(plannedWorkouts)));
+  const slotsOn = groupBy(slotRows, (w) => w.effectiveDate);
+  const slotById = new Map(slotRows.map((w) => [w.id, w]));
 
-  const completedRuns: GardenDayInput["completedRuns"] = [];
-  for (const w of dayWorkouts) {
-    if (w.completionState === "completed") {
-      const match = (
-        await db
-          .select()
-          .from(workoutCompletionMatches)
-          .where(and(eq(workoutCompletionMatches.workoutId, w.id), isNull(workoutCompletionMatches.undoneAt)))
-          .limit(1)
-      )[0];
-      // The matched activity's real distance/start hour drive the achievement
-      // unlocks (milestone distances, early-bird runs).
-      const activity = match?.activityId
-        ? (
-            await db.select().from(activities).where(eq(activities.id, match.activityId)).limit(1)
-          )[0]
-        : undefined;
-      // Rulings 2d-R1, 2d-R3: a completion the garden does not see (imported history; an app session dated before
-      // APP_SESSION_EPOCH) credits nothing — the slot reads as if that session had not happened: still OPEN, so it
-      // misses as an open slot does, AUTO_MISS_DAYS after its day (`lapsed` below; Audit 2d I-2). The match route
-      // refuses such an activity, so only a write that bypasses it can make one.
-      if (activity && !gardenSees(activity)) continue;
-      const startHourLocal = activity
-        ? Number((activity.startTimeLocal ?? activity.startTime).slice(11, 13))
-        : undefined;
-      completedRuns.push({
-        workoutId: w.id,
-        activityId: match?.activityId,
-        category: w.category as WorkoutCategory,
-        discipline: disciplineOf(w.category, w.sport),
-        // audit#2 #11: the credited window is when the run actually happened
-        // — the matched activity's local start hour (evening = 17:00 or
-        // later), not the planned slot. Every plan slot is a morning slot,
-        // so reading effectiveTime made eveningRunCount (Moonflower, the
-        // fireflies) unreachable no matter how many real evening runs
-        // landed. The planned slot answers only when no activity matched.
-        window: hourWindow(startHourLocal ?? Number(w.effectiveTime.slice(0, 2))),
-        distanceMeters: activity?.distanceMeters ?? undefined,
-        startHourLocal,
-      });
-    }
+  // Every active completion of a completed slot, with its activity: the day's credit takes a slot's FIRST match (the
+  // per-day `limit 1` over matches_workout_idx: rowid order), a Monday's adherence and the lapsed slots below read
+  // whether the garden sees the activity (`unseenCompletions`' own predicate, in SQL).
+  const completions = slotRows.some((w) => w.completionState === "completed")
+    ? await db
+        .select({
+          workoutId: plannedWorkouts.id,
+          slotRowid: rowidOf(plannedWorkouts),
+          matchRowid: rowidOf(workoutCompletionMatches),
+          activityId: workoutCompletionMatches.activityId,
+          activityRowId: activities.id,
+          source: activities.source,
+          startTime: activities.startTime,
+          startTimeLocal: activities.startTimeLocal,
+          distanceMeters: activities.distanceMeters,
+          unseen: sql<number>`case when ${activities.id} is not null and not (${gardenSeesSql()}) then 1 else 0 end`,
+        })
+        .from(plannedWorkouts)
+        .innerJoin(
+          workoutCompletionMatches,
+          and(eq(workoutCompletionMatches.workoutId, plannedWorkouts.id), isNull(workoutCompletionMatches.undoneAt)),
+        )
+        .leftJoin(activities, eq(activities.id, workoutCompletionMatches.activityId))
+        .where(
+          and(
+            eq(plannedWorkouts.userId, userId),
+            eq(plannedWorkouts.completionState, "completed"),
+            gte(plannedWorkouts.effectiveDate, lookback),
+            lte(plannedWorkouts.effectiveDate, to),
+            isNull(plannedWorkouts.archivedAt),
+          ),
+        )
+        .orderBy(asc(rowidOf(workoutCompletionMatches)))
+    : [];
+  const firstMatch = new Map<string, (typeof completions)[number]>();
+  const unseen = new Set<string>();
+  for (const c of completions) {
+    if (!firstMatch.has(c.workoutId)) firstMatch.set(c.workoutId, c);
+    if (c.unseen === 1) unseen.add(c.workoutId);
   }
 
-  // Unplanned extra sessions: run/strength/yoga activities on this date with no match.
-  // audit#2 (c), settled in the transition (SIMULATION_VERSION 7; the owner, 2026-11-17: "COROS runs I do that aren't
-  // on the plan don't count for the garden. They should."): an unplanned run brings the rain and resets the run clock
-  // like a planned one, and counts as a run. `unplanned` stays set here — it is what keeps the plan's own rewards
-  // (its category's plantings and counters) with the plan, and what the garden log's copy reads.
-  // P3a: bound the unmatched-activity scan to the simulated day instead of
-  // scanning the whole table once per simulated day. Date attribution below
-  // reads the watch-local start (startTimeLocal ?? startTime) while startTime
-  // is stored UTC, so the SQL window is deliberately over-inclusive — ±1 day
-  // around the local date (the same pattern buildGardenView's
-  // lastAdventureDate lookup uses) — and the exact in-memory local-date
-  // filter below is unchanged, keeping the derived values identical to the
-  // old unbounded scan. The ORDER BY pins what was previously query-plan
-  // luck: the unbounded scan had no ORDER BY, so row order (and with it the
-  // order of same-day unplanned entries in completedRuns) depended on
-  // whether SQLite walked activities_user_time_idx or the table. Explicit
-  // chronological order (id tiebreak) is what the index path always
-  // returned, and makes the derivation deterministic across engines.
-  // Rulings 2d-R1, 2d-R3: the unplanned sessions and the adventures below read only what the garden sees.
-  const dayActivities = (
+  // Unmatched activities: the per-day window (startTime within [date − 1, date + 2] at midnight, UTC strings) over the
+  // whole range, chronological with the id tiebreak; each day below takes its own window of it, in the same order.
+  const windowActivities = (
     await db
-      .select()
+      .select({
+        id: activities.id,
+        source: activities.source,
+        sport: activities.sport,
+        startTime: activities.startTime,
+        startTimeLocal: activities.startTimeLocal,
+        distanceMeters: activities.distanceMeters,
+        trainingLoad: activities.trainingLoad,
+        durationSeconds: activities.durationSeconds,
+      })
       .from(activities)
       .where(
         and(
           eq(activities.userId, userId),
           isNull(activities.completionMatchId),
-          gte(activities.startTime, `${addDays(date, -1)}T00:00:00`),
-          lte(activities.startTime, `${addDays(date, 2)}T00:00:00`),
+          gte(activities.startTime, `${addDays(from, -1)}T00:00:00`),
+          lte(activities.startTime, `${addDays(to, 2)}T00:00:00`),
         ),
       )
       .orderBy(asc(activities.startTime), asc(activities.id))
   ).filter(gardenSees);
-  for (const a of dayActivities) {
-    const d = (a.startTimeLocal ?? a.startTime).slice(0, 10);
-    if (d !== date || (a.sport !== "run" && a.sport !== "strength" && a.sport !== "yoga")) continue;
-    completedRuns.push({
-      workoutId: `unplanned-${a.id}`,
-      activityId: a.id,
-      // Non-run unplanned sessions carry their own discipline as the category
-      // too, so downstream copy (garden history) can tell a lift from a run
-      // instead of reading every unplanned entry as an "easy run".
-      category: a.sport === "strength" ? "strength" : a.sport === "yoga" ? "yoga" : "easy",
-      discipline: a.sport as Discipline,
-      window: hourWindow(Number((a.startTimeLocal ?? a.startTime).slice(11, 13))),
-      unplanned: true,
-      distanceMeters: a.distanceMeters ?? undefined,
-      startHourLocal: Number((a.startTimeLocal ?? a.startTime).slice(11, 13)),
-    });
-  }
 
-  // Adventures: every non-discipline sport on this date. Raw load/duration —
-  // the engine applies the effort threshold so the stored inputs stay honest.
-  const adventures = dayActivities
-    .filter((a) => {
-      const d = (a.startTimeLocal ?? a.startTime).slice(0, 10);
-      return d === date && isAdventureSport(a.sport);
-    })
-    .sort((a, b) => a.id.localeCompare(b.id))
-    .map((a) => ({
-      sport: a.sport,
-      trainingLoad: a.trainingLoad ?? undefined,
-      durationMin: Math.round(a.durationSeconds / 60),
-    }));
-
-  // audit#2 #9: a skip/miss LANDS in the garden on max(effectiveDate,
-  // resolutionDate) — the later of "when it was due" and "when the decision
-  // landed". The old same-day intersection (dayWorkouts ∩ same
-  // resolutionDate) was empty whenever the two differed, so late
-  // resolutions never debited anywhere and advance sanctions (resolved
-  // BEFORE their day) never earned their mercy. Landing late resolutions on
-  // the resolution day also keeps them inside walkForward's grace window —
-  // their own effective day may already be simulated by then.
+  // Skips and misses by landing day. The per-day read (user_id, completion_state in (…)) walked
+  // planned_workouts_state_idx: by state, then rowid. The range keeps that order within each day.
   const resolutionLandedOn = sql<string>`max(${plannedWorkouts.effectiveDate}, coalesce(${plannedWorkouts.resolutionDate}, ${plannedWorkouts.effectiveDate}))`;
-  const resolvedHere = await db
-    .select(plannedRowColumns())
+  const resolvedRows = await db
+    .select({ ...plannedRowColumns(), landedOn: resolutionLandedOn })
     .from(plannedWorkouts)
     .where(
       and(
         eq(plannedWorkouts.userId, userId),
         inArray(plannedWorkouts.completionState, ["skipped", "missed"]),
         isNull(plannedWorkouts.archivedAt),
-        eq(resolutionLandedOn, date),
+        gte(resolutionLandedOn, from),
+        lte(resolutionLandedOn, to),
       ),
-    );
-  // Coach-sanctioned skips never cost the garden (fairness spec §1): they are
-  // excluded from missedRuns entirely, and the FIRST one in any rolling 7
-  // days upgrades the day to observed rest below. Deterministic from
-  // resolution rows, so replay is exact.
-  const sanctionedHere = resolvedHere.filter((w) => w.sanctionedBy === "coach");
-  // Audit 2d I-2: a slot completed only by an activity the garden does not see is, to the garden, still open — so it
-  // misses where an open slot does: the daily reconcile misses one AUTO_MISS_DAYS after its day, and that is the day
-  // it lands (an auto-missed row lands there too, so matching one changes nothing). A miss resolved on another day
-  // by hand loses that day to the match, which overwrites it; the debit itself is never lost. One read, the join
-  // stopping at no row for every account without such a completion.
-  const lapsed = await db
-    .select({ id: plannedWorkouts.id, category: plannedWorkouts.category, sport: plannedWorkouts.sport })
-    .from(plannedWorkouts)
-    .innerJoin(
-      workoutCompletionMatches,
-      and(eq(workoutCompletionMatches.workoutId, plannedWorkouts.id), isNull(workoutCompletionMatches.undoneAt)),
     )
-    .innerJoin(activities, eq(activities.id, workoutCompletionMatches.activityId))
-    .where(
-      and(
-        eq(plannedWorkouts.userId, userId),
-        eq(plannedWorkouts.completionState, "completed"),
-        eq(plannedWorkouts.effectiveDate, addDays(date, -AUTO_MISS_DAYS)),
-        isNull(plannedWorkouts.archivedAt),
-        ne(plannedWorkouts.category, "rest"),
-        or(isNull(plannedWorkouts.sanctionedBy), ne(plannedWorkouts.sanctionedBy, "coach")),
-        not(gardenSeesSql()),
-      ),
-    );
-  const due = [
-    // Card 3 (SIMULATION_VERSION 8): each miss says whose it is, so the engine's discipline table decides what it costs
-    // (only a missed run costs water; a missed lift or yoga session slows its own clock, nothing more).
-    ...resolvedHere
-      .filter((w) => w.sanctionedBy !== "coach")
-      .map((w) => ({ workoutId: w.id, discipline: disciplineOf(w.category, w.sport) })),
-    ...lapsed.map((w) => ({ workoutId: w.id, discipline: disciplineOf(w.category, w.sport) })),
-  ];
-  // A MISS DEBITS ONCE, WHATEVER ITS DATE (from MISS_ONCE_FROM on). A missed or skipped session moved after its debit landed
-  // lands again on its new day by the rule above (max of its day and its resolution's), and was debited twice. One already
-  // in an earlier day's recorded input (any day before this one) is not debited again: the walk writes each day's input in order,
-  // and a replay deletes the inputs from its first day before it rebuilds them, so the days before this one are the record
-  // this walk stands on. Forward only: a day before the gate is built as it always was, so stored history replays as it did.
-  // One statement a chunk, only on a day with a debit.
-  const missedRuns = await notDebitedBefore(db, userId, date, due);
-  let mercyToday = false;
-  if (sanctionedHere.length > 0) {
-    // The rolling-week lookback counts prior sanctions by the same landing
-    // date (audit#2 #9) — a sanction that never landed anywhere must not
-    // poison the window for the next one.
-    const prior = await db
-      .select({ id: plannedWorkouts.id })
-      .from(plannedWorkouts)
-      .where(
-        and(
-          eq(plannedWorkouts.userId, userId),
-          eq(plannedWorkouts.sanctionedBy, "coach"),
-          inArray(plannedWorkouts.completionState, ["skipped", "missed"]),
-          gte(resolutionLandedOn, addDays(date, -6)),
-          lt(resolutionLandedOn, date),
-        ),
-      );
-    mercyToday = prior.length === 0;
-  }
+    .orderBy(asc(plannedWorkouts.completionState), asc(rowidOf(plannedWorkouts)));
+  const resolvedOn = groupBy(resolvedRows, (w) => w.landedOn);
 
-  const hasRest = dayWorkouts.some((w) => w.category === "rest");
-  const hasNonRest = dayWorkouts.some((w) => w.category !== "rest");
-  // audit#2 (b): taper shelter. With a race ahead, a final-weeks day that
-  // schedules no run is the taper doing its job, not neglect — mark it the
-  // way a planned rest day is marked (restObserved), so the run-decay clock
-  // holds instead of marching the garden into drought on race morning. The
-  // window is the 21 days before prefs.raceDate through the race day itself
-  // (the race is often not a plan row — see the Oct 23 race vs the plan's
-  // Oct 3 "Race Day!"). A day inside the window that DOES schedule a run
-  // gets no shelter: skipping real taper work still costs.
-  const taperShelter =
-    prefs.raceDate !== null &&
-    date >= addDays(prefs.raceDate, -21) &&
-    date <= prefs.raceDate &&
-    !dayWorkouts.some((w) => w.category !== "rest" && disciplineOf(w.category, w.sport) === "run");
-  const restObserved =
-    (hasRest && !hasNonRest && completedRuns.length === 0 && missedRuns.length === 0) ||
-    // Mercy day: agreed rest is keeping the plan, not breaking it.
-    (mercyToday && completedRuns.length === 0) ||
-    taperShelter;
+  // The rolling week of sanctions before a day with a sanctioned skip (archived rows count, as the per-day read counted
+  // them): one read for the range, only when it has one.
+  const sanctionDays = days.filter((d) => (resolvedOn.get(d) ?? []).some((w) => w.sanctionedBy === "coach"));
+  const sanctionLandings =
+    sanctionDays.length > 0
+      ? (
+          await db
+            .select({ landedOn: resolutionLandedOn })
+            .from(plannedWorkouts)
+            .where(
+              and(
+                eq(plannedWorkouts.userId, userId),
+                eq(plannedWorkouts.sanctionedBy, "coach"),
+                inArray(plannedWorkouts.completionState, ["skipped", "missed"]),
+                gte(resolutionLandedOn, addDays(sanctionDays[0]!, -6)),
+                lt(resolutionLandedOn, sanctionDays[sanctionDays.length - 1]!),
+              ),
+            )
+        ).map((r) => r.landedOn)
+      : [];
 
-  // Plan gap: no active plan covers this date. audit#2 (a): a NULL date is
-  // not "forever" — COROS plans are stored with NULL start/end, and reading
-  // NULL as an open bound made every date covered, so planGap could never
-  // fire after the last scheduled day. A NULL bound is derived from the
-  // min/max effective_date of the plan's own unarchived workouts; a plan
-  // with no workouts (the stale empty containers) covers nothing.
+  // The active plans (and a NULL-dated plan's bounds): the same for every day.
   const plans = await db
     .select()
     .from(trainingPlans)
@@ -563,135 +482,274 @@ export async function buildDayInput(
       .groupBy(plannedWorkouts.planId);
     for (const b of bounds) workoutBounds.set(b.planId, { min: b.min, max: b.max });
   }
-  const covered = plans.some((p) => {
-    const start = p.startDate ?? workoutBounds.get(p.id)?.min ?? null;
-    const end = p.endDate ?? workoutBounds.get(p.id)?.max ?? null;
-    return start !== null && end !== null && start <= date && end >= date;
-  });
-  const planGap = !covered && dayWorkouts.length === 0;
 
-  const restModeActive =
-    prefs.gardenRestMode &&
-    (!prefs.gardenRestModeUntil || prefs.gardenRestModeUntil >= date);
-
-  const input: GardenDayInput = {
-    date,
-    completedRuns,
-    restObserved,
-    missedRuns,
-    restModeActive,
-    planGap,
-  };
-
-  if (adventures.length > 0) input.adventures = adventures;
-  const healthRow = await db
+  // The nights (one row a day: daily_health_unique).
+  const healthRows = await db
     .select()
     .from(dailyHealth)
-    .where(and(eq(dailyHealth.userId, userId), eq(dailyHealth.date, date)))
-    .limit(1);
-  const recovery = recoveryScoreFrom(healthRow[0]?.recoveryScore, healthRow[0]?.fatigueScore);
-  if (recovery !== undefined) input.recoveryScore = recovery;
-  // Dew (sleep/recovery 0020): did the night INTO this date settle the body?
-  // daily_health rows are wake-date keyed, so the row of `date` describes the
-  // night that ended that morning. "gap" stays undefined — no reading is
-  // never a bad night, and the engine treats absent exactly like pre-feature
-  // stored inputs.
-  //
-  // DEW_EPOCH: nights before the feature shipped derive NOTHING, in every
-  // path — resims re-derive day inputs from these same tables (walkForward
-  // overwrites stored rows), so without the gate any resimulateFrom would
-  // retroactively mint dew across pre-feature history and disagree with the
-  // state the athlete already watched accrue (verify round 1, finding 1).
-  //
-  // Tended-ness (option C) is decided HERE, from the durable activities
-  // table — a RUN within DEW_TENDED_DAYS, running today included. Not engine
-  // state (a clock dew itself freezes self-renews; a snapshot backfill
-  // diverges between replay paths — findings 1–2), and not any-discipline
-  // (sleep + two yoga sessions a week pinned the run clock forever —
-  // finding 2). Runs bring the rain; dew is water.
-  if (date >= DEW_EPOCH && healthRow[0]) {
-    const night = nightState({
-      hrv: healthRow[0].hrv,
-      sleepHrvBase: healthRow[0].sleepHrvBase,
-      sleepHrvSd: healthRow[0].sleepHrvSd,
-      recoveryScore: healthRow[0].recoveryScore,
-    });
-    if (night !== "gap") {
-      input.settledNight = night === "settled";
-      if (input.settledNight) {
-        const ranToday = completedRuns.some((r) => (r.discipline ?? "run") === "run");
-        const recentRun = ranToday
-          ? [{}]
-          : await db
-              .select({ id: activities.id })
-              .from(activities)
-              .where(
-                and(
-                  eq(activities.userId, userId),
-                  eq(activities.sport, "run"),
-                  gte(activities.startTimeLocal, addDays(date, -DEW_TENDED_DAYS)),
-                  lt(activities.startTimeLocal, addDays(date, 1)),
-                  gardenSeesSql(),
-                ),
-              )
-              .limit(1);
-        if (recentRun.length > 0) input.dew = true;
+    .where(and(eq(dailyHealth.userId, userId), gte(dailyHealth.date, from), lte(dailyHealth.date, to)));
+  const healthOn = new Map(healthRows.map((h) => [h.date, h]));
+
+  // Coached blocks that ended the day before a day of the range; each one's adherence is read once, when a day asks.
+  const endedBlocks = groupBy(await plansEndedBetween(db, userId, addDays(from, -1), addDays(to, -1)), (p) => p.endDate);
+  const adherence = new Map<string, number | null>();
+
+  // FIRST PASS: each day as far as its own rows take it. The debits, the sanctions' week and the recent runs wait for
+  // the reads the whole range needs, made once below.
+  const built = days.map((date) => {
+    const dayWorkouts = slotsOn.get(date) ?? [];
+    const completedRuns: GardenDayInput["completedRuns"] = [];
+    for (const w of dayWorkouts) {
+      if (w.completionState === "completed") {
+        const match = firstMatch.get(w.id);
+        // The matched activity's real distance/start hour drive the achievement unlocks (milestone distances, early-bird
+        // runs).
+        const activity = match?.activityRowId != null ? match : undefined;
+        // Rulings 2d-R1, 2d-R3: a completion the garden does not see (imported history; an app session dated before
+        // APP_SESSION_EPOCH) credits nothing — the slot reads as if that session had not happened: still OPEN, so it
+        // misses as an open slot does, AUTO_MISS_DAYS after its day (`lapsed` below; Audit 2d I-2).
+        if (activity && !gardenSees(activity as { source: string; startTime: string; startTimeLocal: string | null })) continue;
+        const startHourLocal = activity
+          ? Number((activity.startTimeLocal ?? activity.startTime!).slice(11, 13))
+          : undefined;
+        completedRuns.push({
+          workoutId: w.id,
+          activityId: match?.activityId,
+          category: w.category as WorkoutCategory,
+          discipline: disciplineOf(w.category, w.sport),
+          // audit#2 #11: the credited window is when the run actually happened — the matched activity's local start
+          // hour (evening = 17:00 or later), not the planned slot. The planned slot answers only when no activity
+          // matched.
+          window: hourWindow(startHourLocal ?? Number(w.effectiveTime.slice(0, 2))),
+          distanceMeters: activity?.distanceMeters ?? undefined,
+          startHourLocal,
+        });
       }
     }
-  }
 
-  // Fairness spec §4: the day AFTER a coached plan's final day, at ≥85%
-  // block adherence, counts a coached block (→ the Keystone pine).
-  const endedYesterday = await plansEndedOn(db, userId, addDays(date, -1));
-  for (const plan of endedYesterday) {
-    const adh = await coachBlockAdherence(db, userId, plan.id, plan.startDate, plan.endDate, unseenCompletions);
-    if (adh !== null && adh >= COACHED_BLOCK_ADHERENCE) {
-      input.coachedBlockCompleted = true;
-      break;
+    // Unplanned extra sessions: run/strength/yoga activities on this date with no match (audit#2 (c), SIMULATION_VERSION
+    // 7: an unplanned run brings the rain like a planned one; `unplanned` keeps the plan's own rewards with the plan).
+    // The day's window of the range's read (P3a: ±1 day of UTC around the local date, over-inclusive on purpose; the
+    // exact local-date filter below decides), in the read's chronological order.
+    const lo = `${addDays(date, -1)}T00:00:00`;
+    const hi = `${addDays(date, 2)}T00:00:00`;
+    const dayActivities = windowActivities.filter((a) => a.startTime >= lo && a.startTime <= hi);
+    for (const a of dayActivities) {
+      const d = (a.startTimeLocal ?? a.startTime).slice(0, 10);
+      if (d !== date || (a.sport !== "run" && a.sport !== "strength" && a.sport !== "yoga")) continue;
+      completedRuns.push({
+        workoutId: `unplanned-${a.id}`,
+        activityId: a.id,
+        // Non-run unplanned sessions carry their own discipline as the category too, so downstream copy (garden
+        // history) can tell a lift from a run.
+        category: a.sport === "strength" ? "strength" : a.sport === "yoga" ? "yoga" : "easy",
+        discipline: a.sport as Discipline,
+        window: hourWindow(Number((a.startTimeLocal ?? a.startTime).slice(11, 13))),
+        unplanned: true,
+        distanceMeters: a.distanceMeters ?? undefined,
+        startHourLocal: Number((a.startTimeLocal ?? a.startTime).slice(11, 13)),
+      });
     }
-  }
 
-  // Week adherence on Mondays (for consistency unlocks).
-  if (isoWeekday(date) === 1) {
-    const weekStart = addDays(date, -7);
-    const weekEnd = addDays(date, -1);
-    const weekWorkouts = await db
-      .select(plannedRowColumns())
-      .from(plannedWorkouts)
-      .where(
-        and(
-          eq(plannedWorkouts.userId, userId),
-          gte(plannedWorkouts.effectiveDate, weekStart),
-          lte(plannedWorkouts.effectiveDate, weekEnd),
-          isNull(plannedWorkouts.archivedAt),
-        ),
-      );
-    // audit#2 #10: coach-sanctioned skips leave the denominator entirely —
-    // the fairness contract above (§1) promises sanctioned rest never costs
-    // the garden, and a consistency chain zeroed by an agreed taper skip
-    // would cost it weeks of ivy/clematis/wisteria progress. Same exclusion
-    // coachBlockAdherence applies.
-    const planned = weekWorkouts.filter(
-      (w) =>
-        w.category !== "rest" &&
-        !(
-          w.sanctionedBy === "coach" &&
-          (w.completionState === "skipped" || w.completionState === "missed")
-        ),
+    // Adventures: every non-discipline sport on this date. Raw load/duration — the engine applies the effort threshold
+    // so the stored inputs stay honest.
+    const adventures = dayActivities
+      .filter((a) => {
+        const d = (a.startTimeLocal ?? a.startTime).slice(0, 10);
+        return d === date && isAdventureSport(a.sport);
+      })
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((a) => ({
+        sport: a.sport,
+        trainingLoad: a.trainingLoad ?? undefined,
+        durationMin: Math.round(a.durationSeconds / 60),
+      }));
+
+    // audit#2 #9: a skip/miss LANDS in the garden on max(effectiveDate, resolutionDate). Coach-sanctioned skips never
+    // cost the garden (fairness spec §1): excluded from missedRuns, and the FIRST one in any rolling 7 days upgrades the
+    // day to observed rest below.
+    const resolvedHere = resolvedOn.get(date) ?? [];
+    const sanctionedHere = resolvedHere.filter((w) => w.sanctionedBy === "coach");
+    // Audit 2d I-2: a slot completed only by an activity the garden does not see is, to the garden, still open — so it
+    // misses AUTO_MISS_DAYS after its day. The per-day read joined slot, match and activity, walking
+    // planned_workouts_state_idx (completed): slot rowid, then match rowid.
+    const lapsed = completions
+      .filter((c) => {
+        const w = slotById.get(c.workoutId);
+        return (
+          w !== undefined &&
+          w.effectiveDate === addDays(date, -AUTO_MISS_DAYS) &&
+          w.category !== "rest" &&
+          w.sanctionedBy !== "coach" &&
+          c.unseen === 1
+        );
+      })
+      .sort((a, b) => a.slotRowid - b.slotRowid || a.matchRowid - b.matchRowid)
+      .map((c) => slotById.get(c.workoutId)!);
+    const due = [
+      // Card 3 (SIMULATION_VERSION 8): each miss says whose it is, so the engine's discipline table decides what it costs.
+      ...resolvedHere
+        .filter((w) => w.sanctionedBy !== "coach")
+        .map((w) => ({ workoutId: w.id, discipline: disciplineOf(w.category, w.sport) })),
+      ...lapsed.map((w) => ({ workoutId: w.id, discipline: disciplineOf(w.category, w.sport) })),
+    ];
+    return { date, dayWorkouts, completedRuns, adventures, sanctionedHere, due };
+  });
+
+  // A MISS DEBITS ONCE, WHATEVER ITS DATE (from MISS_ONCE_FROM on): one already in an earlier day's recorded input is not
+  // debited again (see EarlierDays for which days those are). One read a chunk of 80 for the range's misses on or after
+  // the gate, and none without one: each workout's earliest recorded debit before the bound.
+  const gated = [...new Set(built.filter((b) => b.date >= MISS_ONCE_FROM).flatMap((b) => b.due.map((m) => m.workoutId)))];
+  const storedDebit = new Map<string, string>();
+  const debitBound = earlier === "built" ? from : to;
+  for (const ids of chunkIds(gated, 80)) {
+    const rows = await db.all<{ w: string; d: string }>(
+      sql`select json_extract(m.value, '$.workoutId') as w, min(${gardenDayInputs.date}) as d from ${gardenDayInputs}, json_each(${gardenDayInputs.input}, '$.missedRuns') m where ${gardenDayInputs.userId} = ${userId} and ${gardenDayInputs.date} < ${debitBound} and json_extract(m.value, '$.workoutId') in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)}) group by w`,
     );
-    if (planned.length > 0) {
-      const completed = planned.filter(
-        (w) => w.completionState === "completed",
-      );
-      // Rulings 2d-R1, 2d-R3: a slot whose completion the garden does not see is not done here either — the same
-      // reading as the day's own completed-slot path above.
-      const unseen = await unseenCompletions(db, completed.map((w) => w.id));
-      const done = completed.filter((w) => !unseen.has(w.id)).length;
-      input.weekAdherence = done / planned.length;
-    }
+    for (const r of rows) storedDebit.set(r.w, r.d);
   }
+  // The range's own earlier days, as the walk writes them before the next is built. From live tables a workout lands on
+  // one day only, so this never fires today; it is kept so the rule reads as the per-day build's did, whatever lands.
+  const builtDebits = new Set<string>();
+  const debitedBefore = (workoutId: string, date: LocalDate): boolean => {
+    const d = storedDebit.get(workoutId);
+    return (d !== undefined && d < date) || (earlier === "built" && builtDebits.has(workoutId));
+  };
 
-  return input;
+  // The recent runs a settled night asks after (a RUN within DEW_TENDED_DAYS, by local start), one read for the range.
+  const needsRecentRun = built.filter((b) => {
+    if (b.date < DEW_EPOCH) return false;
+    const h = healthOn.get(b.date);
+    if (!h) return false;
+    const night = nightState({ hrv: h.hrv, sleepHrvBase: h.sleepHrvBase, sleepHrvSd: h.sleepHrvSd, recoveryScore: h.recoveryScore });
+    return night === "settled" && !b.completedRuns.some((r) => (r.discipline ?? "run") === "run");
+  });
+  const recentRunStarts =
+    needsRecentRun.length > 0
+      ? (
+          await db
+            .select({ startTimeLocal: activities.startTimeLocal })
+            .from(activities)
+            .where(
+              and(
+                eq(activities.userId, userId),
+                eq(activities.sport, "run"),
+                gte(activities.startTimeLocal, addDays(needsRecentRun[0]!.date, -DEW_TENDED_DAYS)),
+                lt(activities.startTimeLocal, addDays(needsRecentRun[needsRecentRun.length - 1]!.date, 1)),
+                gardenSeesSql(),
+              ),
+            )
+        ).flatMap((r) => (r.startTimeLocal === null ? [] : [r.startTimeLocal]))
+      : [];
+
+  // SECOND PASS, in date order: what each day's misses, the week behind it and its night make of it.
+  const out: GardenDayInput[] = [];
+  for (const { date, dayWorkouts, completedRuns, adventures, sanctionedHere, due } of built) {
+    // The gate itself: a day before it is built as it always was (stored history replays as it did).
+    const missedRuns = date < MISS_ONCE_FROM ? due : due.filter((m) => !debitedBefore(m.workoutId, date));
+    for (const m of missedRuns) builtDebits.add(m.workoutId);
+    let mercyToday = false;
+    if (sanctionedHere.length > 0) {
+      // The rolling-week lookback counts prior sanctions by the same landing date (audit#2 #9).
+      const weekBack = addDays(date, -6);
+      mercyToday = !sanctionLandings.some((l) => l >= weekBack && l < date);
+    }
+
+    const hasRest = dayWorkouts.some((w) => w.category === "rest");
+    const hasNonRest = dayWorkouts.some((w) => w.category !== "rest");
+    // audit#2 (b): taper shelter — the 21 days before prefs.raceDate through the race day, on a day that schedules no
+    // run, read as observed rest.
+    const taperShelter =
+      prefs.raceDate !== null &&
+      date >= addDays(prefs.raceDate, -21) &&
+      date <= prefs.raceDate &&
+      !dayWorkouts.some((w) => w.category !== "rest" && disciplineOf(w.category, w.sport) === "run");
+    const restObserved =
+      (hasRest && !hasNonRest && completedRuns.length === 0 && missedRuns.length === 0) ||
+      // Mercy day: agreed rest is keeping the plan, not breaking it.
+      (mercyToday && completedRuns.length === 0) ||
+      taperShelter;
+
+    // Plan gap: no active plan covers this date. audit#2 (a): a NULL bound is derived from the min/max effective_date of
+    // the plan's own unarchived workouts; a plan with no workouts covers nothing.
+    const covered = plans.some((p) => {
+      const start = p.startDate ?? workoutBounds.get(p.id)?.min ?? null;
+      const end = p.endDate ?? workoutBounds.get(p.id)?.max ?? null;
+      return start !== null && end !== null && start <= date && end >= date;
+    });
+    const planGap = !covered && dayWorkouts.length === 0;
+
+    const restModeActive = prefs.gardenRestMode && (!prefs.gardenRestModeUntil || prefs.gardenRestModeUntil >= date);
+
+    const input: GardenDayInput = {
+      date,
+      completedRuns,
+      restObserved,
+      missedRuns,
+      restModeActive,
+      planGap,
+    };
+
+    if (adventures.length > 0) input.adventures = adventures;
+    const healthRow = healthOn.get(date);
+    const recovery = recoveryScoreFrom(healthRow?.recoveryScore, healthRow?.fatigueScore);
+    if (recovery !== undefined) input.recoveryScore = recovery;
+    // Dew (sleep/recovery 0020): did the night INTO this date settle the body? daily_health rows are wake-date keyed.
+    // DEW_EPOCH: nights before the feature shipped derive NOTHING, on every path. Tended-ness (option C) is a RUN within
+    // DEW_TENDED_DAYS, running today included, from the durable activities table.
+    if (date >= DEW_EPOCH && healthRow) {
+      const night = nightState({
+        hrv: healthRow.hrv,
+        sleepHrvBase: healthRow.sleepHrvBase,
+        sleepHrvSd: healthRow.sleepHrvSd,
+        recoveryScore: healthRow.recoveryScore,
+      });
+      if (night !== "gap") {
+        input.settledNight = night === "settled";
+        if (input.settledNight) {
+          const ranToday = completedRuns.some((r) => (r.discipline ?? "run") === "run");
+          const since = addDays(date, -DEW_TENDED_DAYS);
+          const until = addDays(date, 1);
+          if (ranToday || recentRunStarts.some((s) => s >= since && s < until)) input.dew = true;
+        }
+      }
+    }
+
+    // Fairness spec §4: the day AFTER a coached plan's final day, at ≥85% block adherence, counts a coached block (→ the
+    // Keystone pine).
+    for (const plan of endedBlocks.get(addDays(date, -1)) ?? []) {
+      if (!adherence.has(plan.id)) {
+        adherence.set(plan.id, await coachBlockAdherence(db, userId, plan.id, plan.startDate, plan.endDate, unseenCompletions));
+      }
+      const adh = adherence.get(plan.id)!;
+      if (adh !== null && adh >= COACHED_BLOCK_ADHERENCE) {
+        input.coachedBlockCompleted = true;
+        break;
+      }
+    }
+
+    // Week adherence on Mondays (for consistency unlocks): the seven days before, from the range's slots.
+    if (isoWeekday(date) === 1) {
+      const weekWorkouts: typeof slotRows = [];
+      for (let d = addDays(date, -7); d <= addDays(date, -1); d = addDays(d, 1)) weekWorkouts.push(...(slotsOn.get(d) ?? []));
+      // audit#2 #10: coach-sanctioned skips leave the denominator entirely (the same exclusion coachBlockAdherence
+      // applies).
+      const planned = weekWorkouts.filter(
+        (w) =>
+          w.category !== "rest" &&
+          !(w.sanctionedBy === "coach" && (w.completionState === "skipped" || w.completionState === "missed")),
+      );
+      if (planned.length > 0) {
+        const completed = planned.filter((w) => w.completionState === "completed");
+        // Rulings 2d-R1, 2d-R3: a slot whose completion the garden does not see is not done here either.
+        const done = completed.filter((w) => !unseen.has(w.id)).length;
+        input.weekAdherence = done / planned.length;
+      }
+    }
+
+    out.push(input);
+  }
+  return out;
 }
 
 /** Of these completed workouts, the ones whose active completion is an activity the garden does not see
@@ -795,6 +853,13 @@ const CATCH_UP_MAX_DAYS = 45;
  */
 const MARKER_CHECK_DAYS = 7;
 
+/**
+ * How many days an UNCAPPED walk builds at once (`loadDayInputs`; a capped walk builds its cap at once). The build costs
+ * about ten reads whatever the span, so the span only bounds the rows one read hands back: a month of slots, activities and
+ * nights. The dev seed and the staging parity replay are the uncapped walks.
+ */
+const WALK_WINDOW_DAYS = 31;
+
 interface WalkLimits {
   /** Stop after this many simulated days (`capped` in the result). */
   maxDays?: number;
@@ -840,6 +905,10 @@ async function walkForward(
   let capped = false;
   let halted = false;
   let date = addDays(snapshot.state.lastSimulatedDate, 1);
+  // The inputs of the days ahead, built a window at a time (`loadDayInputs`). Each day's rows are written as it is
+  // walked, before the next day is simulated — and so before the next window is built, which reads the days before it
+  // as recorded (a miss debits once), exactly as the per-day walk did.
+  let ahead: GardenDayInput[] = [];
   while (date < today) {
     // P3d: a capped walk stops mid-history instead of burning through the
     // subrequest budget; the caller's cursor makes it resumable.
@@ -858,7 +927,14 @@ async function walkForward(
     const graceDate = addDays(today, -2);
     if (date > graceDate && !(await dayFullyResolved(db, userId, date))) break;
 
-    const input = await buildDayInput(db, userId, date, prefs);
+    if (ahead.length === 0) {
+      // As far as this walk may go: its cap, or a window of WALK_WINDOW_DAYS uncapped, and never today.
+      const span = maxDays !== undefined ? maxDays - simulated : WALK_WINDOW_DAYS;
+      const last = addDays(date, span - 1) < addDays(today, -1) ? addDays(date, span - 1) : addDays(today, -1);
+      ahead = await loadDayInputs(db, userId, date, last, prefs, "built");
+    }
+    const input = ahead.shift()!;
+    if (input.date !== date) throw new Error(`garden walk: built ${input.date} for ${date}`);
     const result = simulateDay(snapshot, input);
     snapshot = result.snapshot;
     simulated += 1;
@@ -1032,8 +1108,10 @@ async function walkOn(
   );
 
   // A capped walk persists where it stopped — the same state the walk had reached day by day — and the next
-  // call walks on from there.
-  await persistSnapshot(db, userId, snapshot);
+  // call walks on from there. A walk that simulated no day changed nothing: garden_state already holds `snapshot`
+  // (it is the snapshot this walk started from), so nothing is written — the steady hourly run, and every garden read
+  // between days, spent a persist (garden_state, the plant projection rewritten, the wildlife reads) on no change.
+  if (simulatedDays > 0) await persistSnapshot(db, userId, snapshot);
   return {
     simulatedDays,
     eventsEmitted,
@@ -1729,24 +1807,18 @@ export async function previewToday(
     let events: GardenEvent[] = [];
     let todayInput: GardenDayInput | null = null;
     let todayShield: { adventureFrozen: boolean; graceDay: boolean; dewToday?: boolean } | undefined;
-    for (
-      let date = addDays(snapshot.state.lastSimulatedDate, 1);
-      date <= today;
-      date = addDays(date, 1)
-    ) {
-      let input: GardenDayInput;
-      try {
-        input = await buildDayInput(db, userId, date, prefs);
-      } catch {
-        input = {
-          date,
-          completedRuns: [],
-          missedRuns: [],
-          restObserved: false,
-          restModeActive: cursor.state.restMode,
-          planGap: false,
-        };
-      }
+    // Every day of the fold built at once, each from the inputs stored before it ("stored": the preview stores nothing).
+    const from = addDays(snapshot.state.lastSimulatedDate, 1);
+    const built = await loadDayInputs(db, userId, from, today, prefs, "stored").catch(() => null);
+    for (let date = from, i = 0; date <= today; date = addDays(date, 1), i++) {
+      const input: GardenDayInput = built?.[i] ?? {
+        date,
+        completedRuns: [],
+        missedRuns: [],
+        restObserved: false,
+        restModeActive: cursor.state.restMode,
+        planGap: false,
+      };
       // Today is still under way: its end-of-day costs wait for the day to close (review 2026-12-14, card 2). The
       // flag is the preview's alone; `input` itself, handed back as todayInput, stays as stored inputs are.
       const step = simulateDay(cursor, date === today ? { ...input, dayInProgress: true } : input);

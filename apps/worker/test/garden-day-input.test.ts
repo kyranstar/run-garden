@@ -19,6 +19,7 @@ import {
   resimulateFrom,
 } from "../src/services/garden-sync.js";
 import { makeTestDb, makeTestUser, pinMiddayToday } from "./helpers.js";
+import { proveRangeBuild } from "./garden-range-proof.js";
 
 beforeEach(() => {
   pinMiddayToday();
@@ -316,7 +317,8 @@ describe("wildlife `since` records the arrival date (audit#2 #22)", () => {
       .set({ since: addDays(today, -2) })
       .where(eq(schema.gardenWildlife.id, `${userId}:rabbits`));
 
-    await advanceGarden(db, userId, prefs);
+    // The next persist is the next walk that simulates a day (a walk of no day writes nothing): tomorrow's.
+    await advanceGarden(db, userId, prefs, new Date(Date.now() + 86_400_000));
     const [rabbits] = await db
       .select()
       .from(schema.gardenWildlife)
@@ -448,6 +450,10 @@ describe("bounded unmatched-activity query (P3a) — values identical to the old
     const dayAfter = await buildDayInput(db, userId, addDays(d, 1), prefs);
     expect(dayAfter.completedRuns.filter((r) => r.unplanned)).toHaveLength(0);
     expect(dayAfter.adventures).toBeUndefined();
+
+    // And the range build (perf/range-built-garden) builds every one of these days as the per-day build did, its
+    // window of the range's one read taken day by day (garden-range-proof.ts).
+    await proveRangeBuild(db, userId, prefs, addDays(d, -3), addDays(d, 3));
   });
 });
 

@@ -1423,8 +1423,8 @@ describe("within a request's budget, on a realistic account", () => {
     const costs = await sweep();
     console.log(`mark-done, Monday, mark and undo at 0..7 days back: ${costs.join(", ")}`);
     expect(Math.max(...costs), costs.join(",")).toBeLessThanOrEqual(45);
-    // Two of the garden's days fit, and three don't: measured 52.
-    expect(MARK_DONE_REPLAY_MAX_DAYS).toBe(2);
+    // Five of the garden's days fit, and six don't: measured 46 (the range build, perf/range-built-garden; before it, two fit).
+    expect(MARK_DONE_REPLAY_MAX_DAYS).toBe(5);
   });
 
   it("an undo on a stopped plan's own day, an outline and a written session", { timeout: 120_000 }, async () => {

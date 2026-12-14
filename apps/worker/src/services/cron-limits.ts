@@ -1,14 +1,20 @@
 /**
  * How many days the hourly cron's garden step may simulate in one invocation — the plain walk forward, a restore's
- * catch-up step and a version upgrade's rebuild alike (cron reliability, part 2). A day costs ~0.8 ms of CPU in node
- * and ~11 D1 statements; a garden 45 days behind cost one invocation 36 ms and 480 statements on a realistic account,
- * several times what the free plan lets an invocation spend. The daily case walks one day; anything longer finishes
- * over the next runs, each persisting where it stopped (and each garden read walks REQUEST_REPLAY_MAX_DAYS of it).
+ * catch-up step and a version upgrade's rebuild alike (cron reliability, part 2). A garden 45 days behind once cost one
+ * invocation 36 ms and 480 statements on a realistic account, several times what the free plan lets an invocation spend.
+ * The daily case walks one day; anything longer finishes over the next runs, each persisting where it stopped (and each
+ * garden read walks REQUEST_REPLAY_MAX_DAYS of it).
+ *
+ * WHAT A DAY COSTS (perf/range-built-garden, garden-range-inputs.test.ts): the days are built a range at a time — about
+ * eight reads for the whole step, where each day used to read about eleven — so a step is ~17 statements of its own plus
+ * ~2.3 a day (the day's input, its events, a Monday's checkpoint). The cap was 3: a walk of 3 days cost 49 statements and a
+ * replay step 37, ~7.4 ms of node CPU (less SQLite's own) on a realistic account. At 7, a walk costs 35-40 and a replay
+ * step 31, ~6 ms: more days for less than 3 cost.
  *
  * It lives here, not in index.ts: every value the Worker's entry module exports is taken as an entrypoint, and workerd
  * refuses to start on one that is not a function or handler (a number here stopped `wrangler dev` cold).
  */
-export const CRON_GARDEN_MAX_DAYS = 3;
+export const CRON_GARDEN_MAX_DAYS = 7;
 
 /**
  * How many days the garden's replay may walk in one invocation of the half-hourly COROS sweep — the read's replay
@@ -17,9 +23,10 @@ export const CRON_GARDEN_MAX_DAYS = 3;
  * checkpoint to the garden's day uncapped: ~9 days, 123 D1 statements and 9-22 ms of node CPU — the largest step of
  * the heaviest invocation in the cron system. The replay is on record before it purges anything (resimulateFrom), so
  * the rest is safe to leave: the hourly's garden step walks on (CRON_GARDEN_MAX_DAYS a run), and so do the next sweep
- * and any garden read; the rendered garden keeps what it showed until the walk passes it.
+ * and any garden read; the rendered garden keeps what it showed until the walk passes it. Raised from 3 to 7 with the
+ * range build, on the hourly's own measure (CRON_GARDEN_MAX_DAYS): 7 days now cost less than 3 did, in statements and CPU.
  */
-export const SWEEP_REPLAY_MAX_DAYS = 3;
+export const SWEEP_REPLAY_MAX_DAYS = 7;
 
 /**
  * How many days of garden one REQUEST may walk or replay (cron reliability, part 4): the garden page's walk
@@ -31,15 +38,21 @@ export const SWEEP_REPLAY_MAX_DAYS = 3;
  * busy runner (~3 ms on the reference one) and ~70 statements: within the ~10 ms node budget part 2 kept the crons to,
  * with room for the request's own work. The rest stays on record (account_state.garden_changed_from); the next request
  * or cron walks on from it, and the rendered garden keeps what it showed until the walk passes it — never rewound.
+ *
+ * Raised from 7 to 14 with the range build (perf/range-built-garden; see CRON_GARDEN_MAX_DAYS for what a day costs now). On
+ * the realistic account a step of 7 cost 100-103 statements walking and 76-77 replaying, ~14 ms of node CPU less SQLite's;
+ * a step of 14 costs 53-59 walking and 43-55 replaying, ~10 ms. Still over the 45 a request holds to (principles §8), as 7
+ * was: the garden page with a replay pending spends ~24 of its own besides.
  */
-export const REQUEST_REPLAY_MAX_DAYS = 7;
+export const REQUEST_REPLAY_MAX_DAYS = 14;
 
 /**
- * How many days of garden Mark done may replay in its own request: fewer than `REQUEST_REPLAY_MAX_DAYS`, whose ~70 statements
- * don't fit a request that holds to 45 (mark-done.test.ts pins what this costs, at every distance back). The rest stays on
- * record, as it does for any request, and the next garden read or cron walks on from it.
+ * How many days of garden Mark done may replay in its own request: fewer than `REQUEST_REPLAY_MAX_DAYS`, whose step doesn't
+ * fit a request that holds to 45 (mark-done.test.ts pins what this costs, at every distance back). The rest stays on
+ * record, as it does for any request, and the next garden read or cron walks on from it. Raised from 2 to 5 with the range
+ * build (perf/range-built-garden): 5 measures at most 43 of the 45, and 6 measures 46.
  */
-export const MARK_DONE_REPLAY_MAX_DAYS = 2;
+export const MARK_DONE_REPLAY_MAX_DAYS = 5;
 
 /**
  * The coach designer's runs (Stage 3 spec §2) are stepped by the client while its screen is open — one model call a

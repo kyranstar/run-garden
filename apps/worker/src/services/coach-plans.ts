@@ -108,6 +108,33 @@ export async function plansEndedOn(
   return rows.filter((p) => !isLoosePlan(p));
 }
 
+/** `plansEndedOn` for every end day from `fromEnd` through `toEnd` at once (the garden's range build, garden-sync.ts
+ * `loadDayInputs`): the same blocks, the same statuses, loose buckets left out. One read. */
+export async function plansEndedBetween(
+  db: Db,
+  userId: string,
+  fromEnd: string,
+  toEnd: string,
+): Promise<Array<{ id: string; name: string; startDate: string; endDate: string }>> {
+  const rows = await db
+    .select({
+      id: coachPlans.id,
+      name: coachPlans.name,
+      startDate: coachPlans.startDate,
+      endDate: coachPlans.endDate,
+    })
+    .from(coachPlans)
+    .where(
+      and(
+        eq(coachPlans.userId, userId),
+        gte(coachPlans.endDate, fromEnd),
+        lte(coachPlans.endDate, toEnd),
+        inArray(coachPlans.status, ["active", "completed"]),
+      ),
+    );
+  return rows.filter((p) => !isLoosePlan(p));
+}
+
 
 /**
  * A coach plan row as a training line's block (the one mapping every reader of lines uses). The block's OWN race (the
