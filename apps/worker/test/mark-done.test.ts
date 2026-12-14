@@ -1067,13 +1067,13 @@ describe("the garden", () => {
     const p = await seedCourse();
     const date = addDays(MON, -7);
     const id = await outline(p, date, "missed", { resolutionDate: addDays(MON, -1) });
-    expect((await input(addDays(MON, -1))).missedRuns).toEqual([{ workoutId: id }]);
+    expect((await input(addDays(MON, -1))).missedRuns).toEqual([{ workoutId: id, discipline: "yoga" }]);
     await mark(id, true);
     expect((await input(addDays(MON, -1))).missedRuns).toEqual([]);
     expect((await input(date)).completedRuns).toHaveLength(1);
     await mark(id, false);
     expect((await input(date)).completedRuns).toEqual([]);
-    expect((await input(MON)).missedRuns).toEqual([{ workoutId: id }]);
+    expect((await input(MON)).missedRuns).toEqual([{ workoutId: id, discipline: "yoga" }]);
   });
 
   it("the week's adherence reads it as done", async () => {
