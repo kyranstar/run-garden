@@ -94,7 +94,7 @@ describe("the card", () => {
 describe("a name that is a button", () => {
   it("opens on a mouse's hover after a beat, stays while the pointer is on the card, and closes once it leaves both", () => {
     vi.useFakeTimers();
-    render(createElement(MoveCard, { move: goblet, dose: "3×8" }, "Goblet squat"));
+    render(createElement(MoveCard, { move: goblet, dose: "3×8", children: "Goblet squat" }));
     const name = term("Goblet squat")!;
     pointer(name, "pointerover", "mouse");
     expect(card()).toBeNull();
@@ -116,7 +116,7 @@ describe("a name that is a button", () => {
 
   it("a finger's pointer opens nothing by itself; its tap opens the card and keeps it, and a second tap closes it", () => {
     vi.useFakeTimers();
-    render(createElement(MoveCard, { move: goblet }, "Goblet squat"));
+    render(createElement(MoveCard, { move: goblet, children: "Goblet squat" }));
     const name = term("Goblet squat")!;
     pointer(name, "pointerover", "touch");
     act(() => vi.advanceTimersByTime(500));
@@ -136,8 +136,8 @@ describe("a name that is a button", () => {
       createElement(
         "div",
         null,
-        createElement(MoveCard, { move: goblet }, "Goblet squat"),
-        createElement(MoveCard, { move: squat }, "Box squat"),
+        createElement(MoveCard, { move: goblet, children: "Goblet squat" }),
+        createElement(MoveCard, { move: squat, children: "Box squat" }),
         createElement("p", { id: "elsewhere" }, "elsewhere"),
       ),
     );
@@ -161,7 +161,7 @@ describe("a name that is a button", () => {
   });
 
   it("goes inside the dialog that holds the name, so the dialog's modality covers it", () => {
-    render(createElement("div", { role: "dialog", "aria-modal": "true" }, createElement(MoveCard, { move: goblet }, "Goblet squat")));
+    render(createElement("div", { role: "dialog", "aria-modal": "true" }, createElement(MoveCard, { move: goblet, children: "Goblet squat" })));
     act(() => term("Goblet squat")!.click());
     expect(card()!.parentElement?.getAttribute("role")).toBe("dialog");
   });
@@ -171,7 +171,7 @@ describe("a name inside another control (hover)", () => {
   it("opens on a mouse's hover only, hidden from a screen reader; a press inside it is not the control's", () => {
     vi.useFakeTimers();
     const onRow = vi.fn();
-    render(createElement("button", { type: "button", onClick: onRow }, createElement(MoveCard, { move: goblet, mode: "hover" }, "Goblet squat")));
+    render(createElement("button", { type: "button", onClick: onRow }, createElement(MoveCard, { move: goblet, mode: "hover", children: "Goblet squat" })));
     const name = document.querySelector<HTMLElement>(".move-hover")!;
     expect(document.querySelector("button.move-term")).toBeNull();
     pointer(name, "pointerover", "touch");

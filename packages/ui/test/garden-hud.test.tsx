@@ -21,7 +21,7 @@ import { renderToStaticMarkup as render } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { DisciplineBalance, WorkoutDto } from "@rg/api-client";
 import type { ReadinessVerdict } from "@rg/domain";
-import { DEFAULT_GARDEN_CONFIG, initialSnapshot, type GardenSnapshot, type GardenState } from "@rg/garden-engine";
+import { DEFAULT_GARDEN_CONFIG, initialSnapshot, type EngineGardenState, type GardenSnapshot } from "@rg/garden-engine";
 import {
   BalanceStrip,
   coachClause,
@@ -256,7 +256,7 @@ describe("loopLine (the loop, stated on every visit)", () => {
  * One function answers now, so these are the branches that answer differently.
  */
 describe("forecastVoice: which branches speak a loss", () => {
-  const base = (over: Partial<GardenState> = {}): GardenSnapshot => {
+  const base = (over: Partial<EngineGardenState> = {}): GardenSnapshot => {
     const s = initialSnapshot("2026-08-01");
     return { ...s, state: { ...s.state, ...over } };
   };

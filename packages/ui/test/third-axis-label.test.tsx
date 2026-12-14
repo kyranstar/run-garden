@@ -11,8 +11,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import type { DisciplineBalance, InsightsResponse } from "@rg/api-client";
 import { disciplineLabel, sessionNoun } from "@rg/analytics";
-import { sportLabel } from "@rg/domain";
-import { initialSnapshot, type GardenEvent } from "@rg/garden-engine";
+import { sportLabel, type GardenEvent } from "@rg/domain";
+import { initialSnapshot } from "@rg/garden-engine";
 import { CATEGORY_LABELS } from "../src/components.js";
 import { BalanceDetail, BalanceStrip } from "../src/screens/garden.js";
 import { NUDGE_DISCIPLINE_LABEL } from "../src/screens/codex.js";
@@ -92,8 +92,9 @@ describe('the third axis is "Yoga & mobility" wherever it is rendered', () => {
   });
 
   it("the codex's discipline chip, the arrival line and the shared discipline label", () => {
+    const lifeTended: GardenEvent = { id: "e1", kind: "life_tended", date: "2026-10-07", seq: 1, simulationVersion: 1 };
     expect(NUDGE_DISCIPLINE_LABEL).toEqual({ run: "Run", strength: "Lift", yoga: "Yoga & mobility" });
-    expect(eventSentence({ kind: "life_tended", date: "2026-10-07", seq: 1 } as GardenEvent)).toBe(
+    expect(eventSentence(lifeTended)).toBe(
       "Yoga & mobility brought the meadow back to life.",
     );
     expect(disciplineLabel("yoga")).toBe("Yoga & mobility");

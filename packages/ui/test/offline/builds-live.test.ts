@@ -92,7 +92,7 @@ describe("live sessions", () => {
     const db = await openOfflineDb(new IDBFactory());
     const puts: number[] = [];
     const counted: OfflineDb = { ...db, put: (store, key, value) => (puts.push((value as { stepIndex: number }).stepIndex), db.put(store, key, value)) };
-    const writer = createLiveWriter(counted, { target: new EventTarget(), doc: Object.assign(new EventTarget(), { visibilityState: "visible" }) });
+    const writer = createLiveWriter(counted, { target: new EventTarget(), doc: Object.assign(new EventTarget(), { visibilityState: "visible" as DocumentVisibilityState }) });
     const s = newLiveSession({ workoutId: "w1", buildId: "b1", recorder: {}, now: 1 });
     writer.write({ ...s, stepIndex: 1 });
     await vi.advanceTimersByTimeAsync(200);

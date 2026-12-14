@@ -131,11 +131,12 @@ describe("Tooltip, live", () => {
   it("inside a sheet, Escape closes the tooltip first and the sheet only on the next press", () => {
     function Host() {
       const [open, setOpen] = useState(true);
-      return createElement(
-        Sheet,
-        { open, onClose: () => setOpen(false), title: "Filters" },
-        createElement(Tooltip, { term: "Isometric", tip: SENTENCE }),
-      );
+      return createElement(Sheet, {
+        open,
+        onClose: () => setOpen(false),
+        title: "Filters",
+        children: createElement(Tooltip, { term: "Isometric", tip: SENTENCE }),
+      });
     }
     mount(createElement(Host));
     const b = term();

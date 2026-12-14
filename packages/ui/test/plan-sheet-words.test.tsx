@@ -11,7 +11,7 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CoachPlanDto, PlanDetailResponse, PlanSummaryDto, TrainingLineDto } from "@rg/api-client";
-import { CoachOpenContext } from "../src/screens/studio/coach-ask.js";
+import { CoachOpenContext, type CoachOpenArgs } from "../src/screens/studio/coach-ask.js";
 import { LineSheet, PlanSheet } from "../src/screens/plan-sheet.js";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -56,7 +56,7 @@ const summary = (over: Partial<PlanSummaryDto> = {}): PlanSummaryDto => ({
   ...over,
 });
 
-function mount(el: () => React.ReactElement, plans: PlanSummaryDto[] | null, open: (a?: { request?: string }) => void = () => undefined, details: CoachPlanDto[] = []) {
+function mount(el: () => React.ReactElement, plans: PlanSummaryDto[] | null, open: (a?: CoachOpenArgs) => void = () => undefined, details: CoachPlanDto[] = []) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   for (const p of details) qc.setQueryData(["plan-detail", p.id], detailOf(p));
   if (plans) qc.setQueryData(["plans"], { plans });
@@ -123,7 +123,7 @@ describe("the plan sheet's words", () => {
   it("a line of several phases says its plan's words too, found by the line's key", () => {
     const a = { id: "r1", discipline: "run", status: "completed", name: "Bridge", startDate: "2026-09-28", endDate: "2026-10-11", planRaceDate: null, futureSessions: 0 } as const;
     const b = { id: "r2", discipline: "run", status: "active", name: "Base", startDate: "2026-10-12", endDate: "2026-11-08", planRaceDate: null, futureSessions: 9 } as const;
-    const line: TrainingLineDto = { key: "run:r1", discipline: "run", name: "Running", phases: [a, b], currentPhaseId: "r2", startDate: a.startDate, endDate: b.endDate, goalRaceDate: null, ended: false };
+    const line: TrainingLineDto = { key: "run:r1", programId: null, discipline: "run", name: "Running", phases: [a, b], currentPhaseId: "r2", startDate: a.startDate, endDate: b.endDate, goalRaceDate: null, ended: false };
     mount(
       () => createElement(LineSheet, { lineKey: "run:r1", lines: [line], plans: [block("r1"), block("r2")], today: "2026-10-20", todayKnown: true, onClose: () => undefined, onRename: () => undefined }),
       [summary({ id: "pl2", lineKey: "run:r1", purpose: "Get back to running", onEnd: "continue" })],

@@ -529,7 +529,6 @@ describe("ProposalCard renders a closed, addressable disclosure", () => {
     const html = render(
       createElement(ProposalCard, {
         proposal,
-        title: proposal.title,
         onApprove: () => undefined,
         onDecline: () => undefined,
       }),

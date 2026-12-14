@@ -4,7 +4,7 @@
  * the words written; the quests — each objective's bar, its words and one gentle line; the records — runs, strength (the
  * lifts' top sets) and holds; and the order of the place. Synthetic data only.
  */
-import { createElement, type ReactElement } from "react";
+import { createElement, type ComponentProps, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider, type UseQueryResult } from "@tanstack/react-query";
@@ -414,7 +414,7 @@ describe("the quests: the board's objectives and its actions, under Growth", () 
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     qc.setQueryData(OBJECTIVE_BOARD_QUERY, board);
     qc.setQueryData(["settings"], { prefs: { ...DEFAULT_SCHEDULING_PREFERENCES, units: "km", weightUnit: "kg" } });
-    return render(createElement(ObjectivesScreen, { variant: "quests" }), { qc });
+    return render(createElement<NonNullable<ComponentProps<typeof ObjectivesScreen>>>(ObjectivesScreen, { variant: "quests" }), { qc });
   }
 
   it("a Quests heading with New objective, one row per objective under way, the completed ones one tap down", () => {

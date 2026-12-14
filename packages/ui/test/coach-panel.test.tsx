@@ -218,10 +218,7 @@ describe("ProposalCard", () => {
   });
 });
 
-// ── 4. The thread itself ───────────────────────────────────────────────────
-
-const thread = (messages: CoachMessageDto[], proposals: CoachProposalDto[] = []) =>
-  render(createElement(CoachThread, { items: buildThread(messages, proposals) }));
+// ── 4. A proposal's discipline and dates ──────────────────────────────────
 
 describe("proposalDiscipline + pendingByDate", () => {
   it("derives discipline from ops' sessions", () => {

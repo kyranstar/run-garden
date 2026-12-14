@@ -370,6 +370,7 @@ describe("Your plans", () => {
   });
   const mkLine = (phases: TrainingLineDto["phases"], extra: Partial<TrainingLineDto> = {}): TrainingLineDto => ({
     key: `run:${phases[0]!.id}`,
+    programId: null,
     discipline: "run",
     name: "Running",
     phases,
@@ -388,7 +389,7 @@ describe("Your plans", () => {
   ];
   const multi = mkLine(threePhases, { currentPhaseId: "a2", goalRaceDate: "2026-12-12" });
   const names = (es: ReturnType<typeof planEntries>["live"]) =>
-    es.map((e) => (e.kind === "line" ? `line:${e.line.key}` : e.kind === "plan" ? e.plan.id : e.program.id));
+    es.map((e) => (e.kind === "line" ? `line:${e.line.key}` : e.kind === "program" ? e.program.id : e.plan.id));
 
   it("a line's row reads its kind, the phase it is in, and what it builds toward", () => {
     expect(lineRowState(multi, "2026-09-02")).toEqual({

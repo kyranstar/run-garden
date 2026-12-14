@@ -13,7 +13,7 @@
  *
  * The garden home is rendered whole against a stubbed worker (only the canvas scene is stubbed). Synthetic data only.
  */
-import { act, createElement } from "react";
+import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -159,7 +159,7 @@ async function mount(today: Record<string, unknown>, o: { coach?: CoachOpener | 
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   root = createRoot(host);
   const coach = o.coach === undefined ? { open: () => undefined } : o.coach;
-  let el = createElement(MemoryRouter, null, createElement(GardenScreen));
+  let el: ReactElement = createElement(MemoryRouter, null, createElement(GardenScreen));
   if (coach) el = createElement(CoachOpenContext.Provider, { value: coach }, el);
   if (o.seeing) el = createElement(CoachSeeingContext.Provider, { value: o.seeing }, el);
   act(() => {

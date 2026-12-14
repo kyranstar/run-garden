@@ -23,7 +23,7 @@ const phases: TrainingLineDto["phases"] = [
   { id: "r1", discipline: "run", status: "active", name: "Base", startDate: "2026-08-03", endDate: "2026-08-23", planRaceDate: null, futureSessions: 0 },
   { id: "r2", discipline: "run", status: "active", name: "Race build", startDate: "2026-08-24", endDate: "2026-09-13", planRaceDate: null, futureSessions: 0 },
 ];
-const line: TrainingLineDto = { key: "run:r1", discipline: "run", name: "Running", phases, currentPhaseId: "r1", startDate: "2026-08-03", endDate: "2026-09-13", goalRaceDate: null, ended: false };
+const line: TrainingLineDto = { key: "run:r1", programId: null, discipline: "run", name: "Running", phases, currentPhaseId: "r1", startDate: "2026-08-03", endDate: "2026-09-13", goalRaceDate: null, ended: false };
 
 const summary = (over: Partial<PlanSummaryDto> = {}): PlanSummaryDto => ({
   id: "c1",

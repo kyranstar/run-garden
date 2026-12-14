@@ -123,7 +123,7 @@ describe("prose never wears the label primitive", () => {
       expiresAt: "2026-08-08",
     } as CoachProposalDto;
     const html = render(
-      createElement(ProposalCard, { proposal, title: proposal.title, onApprove: noop, onDecline: noop }),
+      createElement(ProposalCard, { proposal, onApprove: noop, onDecline: noop }),
     );
     expect(html).toContain("note note-warn");
     expect(html).toContain("The trade-off");

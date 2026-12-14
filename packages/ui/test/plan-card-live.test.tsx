@@ -79,9 +79,10 @@ async function mount(c: CoachConversationCardDto, closed = false) {
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
-  client = primedClient();
+  const qc = primedClient();
+  client = qc;
   await act(async () => {
-    root!.render(createElement(MemoryRouter, null, createElement(QueryClientProvider, { client }, createElement(PlanCard, { card: c, closed }))));
+    root!.render(createElement(MemoryRouter, null, createElement(QueryClientProvider, { client: qc }, createElement(PlanCard, { card: c, closed }))));
   });
 }
 

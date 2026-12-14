@@ -96,8 +96,8 @@ describe("studioResults", () => {
     const ctx: StudioCtx = {
       ...emptyStudioCtx,
       prefs: new Map([
-        ["gobletSquat", { rating: null, pinned: true, excluded: false, lastDoneOn: null, timesDone30d: 0 }],
-        ["gobletCarry", { rating: null, pinned: false, excluded: true, lastDoneOn: null, timesDone30d: 0 }],
+        ["gobletSquat", { rating: null, pinned: true, excluded: false, lastDoneOn: null, timesDone30d: 0, doneCleanly: null }],
+        ["gobletCarry", { rating: null, pinned: false, excluded: true, lastDoneOn: null, timesDone30d: 0, doneCleanly: null }],
       ]),
     };
     expect(names(studioResults(EXERCISES, "", { mine: "pinned" }, ctx))).toEqual(["Goblet squat"]);

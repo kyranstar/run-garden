@@ -14,7 +14,7 @@
  * The server is a stubbed fetch; the step loop's deps a driven stand-in. Synthetic data only.
  */
 import "fake-indexeddb/auto";
-import { act, createElement, type ReactNode } from "react";
+import { act, createElement, Fragment, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
@@ -176,19 +176,25 @@ function mountTree(el: ReactNode, o: { at?: string; client?: QueryClient } = {})
 function app(deps: () => LoopDeps) {
   return createElement(
     CoachKeeper,
-    { deps },
-    createElement(
-      "nav",
-      null,
-      createElement(Link, { to: "/plan" }, "Plan"),
-      createElement(Link, { to: "/studio" }, "Studio", createElement(CoachNavMark)),
-    ),
-    createElement(
-      Routes,
-      null,
-      createElement(Route, { path: "/studio", element: createElement(CoachConversation, { ctx: { ...emptyStudioCtx, profiles: [] } }) }),
-      createElement(Route, { path: "/plan", element: createElement("p", null, "The plan") }),
-    ),
+    {
+      deps,
+      children: createElement(
+        Fragment,
+        null,
+        createElement(
+          "nav",
+          null,
+          createElement(Link, { to: "/plan" }, "Plan"),
+          createElement(Link, { to: "/studio" }, "Studio", createElement(CoachNavMark)),
+        ),
+        createElement(
+          Routes,
+          null,
+          createElement(Route, { path: "/studio", element: createElement(CoachConversation, { ctx: { ...emptyStudioCtx, profiles: [] } }) }),
+          createElement(Route, { path: "/plan", element: createElement("p", null, "The plan") }),
+        ),
+      ),
+    },
   );
 }
 

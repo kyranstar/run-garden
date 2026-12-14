@@ -123,7 +123,7 @@ describe("a render error in the coach stays in the coach", () => {
         "div",
         null,
         createElement("p", null, "The rest of the Studio"),
-        createElement(CoachBoundary, { onReload: reload }, createElement(Throws)),
+        createElement(CoachBoundary, { onReload: reload, children: createElement(Throws) }),
       ),
     );
     await settle();
@@ -138,7 +138,7 @@ describe("a render error in the coach stays in the coach", () => {
 
   it("quiet: a piece too small to say anything just isn't there", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    mount(createElement("div", null, createElement("p", null, "Studio"), createElement(CoachBoundary, { quiet: true }, createElement(Throws))));
+    mount(createElement("div", null, createElement("p", null, "Studio"), createElement(CoachBoundary, { quiet: true, children: createElement(Throws) })));
     await settle();
     expect(text()).toBe("Studio");
   });

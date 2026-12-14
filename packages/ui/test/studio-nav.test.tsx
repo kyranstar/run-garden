@@ -4,7 +4,7 @@
  * treatment `/plan` has, on `/studio` and everything under it. The flag that shipped the tab dark is gone from the
  * routes: the Studio is on in production (the owner's call, 2026-10-16), so its "off" branches were dead.
  */
-import { Children, createElement, type ReactElement } from "react";
+import { Children, createElement, type ReactElement, type ReactNode } from "react";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -61,7 +61,7 @@ describe("the Studio's pages", () => {
   it("/studio is the library, /studio/build/* the builder (Task 6), /studio/templates the templates (Task 7), /studio/saves[/:batchId] From your saves (saved-posts import), /studio/saves/posts/:postId the batches with a post's trail open (import trail); the objectives board's address goes to Growth", () => {
     const el = StudioRoute();
     expect(el.type).toBe(Routes);
-    const routes = Children.toArray((el.props as { children: unknown }).children) as ReactElement<{ path: string; element: ReactElement }>[];
+    const routes = Children.toArray((el.props as { children: ReactNode }).children) as ReactElement<{ path: string; element: ReactElement }>[];
     expect(routes.map((r) => [r.props.path, r.props.element.type])).toEqual([
       ["build/*", BuilderRoute],
       ["templates", TemplatesScreen],

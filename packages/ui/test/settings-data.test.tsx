@@ -10,10 +10,10 @@
  * with a leave-page prompt while it runs → the summary says what to do next.
  * Every query is invalidated when a restore ends, succeeded or not.
  */
-import { act, createElement } from "react";
+import { act, createElement, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { EXPORT_FORMAT, exportFileName, NotAnExportError, readExportFile } from "@rg/api-client";
 import { DataSection } from "../src/screens/settings.js";
 
@@ -137,14 +137,14 @@ function stubWorker(
 let root: Root | null = null;
 let container: HTMLDivElement;
 
-function mount(): { qc: QueryClient; invalidate: ReturnType<typeof vi.spyOn> } {
+function mount(): { qc: QueryClient; invalidate: MockInstance<QueryClient["invalidateQueries"]> } {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidate = vi.spyOn(qc, "invalidateQueries");
   container = document.createElement("div");
   document.body.appendChild(container);
   act(() => {
     root = createRoot(container);
-    root.render(createElement(QueryClientProvider, { client: qc }, createElement(DataSection, { appOrigin: APP })));
+    root.render(createElement(QueryClientProvider, { client: qc }, createElement<NonNullable<ComponentProps<typeof DataSection>>>(DataSection, { appOrigin: APP })));
   });
   return { qc, invalidate };
 }

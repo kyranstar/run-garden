@@ -5,7 +5,7 @@
  * its request and its id (the run diagnoses first). Nothing without the coach, without a drift chip, or when the read
  * fails. Proactive means a chip, never a push: nothing starts without the tap. Synthetic data only.
  */
-import { act, createElement } from "react";
+import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -38,7 +38,7 @@ function mount(coach: CoachOpener | null = { open: vi.fn() }) {
   document.body.appendChild(host);
   root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  let el = createElement(MemoryRouter, null, createElement(NeedsYouToday));
+  let el: ReactElement = createElement(MemoryRouter, null, createElement(NeedsYouToday));
   if (coach) el = createElement(CoachOpenContext.Provider, { value: coach }, el);
   act(() => root!.render(createElement(QueryClientProvider, { client }, el)));
   return coach;

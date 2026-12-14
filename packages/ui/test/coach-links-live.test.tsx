@@ -66,7 +66,7 @@ function mount(request?: string) {
         createElement(
           MemoryRouter,
           { initialEntries: ["/plan"] },
-          createElement(CoachSheetProvider, { loopDeps: quietLoop(() => run()) }, createElement(Routes, null, createElement(Route, { path: "/plan", element: createElement(Screen, { request }) }))),
+          createElement(CoachSheetProvider, { loopDeps: quietLoop(() => run()), children: createElement(Routes, null, createElement(Route, { path: "/plan", element: createElement(Screen, { request }) })) }),
         ),
       ),
     ),

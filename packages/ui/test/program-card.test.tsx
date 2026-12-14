@@ -70,7 +70,7 @@ function html(el: React.ReactElement): string {
 }
 
 const plans = (data: { programs: ProgramDto[]; places: typeof PLACES; profiles: typeof PROFILES } | undefined) =>
-  createElement(YourPlans, { plans: [], programs: data, today: "2026-10-05", onOpenPlan: () => undefined });
+  createElement(YourPlans, { plans: [], programs: data, today: "2026-10-05", onOpenPlan: () => undefined, onOpenLine: () => undefined });
 const rows = (markup: string) => [...markup.matchAll(/<button type="button" class="plan-row"[^>]*>([\s\S]*?)<\/button>/g)].map((m) => text(m[1]!));
 
 describe("a program's row", () => {

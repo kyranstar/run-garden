@@ -108,7 +108,7 @@ describe("four places and one coach", () => {
     expect(button[1]).toContain('type="button"');
     expect(button[1]).toContain('class="nav-coach"');
     expect(button[2]).toMatch(/<svg[^>]*aria-hidden="true"/);
-    expect(button[2].replace(/<[^>]+>/g, "")).toBe("Coach");
+    expect(button[2]!.replace(/<[^>]+>/g, "")).toBe("Coach");
     // Filled: the green fill and the ink that sits on an accent fill, in both themes (tokens only).
     const rule = /\n\.nav-coach-pill \{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(rule).toContain("background: var(--green)");
@@ -145,7 +145,7 @@ describe("Settings is the athlete's mark (phones)", () => {
       expect(mark, path).not.toBeNull();
       expect(mark![1]).toContain('href="/settings"');
       expect(mark![1]).toContain('aria-label="Settings"');
-      expect(mark![2].replace(/<[^>]+>/g, "")).toBe("S");
+      expect(mark![2]!.replace(/<[^>]+>/g, "")).toBe("S");
     }
   });
 

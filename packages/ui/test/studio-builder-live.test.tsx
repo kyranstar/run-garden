@@ -13,7 +13,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DocIssueDto, SessionDto, TemplateDto, WorkoutDto } from "@rg/api-client";
-import { DEFAULT_SCHEDULING_PREFERENCES, type WorkoutDoc } from "@rg/domain";
+import { DEFAULT_SCHEDULING_PREFERENCES, type WorkoutDoc, type WorkoutItem } from "@rg/domain";
 import { EXERCISES, hasEquipment, NO_EQUIPMENT_GEAR } from "@rg/exercise-library";
 import { quickStartFor } from "../src/screens/studio/templates-model.js";
 import { studioCtxFrom } from "../src/screens/studio/model.js";
@@ -299,7 +299,14 @@ function draft(...actions: EditAction[]): DraftDoc {
   for (const a of actions) s = edit(s, a, EXERCISES);
   return s.doc;
 }
-const into = (part: number, id: string, extra: object = {}): EditAction => ({ type: "addItem", part, item: { ...suggestedItem(rec(id), "main"), ...extra } as never });
+type ExerciseItem = Extract<WorkoutItem, { kind: "exercise" }>;
+/** A library move as Add suggests it for a main part — always a library exercise. */
+function exerciseItem(id: string): ExerciseItem {
+  const item = suggestedItem(rec(id), "main");
+  if (item.kind !== "exercise") throw new Error(`suggestedItem(${id}) made a ${item.kind} item`);
+  return item;
+}
+const into = (part: number, id: string, extra: Partial<ExerciseItem> = {}): EditAction => ({ type: "addItem", part, item: { ...exerciseItem(id), ...extra } });
 const saved = async () => (await draftStore().load())?.doc ?? null;
 /** A planned workout's stored document: one lift in its main part. */
 const storedDoc = (title: string): WorkoutDoc => ({
@@ -940,7 +947,7 @@ const listedNotes = () => [...document.querySelectorAll<HTMLElement>(".stu-sum .
 const pressDoc = (title: string): WorkoutDoc => ({
   ...storedDoc(title),
   intent: { summary: title, goals: [], focus: [], effort: "develop" },
-  parts: [{ purpose: "main", format: "straight", items: [{ ...suggestedItem(rec("halfKneelingPress"), "main"), alternates: [{ libraryId: "floorPress" }] }] }],
+  parts: [{ purpose: "main", format: "straight", items: [{ ...exerciseItem("halfKneelingPress"), alternates: [{ libraryId: "floorPress" }] }] }],
 });
 
 describe("a planned workout that can't change, judged by today", () => {

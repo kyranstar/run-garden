@@ -141,7 +141,7 @@ describe("your history and your say", () => {
   const goblet = rec("gobletSquat");
   const ctx: StudioCtx = {
     ...emptyStudioCtx,
-    prefs: new Map([["gobletSquat", { rating: 1, pinned: true, excluded: false, lastDoneOn: "2026-10-05", timesDone30d: 3 }]]),
+    prefs: new Map([["gobletSquat", { rating: 1, pinned: true, excluded: false, lastDoneOn: "2026-10-05", timesDone30d: 3, doneCleanly: null }]]),
   };
 
   it("last done, times in 30 days, the best set in the athlete's unit", () => {

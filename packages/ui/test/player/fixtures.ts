@@ -233,7 +233,7 @@ export function view(over: Partial<SessionViewDto> = {}): SessionViewDto {
 
 /** The switched-on profile, in the profile's own words (read from the library, never typed here). */
 export function profiles(): ConditionViewDto[] {
-  return [{ profileId: "tmj", check: { ...PROFILES.tmj.check }, care: PROFILES.tmj.care?.block.label ?? null }];
+  return [{ profileId: "tmj", check: { ...PROFILES.tmj.check, anchors: [...PROFILES.tmj.check.anchors] }, care: PROFILES.tmj.care?.block.label ?? null }];
 }
 
 export const flagLabel = (): string => PROFILES.tmj.setFlag!.label;

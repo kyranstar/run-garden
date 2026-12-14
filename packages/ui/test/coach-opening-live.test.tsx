@@ -108,11 +108,10 @@ function mountSheet(client: QueryClient = primedClient({ today: caution })): Que
         createElement(
           MemoryRouter,
           { initialEntries: ["/plan"] },
-          createElement(CoachSheetProvider, { loopDeps: quietLoop(() => run()) }, createElement(
-            Routes,
-            null,
-            createElement(Route, { path: "/plan", element: createElement(Screen) }),
-          )),
+          createElement(CoachSheetProvider, {
+            loopDeps: quietLoop(() => run()),
+            children: createElement(Routes, null, createElement(Route, { path: "/plan", element: createElement(Screen) })),
+          }),
         ),
       ),
     ),

@@ -100,13 +100,15 @@ function mountSheet(loop: () => LoopDeps = quietLoop(() => run())) {
           { initialEntries: ["/plan"] },
           createElement(
             CoachSheetProvider,
-            { loopDeps: loop },
-            createElement(
-              Routes,
-              null,
-              createElement(Route, { path: "/plan", element: createElement(Screen) }),
-              createElement(Route, { path: "/studio/saves/:batchId", element: createElement("div", { id: "saves-screen" }, "the batch page") }),
-            ),
+            {
+              loopDeps: loop,
+              children: createElement(
+                Routes,
+                null,
+                createElement(Route, { path: "/plan", element: createElement(Screen) }),
+                createElement(Route, { path: "/studio/saves/:batchId", element: createElement("div", { id: "saves-screen" }, "the batch page") }),
+              ),
+            },
           ),
         ),
       ),

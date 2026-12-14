@@ -36,7 +36,7 @@ import {
 } from "../src/screens/studio/coach-conversation-model.js";
 import { toConversation } from "../src/screens/studio/coach-tolerance.js";
 import { answerOf, appliedChangeLine, isAnswerEvent, isSetScope, runLines, statusWord } from "../src/screens/studio/run-model.js";
-import { dayFocus, moveFocus, objectiveFocus, workoutFocus } from "../src/screens/studio/coach-focus.js";
+import { dayFocus, moveFocus, objectiveFocus, workoutFocus, type CoachFocus } from "../src/screens/studio/coach-focus.js";
 
 const TODAY = "2026-10-17";
 
@@ -147,12 +147,12 @@ describe("the starter chips", () => {
   });
 
   it("a workout seen: shorten it, move it, and why — a run's said as a run", () => {
-    const strength = workoutFocus({ id: "w1", title: "Strength", effectiveDate: TODAY, workoutSeconds: 2400, calendarSeconds: null, category: "strength" });
+    const strength = workoutFocus({ id: "w1", title: "Strength", effectiveDate: TODAY, workoutSeconds: 2400, calendarSeconds: 3000, category: "strength" });
     expect(starterChips(strength)).toEqual(["Shorten it", "Move it", "Why this session?"]);
     // A run is known by its sport: its category is the kind of run ("long", "recovery", "easy").
-    const runW = workoutFocus({ id: "w2", title: "Long run", effectiveDate: TODAY, workoutSeconds: 3600, calendarSeconds: null, category: "long", sport: "run" });
+    const runW = workoutFocus({ id: "w2", title: "Long run", effectiveDate: TODAY, workoutSeconds: 3600, calendarSeconds: 4200, category: "long", sport: "run" });
     expect(starterChips(runW)).toEqual(["Shorten it", "Move it", "Why this run?"]);
-    expect(starterChips(workoutFocus({ id: "w3", title: "Recovery run", effectiveDate: TODAY, workoutSeconds: 1800, calendarSeconds: null, category: "recovery", sport: "run" }))).toEqual([
+    expect(starterChips(workoutFocus({ id: "w3", title: "Recovery run", effectiveDate: TODAY, workoutSeconds: 1800, calendarSeconds: 2400, category: "recovery", sport: "run" }))).toEqual([
       "Shorten it",
       "Move it",
       "Why this run?",
@@ -170,8 +170,10 @@ describe("the starter chips", () => {
     expect(starterChips(dayFocus(TODAY))).toEqual(["Plan this day", "Make it lighter", "I'm short on time"]);
     expect(starterChips(moveFocus({ id: "gobletSquat", name: "Goblet squat" }))).toEqual(["Build a workout around it", "How do I do it well?", "Something like it"]);
     expect(starterChips(objectiveFocus({ id: "o1", title: "Wall sit" }))).toEqual(["How is it going?", "Plan toward it", "A test for it"]);
-    expect(starterChips({ kind: "session", id: "s1", label: "Sat 17 Oct · Hips" })).toEqual(["How did it go?", "What should come next?"]);
-    expect(starterChips({ kind: "activity", id: "a1", label: "Sat 17 Oct · Run" })).toEqual(["How did it go?", "What should come next?"]);
+    const session: CoachFocus = { kind: "session", id: "s1", label: "Sat 17 Oct · Hips" };
+    const activity: CoachFocus = { kind: "activity", id: "a1", label: "Sat 17 Oct · Run" };
+    expect(starterChips(session)).toEqual(["How did it go?", "What should come next?"]);
+    expect(starterChips(activity)).toEqual(["How did it go?", "What should come next?"]);
   });
 
   it("2 to 4 chips, always", () => {

@@ -7,7 +7,7 @@
  * In app Settings it is one row ("Sounds", with what is set) that opens the controls, so the athlete can set it before a
  * session; what is set is kept on this device, where the player reads it.
  */
-import { act, createElement, useState } from "react";
+import { act, createElement, useState, type ComponentProps } from "react";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -163,7 +163,7 @@ describe("app Settings: Sounds", () => {
   it("one row that says what is set and opens the controls; a change is kept on this device and heard at once", async () => {
     localStorage.setItem("rg-player-sound", JSON.stringify({ on: true, volume: 0.4, choice: "kalimba" }));
     const { player, calls } = fakePlayer();
-    render(createElement(SoundsSection, { player }));
+    render(createElement<NonNullable<ComponentProps<typeof SoundsSection>>>(SoundsSection, { player }));
     const row = byLabel("Sounds Kalimba · 40%") ?? [...document.querySelectorAll("button")].find((b) => b.textContent!.includes("Sounds"));
     expect(row).toBeDefined();
     expect(row!.textContent!.replace(/\s+/g, " ")).toContain("Kalimba · 40%");

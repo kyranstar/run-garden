@@ -18,7 +18,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import type { PlanSummaryDto } from "@rg/api-client";
+import type { CoachPlanDto } from "@rg/api-client";
 import { Card } from "../src/components.js";
 import { TimezoneNudge } from "../src/screens/today.js";
 import { YourPlans } from "../src/screens/plan-cards.js";
@@ -323,11 +323,13 @@ describe("a section has a heading", () => {
 describe("heading levels do not skip", () => {
 
   it("the plan list is a heading, not just an aria-label", () => {
-    const plans = [
-      { id: "p1", name: "Fall Half Block", discipline: "run", status: "active", startDate: "2026-07-13", endDate: "2026-10-04", source: "coros" },
-      { id: "p2", name: "Strength Wave", discipline: "lift", status: "active", startDate: "2026-09-21", endDate: "2026-11-15", source: "coach" },
-    ] as unknown as PlanSummaryDto[];
-    const html = render(createElement(YourPlans, { plans: plans as never, programs: undefined, today: "2026-08-11", onOpenPlan: () => undefined }));
+    const plans: CoachPlanDto[] = [
+      { id: "p1", name: "Fall Half Block", discipline: "run", status: "active", startDate: "2026-07-13", endDate: "2026-10-04", raceDate: null, source: "coros" },
+      { id: "p2", name: "Strength Wave", discipline: "lift", status: "active", startDate: "2026-09-21", endDate: "2026-11-15", raceDate: null, source: "coach" },
+    ];
+    const html = render(
+      createElement(YourPlans, { plans, programs: undefined, today: "2026-08-11", onOpenPlan: () => undefined, onOpenLine: () => undefined }),
+    );
     expect(html).toMatch(/<h2 id="your-plans-h" class="your-plans-h">Your plans<\/h2>/);
     expect(html).toContain('aria-labelledby="your-plans-h"');
   });

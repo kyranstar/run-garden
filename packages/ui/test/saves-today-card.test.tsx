@@ -5,7 +5,7 @@
  * batch with every new move on the coach's call and opens the coach with the fit (one tap from Today); a tap on the card
  * opens the coach. Nothing without the coach or an open batch. Synthetic data only.
  */
-import { act, createElement } from "react";
+import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import "fake-indexeddb/auto";
@@ -46,7 +46,7 @@ function mount(coach: CoachOpener | null = { open: vi.fn() }) {
   document.body.appendChild(host);
   root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  let el = createElement(MemoryRouter, null, createElement(SavesTodayCard));
+  let el: ReactElement = createElement(MemoryRouter, null, createElement(SavesTodayCard));
   if (coach) el = createElement(CoachOpenContext.Provider, { value: coach }, el);
   act(() => root!.render(createElement(QueryClientProvider, { client }, el)));
   return coach;
@@ -164,7 +164,7 @@ describe("the Today card for the open batch", () => {
         createElement(
           QueryClientProvider,
           { client: primedClient({ today: todayDto(null) }) },
-          createElement(MemoryRouter, null, createElement(CoachSheetProvider, { loopDeps: quietLoop(() => run()) }, createElement(Today))),
+          createElement(MemoryRouter, null, createElement(CoachSheetProvider, { loopDeps: quietLoop(() => run()), children: createElement(Today) })),
         ),
       ),
     );

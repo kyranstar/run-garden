@@ -75,8 +75,7 @@ function mount(children: ReactNode) {
           { initialEntries: ["/here"] },
           createElement(
             CoachSheetProvider,
-            { loopDeps: quietLoop(() => run()) },
-            createElement(Routes, null, createElement(Route, { path: "/here", element: children }), createElement(Route, { path: "/bare", element: createElement(Bare) })),
+            { loopDeps: quietLoop(() => run()), children: createElement(Routes, null, createElement(Route, { path: "/here", element: children }), createElement(Route, { path: "/bare", element: createElement(Bare) })) },
           ),
         ),
       ),

@@ -5,7 +5,7 @@
  * an active one its label, last use and expiry, with Revoke; and Revoke all. Nothing renders while the switch is off
  * and no phone is paired. Against a stubbed worker; synthetic data only.
  */
-import { act, createElement } from "react";
+import { act, createElement, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -144,7 +144,7 @@ async function mount(el: typeof DevicesSection | typeof SettingsScreen = Devices
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   root = createRoot(host);
   await act(async () => {
-    root!.render(createElement(QueryClientProvider, { client: qc }, createElement(MemoryRouter, null, createElement(el as typeof DevicesSection, props))));
+    root!.render(createElement(QueryClientProvider, { client: qc }, createElement(MemoryRouter, null, createElement<NonNullable<ComponentProps<typeof DevicesSection>>>(el as typeof DevicesSection, props))));
   });
   await flush();
 }

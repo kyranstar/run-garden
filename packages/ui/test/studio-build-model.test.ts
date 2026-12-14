@@ -541,7 +541,9 @@ describe("the list row's dose (Stage 2 whole-branch review M3)", () => {
     const { doseFor, itemFor, placementFor } = await import("@rg/workout");
     const { doseSummary } = await import("@rg/domain");
     for (const e of EXERCISES.slice(0, 120)) {
-      expect(doseLine(e)).toBe(doseSummary((itemFor(e) as { dose: never }).dose));
+      const item = itemFor(e);
+      if (item.kind !== "exercise") throw new Error(`itemFor(${e.id}) made a ${item.kind} item`);
+      expect(doseLine(e)).toBe(doseSummary(item.dose));
       expect(doseLine(e)).toBe(doseSummary(doseFor(e, placementFor(e))));
     }
     // A warm-up move is one set there: "8–12 reps", never "2 × …".

@@ -583,7 +583,10 @@ function lateStore(held: { draft: StudioDraft | null }) {
     clear: vi.fn(async () => {
       held.draft = null;
     }),
-  };
+    // The Add sheet makes no create of its own: no create key is kept for it.
+    createKey: vi.fn(async () => null),
+    createLanded: vi.fn(async () => undefined),
+  } satisfies DraftStore;
   return { store, answer: () => answer?.() };
 }
 

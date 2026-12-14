@@ -319,7 +319,7 @@ describe("a course in Your plans (plans with a purpose): a row of its own, and a
       { id: "r1", discipline: "run", status: "active", name: "Base", startDate: "2026-08-03", endDate: "2026-08-23", planRaceDate: null, futureSessions: 0 },
       { id: "r2", discipline: "run", status: "active", name: "Race build", startDate: "2026-08-24", endDate: "2026-09-13", planRaceDate: null, futureSessions: 0 },
     ];
-    const line: TrainingLineDto = { key: "run:r1", discipline: "run", name: "Running", phases, currentPhaseId: "r1", startDate: "2026-08-03", endDate: "2026-09-13", goalRaceDate: null, ended: false };
+    const line: TrainingLineDto = { key: "run:r1", programId: null, discipline: "run", name: "Running", phases, currentPhaseId: "r1", startDate: "2026-08-03", endDate: "2026-09-13", goalRaceDate: null, ended: false };
     const coach = (over: Partial<PlanSummaryDto>) => summary({ kind: "coach", course: null, listedAs: null, ...over });
 
     it("a line's plan name wins over the sport, and its sub-line then says what the title no longer does", () => {
@@ -782,7 +782,7 @@ describe("a plan's row asks what comes next (plans with a purpose §4): the line
 
   it("a training line's row takes its plan's line by the line's key", () => {
     const line: TrainingLineDto = {
-      key: "run:r1", discipline: "run", name: "Running", currentPhaseId: "r1", startDate: "2026-07-13", endDate: "2026-08-23", goalRaceDate: null, ended: false,
+      key: "run:r1", programId: null, discipline: "run", name: "Running", currentPhaseId: "r1", startDate: "2026-07-13", endDate: "2026-08-23", goalRaceDate: null, ended: false,
       phases: [{ id: "r1", discipline: "run", status: "active", name: "Base", startDate: "2026-07-13", endDate: "2026-08-23", planRaceDate: null, futureSessions: 0 }],
     };
     const open = vi.fn();

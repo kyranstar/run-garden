@@ -6,7 +6,7 @@
  * when a rewrite can reach it, else why not, and "Keep the watch's version". Either counts the line down (the status is
  * read again). Synthetic data only.
  */
-import { act, createElement, useState } from "react";
+import { act, createElement, useState, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -17,6 +17,9 @@ import { SessionSheet } from "../src/components/session-sheet.js";
 import { RunWorkoutDetail } from "../src/screens/plan.js";
 import { SyncPanel } from "../src/screens/today.js";
 import { PlanScreen } from "../src/screens/plan.js";
+
+/** SyncPanel's props argument is optional (`= {}`), which createElement can't infer through: name them. */
+type SyncPanelProps = NonNullable<ComponentProps<typeof SyncPanel>>;
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -176,14 +179,14 @@ describe("the plan page's quiet line while the watch catches up (the watch mirro
   it("speaks while sessions are updating on the watch, and is quiet again once they have run", async () => {
     const quiet: SyncStatusDto = { ...STATUS, contentStaleCount: 0, contentStaleSessions: [] };
     stubFetch({ "/api/sync/status": () => json({ ...quiet, watchUpdatingCount: 2 }), "/api/sync/notes": () => json({ notes: [] }) });
-    mount(createElement(SyncPanel, { quietWhenHealthy: true }));
+    mount(createElement<SyncPanelProps>(SyncPanel, { quietWhenHealthy: true }));
     await settle();
     expect(host!.textContent).toContain("2 sessions being updated on your watch");
     act(() => root?.unmount());
     host?.remove();
 
     stubFetch({ "/api/sync/status": () => json({ ...quiet, watchUpdatingCount: 0 }), "/api/sync/notes": () => json({ notes: [] }) });
-    mount(createElement(SyncPanel, { quietWhenHealthy: true }));
+    mount(createElement<SyncPanelProps>(SyncPanel, { quietWhenHealthy: true }));
     await settle();
     expect(host!.textContent).toBe("");
   });
@@ -195,7 +198,7 @@ describe("the session's sheet", () => {
       "div",
       null,
       // The Plan's own line beside the sheet, as on the page.
-      createElement(SyncPanel, { quietWhenHealthy: true }),
+      createElement<SyncPanelProps>(SyncPanel, { quietWhenHealthy: true }),
       createElement(RunWorkoutDetail, { w, today: TODAY, corosWritesEnabled: true, onClose: () => undefined }),
     );
 

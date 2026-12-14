@@ -137,13 +137,15 @@ function mount(o: { seeing?: typeof WORKOUT | null; loop?: () => LoopDeps; today
           { initialEntries: ["/plan"] },
           createElement(
             CoachSheetProvider,
-            { loopDeps: o.loop ?? quietLoop(() => run()) },
-            createElement(
-              Routes,
-              null,
-              createElement(Route, { path: "/plan", element: screen }),
-              createElement(Route, { path: "/elsewhere", element: createElement("p", null, "elsewhere") }),
-            ),
+            {
+              loopDeps: o.loop ?? quietLoop(() => run()),
+              children: createElement(
+                Routes,
+                null,
+                createElement(Route, { path: "/plan", element: screen }),
+                createElement(Route, { path: "/elsewhere", element: createElement("p", null, "elsewhere") }),
+              ),
+            },
           ),
         ),
       ),

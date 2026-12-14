@@ -17,7 +17,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError, type CoachPlanDto, type PlanDetailResponse, type PlanSummaryDto, type TrainingLineDto } from "@rg/api-client";
 import { lastPhaseOf, linesOf } from "@rg/domain";
-import { CoachOpenContext } from "../src/screens/studio/coach-ask.js";
+import { CoachOpenContext, type CoachOpenArgs } from "../src/screens/studio/coach-ask.js";
 import { NUDGES_QUERY } from "../src/screens/studio/coach-conversation-model.js";
 import { LineSheet, linePhaseState, stopCount, stopLine } from "../src/screens/plan-sheet.js";
 import { PlanScreen } from "../src/screens/plan.js";
@@ -52,6 +52,7 @@ const phase = (id: string, name: string, startDate: string, endDate: string, ove
 });
 const mkLine = (phases: Phase[], over: Partial<TrainingLineDto> = {}): TrainingLineDto => ({
   key: `${phases[0]!.discipline}:${phases[0]!.id}`,
+  programId: null,
   discipline: phases[0]!.discipline,
   name: "Running",
   phases,
@@ -100,7 +101,7 @@ function mountSheet(
     focusPhaseId?: string | null;
     details?: Record<string, PlanDetailResponse>;
     onRename?: (id: string, name: string) => void;
-    open?: (args?: { request?: string }) => void;
+    open?: (args?: CoachOpenArgs) => void;
     /** The page's fresh read of the account's today and the lines (`LineSheet`'s `refresh`). */
     refresh?: () => Promise<{ today: string | null; lines: readonly TrainingLineDto[] | undefined }>;
   } = {},
@@ -563,7 +564,11 @@ describe("Stop this plan", () => {
   it("…and a press that failed part way never takes the split line read since: the second press stops what was left (B2)", async () => {
     vi.spyOn(api, "coachPlanRetire").mockResolvedValueOnce({ ok: true }).mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue({ ok: true });
     const retire = vi.mocked(api.coachPlanRetire);
-    const split = linesOf([bridge, { ...base, status: "retired" as const }, build], TODAY);
+    const sessions = new Map(running.phases.map((p) => [p.id, p.futureSessions]));
+    const split: TrainingLineDto[] = linesOf([bridge, { ...base, status: "retired" as const }, build], TODAY).map((l) => ({
+      ...l,
+      phases: l.phases.map((p) => ({ ...p, futureSessions: sessions.get(p.id)! })),
+    }));
     let reads = 0;
     const refresh = vi.fn(async () => ({ today: TODAY, lines: reads++ === 0 ? [running] : split }));
     mountSheet(running, { refresh });

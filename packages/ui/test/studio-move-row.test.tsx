@@ -24,7 +24,7 @@ describe("a move row", () => {
     createElement(MoveRow, {
       rec: goblet,
       fit: { state: "fits", word: FIT_WORD.fits, reason: "Safe for TMJ, even on a flare day." },
-      prefs: { rating: null, pinned: false, excluded: false, lastDoneOn: "2026-10-05", timesDone30d: 3 },
+      prefs: { rating: null, pinned: false, excluded: false, lastDoneOn: "2026-10-05", timesDone30d: 3, doneCleanly: null },
       today: TODAY,
     }),
   );
@@ -108,14 +108,14 @@ describe("the dose line", () => {
   });
 
   it("the history line: when, and how often lately", () => {
-    expect(historyLine({ rating: null, pinned: false, excluded: false, lastDoneOn: TODAY, timesDone30d: 1 }, TODAY)).toEqual(["Done today"]);
-    expect(historyLine({ rating: null, pinned: false, excluded: false, lastDoneOn: "2026-10-10", timesDone30d: 1 }, TODAY)).toEqual(["Done yesterday"]);
-    expect(historyLine({ rating: null, pinned: true, excluded: false, lastDoneOn: "2026-10-01", timesDone30d: 4 }, TODAY)).toEqual([
+    expect(historyLine({ rating: null, pinned: false, excluded: false, lastDoneOn: TODAY, timesDone30d: 1, doneCleanly: null }, TODAY)).toEqual(["Done today"]);
+    expect(historyLine({ rating: null, pinned: false, excluded: false, lastDoneOn: "2026-10-10", timesDone30d: 1, doneCleanly: null }, TODAY)).toEqual(["Done yesterday"]);
+    expect(historyLine({ rating: null, pinned: true, excluded: false, lastDoneOn: "2026-10-01", timesDone30d: 4, doneCleanly: null }, TODAY)).toEqual([
       "Last done 10 days ago",
       "4× in 30 days",
       "Pinned",
     ]);
-    expect(historyLine({ rating: null, pinned: false, excluded: true, lastDoneOn: null, timesDone30d: 0 }, TODAY)).toEqual(["Not for me"]);
+    expect(historyLine({ rating: null, pinned: false, excluded: true, lastDoneOn: null, timesDone30d: 0, doneCleanly: null }, TODAY)).toEqual(["Not for me"]);
   });
 });
 

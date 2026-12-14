@@ -19,7 +19,7 @@ import { loadLocalStart, localIdOf, rememberLocalStart } from "../../src/offline
 import { drain, outboxEntries } from "../../src/offline/outbox.js";
 import { localBuild } from "../../src/player/local-build.js";
 import { saveExtras } from "../../src/player/stored.js";
-import { PlayerScreen } from "../../src/screens/player.js";
+import { PlayerScreen, type PlayerDeps } from "../../src/screens/player.js";
 import type { CuePlayer } from "../../src/player/cue-player.js";
 import { profiles, T0, TODAY } from "./fixtures.js";
 
@@ -70,7 +70,7 @@ function mount(opts: { online?: boolean } = {}) {
   const getSession = vi.fn(offline);
   const reviewBasis = vi.fn(offline);
   const unstartSession = vi.fn(offline);
-  const savePerformed = vi.fn(opts.online ? async () => ({ status: "saved" }) : offline);
+  const savePerformed = vi.fn<PlayerDeps["savePerformed"]>(opts.online ? async () => ({ status: "saved" }) : offline);
   const createWorkout = vi.fn(opts.online ? async (_b: CreateDocWorkoutRequest) => ({ workout: { id: "w-server" } }) : offline);
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -142,7 +142,7 @@ describe("a quick start started offline, in the player (R11)", () => {
     expect(reviewBasis).not.toHaveBeenCalled();
     expect(createWorkout.mock.calls.map((c) => c[0])).toEqual([{ date: TODAY, time: "18:00", doc, clientId: CLIENT, startNow: true, playedOffline: true }]);
     expect(savePerformed).toHaveBeenCalledTimes(1);
-    const sent = savePerformed.mock.calls[0]![1] as unknown as PerformedSessionWire;
+    const sent: PerformedSessionWire = savePerformed.mock.calls[0]![1];
     expect(sent).toMatchObject({ workoutId: "w-server", buildId: null, localDate: TODAY, source: "app" });
     // The before-reading answered at Start: the session's own `pre` check — no check-in of its own.
     expect(sent.checks.filter((c) => c.kind === "pre")).toEqual([expect.objectContaining({ profileId: "tmj", value: 2 })]);

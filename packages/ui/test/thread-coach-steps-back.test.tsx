@@ -93,8 +93,7 @@ function mountSheet(seeing: typeof WORKOUT | null = null, o: { loop?: () => Loop
       { initialEntries: ["/plan"] },
       createElement(
         CoachSheetProvider,
-        { loopDeps: o.loop ?? quietLoop(() => run()) },
-        createElement(Routes, null, createElement(Route, { path: "/plan", element: createElement(Screen, { seeing }) })),
+        { loopDeps: o.loop ?? quietLoop(() => run()), children: createElement(Routes, null, createElement(Route, { path: "/plan", element: createElement(Screen, { seeing }) })) },
       ),
     ),
     client,
@@ -183,7 +182,7 @@ describe("the opening screen's \"needs you\" chips", () => {
     });
     return { calls, asked: () => asked };
   }
-  const finished = () => quietLoop(() => run({ id: "run-n", status: "finished", finishedAt: `${TODAY}T08:01:00.000Z` }));
+  const finished = quietLoop(() => run({ id: "run-n", status: "finished", finishedAt: `${TODAY}T08:01:00.000Z` }));
   async function newConversation({ drawnToo = true } = {}) {
     await until(() => !!dialog()!.querySelector(".coach-msg--athlete"), "the turn");
     await until(() => !(dialog()!.querySelector<HTMLButtonElement>('[role="menuitem"]')?.disabled ?? false), "the turn over");
@@ -414,7 +413,7 @@ describe("the plan sheet's Extend and Wind down open the conversation with the r
 describe("\"Plan with the coach\" is back in Your plans", () => {
   it("opens the conversation with the request written", async () => {
     const opened: unknown[] = [];
-    mountPlan(createElement(YourPlans, { plans: [], programs: undefined, today: "2026-08-11", onOpenPlan: noop }), { open: (a) => opened.push(a) });
+    mountPlan(createElement(YourPlans, { plans: [], programs: undefined, today: "2026-08-11", onOpenPlan: noop, onOpenLine: noop }), { open: (a) => opened.push(a) });
     expect(NEW_PLAN_REQUEST).toBe("Help me plan my next few weeks");
     await act(async () => plain("Plan with the coach")!.click());
     expect(opened).toEqual([{ request: "Help me plan my next few weeks" }]);
@@ -422,7 +421,7 @@ describe("\"Plan with the coach\" is back in Your plans", () => {
   });
 
   it("is not drawn without the conversation coach", () => {
-    mountPlan(createElement(YourPlans, { plans: [], programs: undefined, today: "2026-08-11", onOpenPlan: noop }), null);
+    mountPlan(createElement(YourPlans, { plans: [], programs: undefined, today: "2026-08-11", onOpenPlan: noop, onOpenLine: noop }), null);
     expect(plain("Plan with the coach")).toBeUndefined();
     expect(plain("New program…")).toBeDefined();
   });
