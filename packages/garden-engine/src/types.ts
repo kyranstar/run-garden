@@ -222,6 +222,9 @@ export interface GardenDayInput {
   dew?: boolean;
   /** True on the day after a coached plan completed at ≥85% adherence. */
   coachedBlockCompleted?: boolean;
+  /** The day is still under way: hold its end-of-day costs (decay, discipline clocks, neglect, bloom fade). Set only
+   * by the worker's same-day preview, never stored, so durable replays are unchanged. */
+  dayInProgress?: boolean;
 }
 
 export interface DayResult {

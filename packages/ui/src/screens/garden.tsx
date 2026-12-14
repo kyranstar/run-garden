@@ -502,6 +502,9 @@ interface ForecastInput {
    * A calm voice like the shields; the adventure branches outrank it only
    * because an adventure names a concrete thing the athlete did. */
   dew?: boolean;
+  /** The server's snapshot holds today open (its end-of-day costs not yet applied): every countdown is a day nearer
+   * than `gardenForecast` counts it, so tonight is 0 days away (review 2026-12-14, card 2). */
+  todayHeld?: boolean;
 }
 
 /**
@@ -529,8 +532,11 @@ export function forecastVoice({
   balance,
   adventure,
   dew,
+  todayHeld,
 }: ForecastInput): { kind: "loss" | "calm"; line: ReactNode } | null {
   const f = gardenForecast(snapshot, daysAhead);
+  // Days until the stage lands, counted from tonight: 0 means tonight's close of day brings it.
+  const inDays = f.next ? f.next.inDays - (todayHeld ? 1 : 0) : 0;
   // Active soil/life decay outranks a merely-pending dry spell: when the rain
   // is basically fine but the soil is already thinning, the header should say
   // so — running is not the only thing this garden eats.
@@ -584,7 +590,7 @@ export function forecastVoice({
         </>
       );
   } else if (f.next) {
-    const threshold = addDays(todayDate, f.next.inDays);
+    const threshold = addDays(todayDate, inDays);
     // No plan at all: the run clock is paused, a countdown would over-alarm.
     if (!nextWorkout) return null;
     const runComing =
@@ -593,18 +599,23 @@ export function forecastVoice({
       line = <>Taper week — the garden holds its water.</>;
     } else if (f.next.stage === "dry") {
       kind = "loss";
-      line = (
-        <>
-          Rain needed by <strong>{weekdayFull(threshold)}</strong> — after that the soil starts
-          to dry.
-        </>
-      );
+      line =
+        inDays === 0 ? (
+          <>
+            <strong>Dries tonight</strong> unless you run today.
+          </>
+        ) : (
+          <>
+            Rain needed by <strong>{weekdayFull(threshold)}</strong> — after that the soil starts
+            to dry.
+          </>
+        );
     } else if (f.next.stage === "drought") {
       kind = "loss";
       line = (
         <>
-          <strong>{f.next.inDays === 1 ? "Drought tomorrow" : `Drought in ${f.next.inDays} days`}</strong>{" "}
-          — your next run turns it around.
+          <strong>{inDays === 0 ? "Drought tonight" : inDays === 1 ? "Drought tomorrow" : `Drought in ${inDays} days`}</strong>{" "}
+          — {inDays === 0 ? "a run today heads it off." : "your next run turns it around."}
         </>
       );
     } else {
@@ -1571,6 +1582,7 @@ export function GardenScreen() {
           balance: liveBalance,
           adventure,
           dew: (garden.data.dewToday as boolean | undefined) ?? false,
+          todayHeld: (garden.data.todayHeld as boolean | undefined) ?? false,
         })
       : null;
   // Rest mode is not silence: `.hud-weather` prints "Rest mode — nothing

@@ -1685,6 +1685,12 @@ export interface GardenView {
    * that can contradict the durable clock in either direction.
    */
   runDecayPausedToday: boolean;
+  /**
+   * The snapshot holds today open (review 2026-12-14, card 2): the preview folded today with its end-of-day costs
+   * held, so a forecast counted from it is one day early — tonight's drying is `inDays` 1, not 0. False when the
+   * durable sim already closed today or the preview did not run. Absent from payloads cached before it existed.
+   */
+  todayHeld?: boolean;
 }
 
 /**
@@ -1743,7 +1749,9 @@ export async function previewToday(
           planGap: false,
         };
       }
-      const step = simulateDay(cursor, input);
+      // Today is still under way: its end-of-day costs wait for the day to close (review 2026-12-14, card 2). The
+      // flag is the preview's alone; `input` itself, handed back as todayInput, stays as stored inputs are.
+      const step = simulateDay(cursor, date === today ? { ...input, dayInProgress: true } : input);
       cursor = step.snapshot;
       if (date === today) {
         events = step.events;
@@ -2046,6 +2054,7 @@ export async function buildGardenView(
     lastRunDate,
     runDecayPausedToday,
     dewToday,
+    todayHeld: todayInput !== null,
   };
 }
 

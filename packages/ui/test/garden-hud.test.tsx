@@ -21,7 +21,7 @@ import { renderToStaticMarkup as render } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { DisciplineBalance, WorkoutDto } from "@rg/api-client";
 import type { ReadinessVerdict } from "@rg/domain";
-import { initialSnapshot, type GardenSnapshot, type GardenState } from "@rg/garden-engine";
+import { DEFAULT_GARDEN_CONFIG, initialSnapshot, type GardenSnapshot, type GardenState } from "@rg/garden-engine";
 import {
   BalanceStrip,
   coachClause,
@@ -295,6 +295,18 @@ describe("forecastVoice: which branches speak a loss", () => {
       const v = run({ snapshot: base({ daysSinceCompletedRun: days }) });
       expect(v?.kind, `${days} days`).toBe("loss");
     }
+  });
+
+  it("a held today counts from tonight: the last dry-free day says it dries tonight (review 2026-12-14, card 2)", () => {
+    const d = DEFAULT_GARDEN_CONFIG.drynessStartDays - 1;
+    const line = (o: Partial<Parameters<typeof forecastVoice>[0]>) => {
+      const v = run({ snapshot: base({ daysSinceCompletedRun: d }), ...o });
+      return v ? render(createElement("p", null, v.line)) : "";
+    };
+    expect(line({ todayHeld: true })).toContain("Dries tonight");
+    // The same clock on a closed day still has tomorrow: the old countdown, unchanged.
+    expect(line({ todayHeld: false })).toContain("Rain needed by");
+    expect(line({ todayHeld: false })).not.toContain("tonight");
   });
 
   it("with no plan it renders NOTHING — so it cannot be counted as a voice", () => {

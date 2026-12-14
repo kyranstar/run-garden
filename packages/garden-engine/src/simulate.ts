@@ -266,6 +266,10 @@ export function simulateDay(
   // should.") — an unplanned run used to leave the run clock frozen and the
   // weather dry. Only the plan's own rewards stay the plan's (applyRun).
   const ranToday = runSessions.length > 0;
+  // A day still under way (the worker's same-day preview only; never a stored input): its end-of-day costs have not
+  // happened yet, so the clocks, the dry-day decay, neglect and bloom fade wait for the day to close. What the day has
+  // already earned (a run's rain, a lift, an adventure's shelter) shows at once (review 2026-12-14, card 2).
+  const dayOpen = input.dayInProgress === true;
   const comebackToday = ranToday && state.daysSinceCompletedRun >= cfg.droughtStartDays;
 
   // Adventures: optional sports shelter the garden — never feed the clocks.
@@ -360,7 +364,7 @@ export function simulateDay(
     if (input.restObserved) {
       state.soilHealth = Math.min(1, state.soilHealth + 0.01);
       emit({ kind: "rest_observed" });
-    } else if (!input.planGap && !shieldedToday) {
+    } else if (!input.planGap && !shieldedToday && !dayOpen) {
       state.daysSinceCompletedRun += 1;
       applyDailyDecay(snapshot, input.date, cfg, emit);
     }
@@ -374,15 +378,15 @@ export function simulateDay(
     if (state.daysSinceStrength >= 3) emit({ kind: "soil_tended" });
     state.daysSinceStrength = 0;
     state.hasStrength = true;
-  } else if (!state.restMode && !shieldedToday) state.daysSinceStrength += 1;
+  } else if (!state.restMode && !shieldedToday && !dayOpen) state.daysSinceStrength += 1;
   if (yogaSessions.length > 0) {
     if (state.daysSinceYoga >= 3) emit({ kind: "life_tended" });
     state.daysSinceYoga = 0;
     state.hasYoga = true;
-  } else if (!state.restMode && !shieldedToday) state.daysSinceYoga += 1;
+  } else if (!state.restMode && !shieldedToday && !dayOpen) state.daysSinceYoga += 1;
 
   // 6. Neglect: each axis wilts on its own clock, gently and with a floor.
-  if (!state.restMode && !input.planGap && !shieldedToday) {
+  if (!state.restMode && !input.planGap && !shieldedToday && !dayOpen) {
     if (state.daysSinceStrength > 7) {
       state.soilHealth = Math.max(0.2, state.soilHealth - 0.02);
     }
@@ -406,7 +410,7 @@ export function simulateDay(
 
   // 9. Bloom decay without water; dryness closes flowers.
   for (const p of livingPlants(snapshot.plants)) {
-    if (p.bloomProgress > 0 && runs.length === 0) {
+    if (p.bloomProgress > 0 && runs.length === 0 && !dayOpen) {
       const dry = state.daysSinceCompletedRun >= cfg.drynessStartDays;
       p.bloomProgress = Math.max(0, p.bloomProgress - (dry ? 0.5 : 0.1));
     }

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@rg/api-client";
 
@@ -30,16 +30,31 @@ const BUSY_RETRY_MAX = 3;
  * otherwise the exact connect-then-open-plan journey shows stale data until
  * a manual refresh.
  */
+function subscribeVisibility(onChange: () => void): () => void {
+  if (typeof document === "undefined") return () => undefined;
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
+}
+const pageVisible = () => typeof document === "undefined" || document.visibilityState === "visible";
+
+/**
+ * PULLS AGAIN WHEN THE APP COMES BACK (review 2026-12-14, card 2). The shell mounts once, and a resumed PWA does no
+ * navigation, so a pull that ran only on mount left the garden dry after a run until the half-hourly sweep: the one
+ * moment the garden promises rain. This query alone refetches when the page becomes visible again (TanStack's focus
+ * manager listens for `visibilitychange`), at most once per `staleTime`; the server's single-flight lock and 90 s
+ * freshness window make a quick re-open free. An app opened in the background waits until it is first shown.
+ */
 export function useCorosReadNow(): { state: CorosCheckState } {
   const qc = useQueryClient();
   const busySeen = useRef(0);
+  const visible = useSyncExternalStore(subscribeVisibility, pageVisible, () => true);
   const read = useQuery({
     queryKey: ["coros-read-now"],
     queryFn: api.corosReadNow,
-    enabled: typeof document === "undefined" || document.visibilityState === "visible",
+    enabled: visible,
     staleTime: 30_000,
     retry: false,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
     refetchInterval: (q) =>
       q.state.data?.status === "busy" && busySeen.current < BUSY_RETRY_MAX ? BUSY_RETRY_MS : false,
   });
@@ -55,8 +70,9 @@ export function useCorosReadNow(): { state: CorosCheckState } {
     // "fresh" after a busy race: the OTHER pull just finished — this tab
     // doesn't know what it ingested, so refresh to be safe.
     const racedAndLost = data.status === "fresh" && busySeen.current > 0;
+    // Any settled answer ends a busy run, so busy retries count per pull, not across every resume.
+    busySeen.current = 0;
     if (ingestedNow || racedAndLost) {
-      busySeen.current = 0;
       for (const k of ["plan", "plan-week", "today", "garden", "activities", "runs", "sync-status"]) {
         void qc.invalidateQueries({ queryKey: [k] });
       }
