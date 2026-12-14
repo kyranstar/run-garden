@@ -59,6 +59,9 @@ export type CalendarSyncState =
   | "app_only_offline" // started at once and played offline, recorded on reconnect (R11): never planned, never booked
   | "error"; // last Calendar operation failed
 
+/** How far an app session's content has got (`planned_workouts.content_state`); a row with none holds null. */
+export type ContentState = "outline" | "built" | "started" | "done";
+
 /** Completion lifecycle of a planned workout. */
 export type CompletionState =
   | "scheduled" // in the future, or within the post-window sync grace period

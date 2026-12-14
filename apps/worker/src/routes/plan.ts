@@ -46,6 +46,7 @@ import {
   type RunEffort,
   type RunWire,
   type SessionLead,
+  type SessionMode,
   type SyncAction,
   type UserPreferences,
   type WatchCoverageView,
@@ -59,6 +60,13 @@ import {
   linesOf,
   phaseWeekOf,
   weekNaming,
+  type CalendarSyncState,
+  type CompletionState,
+  type ContentState,
+  type CorosSyncState,
+  type PlanDto,
+  type TodayDto,
+  type WorkoutDto,
 } from "@rg/domain";
 import { conditionWord, DEFAULT_GARDEN_CONFIG, type GardenSnapshot } from "@rg/garden-engine";
 import { proposeReschedules, summarizeStageRows } from "@rg/scheduling";
@@ -584,8 +592,10 @@ function workoutDto(
       if (derivedStageSummary) return derivedStageSummary;
       return w.stageSummary && catalog ? resolveCodesInText(w.stageSummary, catalog) : w.stageSummary;
     })(),
-    calendarSyncState: w.calendarSyncState,
-    corosSyncState: w.corosSyncState,
+    // The row's state columns are plain text whose writers hold to the domain's unions (typing the columns themselves
+    // is the follow-up: ~100 writers and tests take a string); the wire says the union.
+    calendarSyncState: w.calendarSyncState as CalendarSyncState,
+    corosSyncState: w.corosSyncState as CorosSyncState,
     // Present only when the row has a COROS watch address (a plan-authored
     // workout) — the coach manifest says "watch unchanged" only for those.
     ...(hasWatchAddress(w) ? { hasWatchAddress: true } : {}),
@@ -612,14 +622,14 @@ function workoutDto(
     // An adopted row's old copy is still on the watch, and its own Send replaces it (workout-editability §4). Absent
     // otherwise: every other payload is what it was.
     ...(view?.watchHoldsOldCopy ? { watchHoldsOldCopy: true } : {}),
-    completionState: w.completionState,
+    completionState: w.completionState as CompletionState,
     archived: !!w.archivedAt,
     // A Studio document is stored on the row (the UI's revisability reads it with the rest).
     hasDoc: !!(w as { hasDoc?: unknown; workoutDoc?: unknown }).hasDoc || (w as { workoutDoc?: unknown }).workoutDoc != null,
     // Where the row came from and how far its content has got (Phase 2a).
     // `programId` only for the app's own rows, whose plan id IS the program's.
     origin: w.origin ?? null,
-    contentState: w.contentState ?? null,
+    contentState: (w.contentState as ContentState | null) ?? null,
     programId: appAuthoredRow(w) ? w.planId : null,
     // The plan the row is in, whatever made it: the week's line names the plan holding most of the week (review-3).
     planId: w.planId,
@@ -630,7 +640,7 @@ function workoutDto(
     // stageSummary cannot: which movements the watch's own library knows
     // (2026-08-16). `onWatch: false` is why a session is app-only.
     ...exercisesDto(w.structuredJson, unit),
-  };
+  } satisfies WorkoutDto;
 }
 
 /** `structured_json` → the DTO's exercise lines. Tolerant of every historical
@@ -693,7 +703,7 @@ function groupTodaySessions(
   today: string,
 ): Array<{
   row: PlannedRow;
-  build: { mode: string; theme: string | null; minutes: number; place?: string; lead?: SessionLead } | null;
+  build: TodayDto["todaySessions"][number]["build"];
   /**
    * The builds a push can name for the watch: the slot's locked build — Start's, or Send's (Phase 3) — and its
    * provisional copies' records (the watch mirrors the plan, A1).
@@ -725,7 +735,7 @@ function groupTodaySessions(
               ...(current.place ? { place: current.place } : {}),
               ...(current.lead ? { lead: JSON.parse(current.lead) as SessionLead } : {}),
               // A document workout's own effort word: Today says it in place of a mode's.
-              ...(current.effort ? { effort: current.effort as WorkoutDoc["intent"]["effort"] } : {}),
+              ...(current.effort ? { effort: current.effort } : {}),
             }
           : null,
     };
@@ -776,12 +786,12 @@ const todayBuildFields = {
   buildLockedAt: sessionBuilds.lockedAt,
   buildProvisional: sql<number | null>`${provisionalRecord()}`,
   buildDate: sql<string | null>`json_extract(${sessionBuilds.payload}, '$.build.date')`,
-  mode: sql<string | null>`json_extract(${sessionBuilds.payload}, '$.view.mode')`,
+  mode: sql<SessionMode | null>`json_extract(${sessionBuilds.payload}, '$.view.mode')`,
   theme: sql<string | null>`json_extract(${sessionBuilds.payload}, '$.view.theme.name')`,
   minutes: sql<number | null>`json_extract(${sessionBuilds.payload}, '$.view.minutes')`,
   place: sql<string | null>`json_extract(${sessionBuilds.payload}, '$.view.location.name')`,
   lead: sql<string | null>`json_extract(${sessionBuilds.payload}, '$.view.lead')`,
-  effort: sql<string | null>`json_extract(${sessionBuilds.payload}, '$.build.fromDoc.effort')`,
+  effort: sql<WorkoutDoc["intent"]["effort"] | null>`json_extract(${sessionBuilds.payload}, '$.build.fromDoc.effort')`,
 };
 type TodayBuildFields = {
   buildId: string | null;
@@ -790,14 +800,14 @@ type TodayBuildFields = {
   /** 1 for a provisional copy's record (`provisionalRecord`): only "on the watch" reads it, never the day's build. */
   buildProvisional: number | null;
   buildDate: string | null;
-  mode: string | null;
+  mode: SessionMode | null;
   theme: string | null;
   minutes: number | null;
   place: string | null;
   /** `view.lead` as JSON text (json_extract returns an object as text). */
   lead: string | null;
   /** A document build's effort (`fromDoc.effort`). */
-  effort: string | null;
+  effort: WorkoutDoc["intent"]["effort"] | null;
 };
 
 /** The Today payload: next workout, statuses, readiness, garden preview. */
@@ -1013,7 +1023,7 @@ planRoutes.get("/today", async (c) => {
           wateredYesterday: yesterdayDone.length > 0,
         }
       : null,
-  });
+  } satisfies TodayDto);
 });
 
 /** Week view of the plan. */
@@ -1059,7 +1069,7 @@ planRoutes.get("/workouts", async (c) => {
     plan: primary ? { name: primary.name, startDate: primary.startDate, endDate: primary.endDate } : null,
     corosWritesEnabled: prefs.corosWritesEnabled,
     workouts: rows.map((w) => workoutDto(w, syncViews.get(w.id), catalog, undefined, prefs.weightUnit)),
-  });
+  } satisfies PlanDto);
 });
 
 /** Deterministic brief-headline state (rework spec §4) — exported pure for

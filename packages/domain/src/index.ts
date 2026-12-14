@@ -18,6 +18,7 @@ export * from "./jobs.js";
 export * from "./garden.js";
 export * from "./garden-snapshot.js";
 export * from "./garden-dto.js";
+export * from "./plan-dto.js";
 export * from "./devices.js";
 export * from "./studio.js";
 export * from "./coach.js";
