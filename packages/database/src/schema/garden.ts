@@ -1,4 +1,5 @@
 import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import type { GardenEventKind } from "@rg/domain";
 
 /** Current snapshot (authoritative for rendering; rebuilt by replay if lost). */
 export const gardenState = sqliteTable("garden_state", {
@@ -40,7 +41,7 @@ export const gardenEvents = sqliteTable(
   {
     id: text("id").primaryKey(),
     userId: text("user_id").notNull(),
-    kind: text("kind").notNull(),
+    kind: text("kind").$type<GardenEventKind>().notNull(),
     date: text("date").notNull(),
     seq: integer("seq").notNull(),
     workoutId: text("workout_id"),

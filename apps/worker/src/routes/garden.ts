@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { gardenSeen, gardenState } from "@rg/database";
-import { nowInstant } from "@rg/domain";
+import { nowInstant, type GardenDto, type GardenFeedEvent, type GardenTimelineDto } from "@rg/domain";
 import type { GardenSnapshot } from "@rg/garden-engine";
 import type { AppContext } from "../auth/middleware.js";
 import { requireUser } from "../auth/middleware.js";
@@ -19,8 +19,8 @@ gardenRoutes.get("/", async (c) => {
   const stored = await recentGardenEvents(db, userId, 40);
   // Today's previewed events lead the feed (they aren't in the DB yet); the
   // durable sim writes identical rows tomorrow, so ids collide cleanly.
-  const events = [
-    ...view.previewEvents.map((e) => ({ ...e, id: `${userId}:${e.id}`, preview: true })).reverse(),
+  const events: GardenFeedEvent[] = [
+    ...view.previewEvents.map((e) => ({ ...e, id: `${userId}:${e.id}`, preview: true as const })).reverse(),
     ...stored,
   ];
 
@@ -31,7 +31,7 @@ gardenRoutes.get("/", async (c) => {
       active: prefs.gardenRestMode,
       until: prefs.gardenRestModeUntil,
     },
-  });
+  } satisfies GardenDto);
 });
 
 /**
@@ -43,7 +43,7 @@ gardenRoutes.get("/timeline", async (c) => {
   const db = c.get("db");
   const userId = c.get("userId");
   const days = await buildGardenTimeline(db, userId);
-  return c.json({ days });
+  return c.json({ days } satisfies GardenTimelineDto);
 });
 
 /**

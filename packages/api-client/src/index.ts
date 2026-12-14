@@ -4,7 +4,9 @@ import type {
   CalendarSyncState,
   CompletionState,
   GardenConditionWord,
+  GardenDto,
   GardenEvent,
+  GardenTimelineDto,
   GardenWeatherState,
   GrowthBodyDto,
   WrappedDto,
@@ -823,35 +825,13 @@ export interface SettingsResponse {
   };
 }
 
-/** How balanced run/strength/yoga are right now — mirrors @rg/garden-engine's DisciplineBalance. */
-export interface DisciplineBalance {
-  run: { days: number; health: number };
-  /** `days: null` = never recorded — render "not yet", not a recency. */
-  strength: { days: number | null; health: number };
-  yoga: { days: number | null; health: number };
-  /** How balanced the garden is overall: the weakest discipline sets the pace. */
-  overall: number;
-}
+/** How balanced run/strength/yoga are right now: the garden engine's own, declared in `@rg/domain`. */
+export type { DisciplineBalance } from "@rg/domain";
 
 
-/**
- * One day of `GET /api/garden/timeline` (worker route:
- * apps/worker/src/routes/garden.ts). `view` mirrors
- * `GardenTimelineDay["view"]` (garden-sync.ts) — loosely typed like
- * `api.garden()`'s payload above; the UI casts `snapshot` to `GardenSnapshot`
- * from `@rg/garden-engine` (not a dependency here) the same way it already
- * casts `api.garden()`'s snapshot. */
-export interface GardenTimelineDayDto {
-  date: string;
-  view: {
-    snapshot: Record<string, unknown>;
-    condition: GardenConditionWord;
-  };
-}
-
-export interface GardenTimelineResponse {
-  days: GardenTimelineDayDto[];
-}
+/** `GET /api/garden/timeline` (worker route: apps/worker/src/routes/garden.ts): declared in `@rg/domain` (garden-dto.ts). */
+export type { GardenTimelineDayDto } from "@rg/domain";
+export type GardenTimelineResponse = GardenTimelineDto;
 
 // ── The coach (spec: docs/superpowers/specs/2026-08-06-coach-*-design.md) ──
 
@@ -3142,10 +3122,8 @@ export const api = {
   restoreCalendar: (id: string) => post(`/api/plan/workouts/${id}/restore-calendar`),
   retryCoros: (id: string) => post(`/api/plan/workouts/${id}/retry-coros`),
   removeWorkout: async (id: string) => drainedWatch(await post<{ ok: true; watchDrain?: boolean }>(`/api/plan/workouts/${id}/remove`)),
-  garden: () =>
-    get<Record<string, unknown> & { balance: DisciplineBalance; seen: GardenSeenState | null }>(
-      "/api/garden",
-    ),
+  /** The garden page's read: its DTO is the wire's own, declared in `@rg/domain` (garden-dto.ts). */
+  garden: () => get<GardenDto>("/api/garden"),
   gardenSeen: (body: GardenSeenState) => post<{ ok: boolean }>("/api/garden/seen", body),
 
   // ── The coach (worker routes: apps/worker/src/routes/coach.ts) ───────────

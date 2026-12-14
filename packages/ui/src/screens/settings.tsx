@@ -1777,7 +1777,7 @@ function GardenSection() {
   const qc = useQueryClient();
   const garden = useQuery({ queryKey: ["garden"], queryFn: api.garden });
   const [untilDate, setUntilDate] = useState("");
-  const rest = (garden.data?.restMode as { active: boolean; until: string | null } | undefined) ?? {
+  const rest = garden.data?.restMode ?? {
     active: false,
     until: null,
   };

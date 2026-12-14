@@ -1,4 +1,4 @@
-import { addDays, type GardenSeason, type LocalDate } from "@rg/domain";
+import { addDays, type GardenSeason, type LocalDate, type VisitorKind } from "@rg/domain";
 import { roll, type CompletedRunInput } from "@rg/garden-engine";
 
 /**
@@ -10,7 +10,8 @@ import { roll, type CompletedRunInput } from "@rg/garden-engine";
  * passes quietly.
  */
 
-export type VisitorKind = "deer" | "heron" | "owl" | "fox" | "luna_moth";
+/** Declared with the garden's wire (`@rg/domain` garden-dto.ts): the read names its visitors. */
+export type { VisitorKind } from "@rg/domain";
 
 export const VISITOR_HINTS: Record<VisitorKind, string> = {
   deer: "Deer pass through after a week that held a long run and steady running.",

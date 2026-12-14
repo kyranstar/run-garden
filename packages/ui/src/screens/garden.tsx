@@ -8,7 +8,7 @@ import {
   GARDEN_CONDITION_LABELS,
   sportLabel,
   type GardenConditionWord,
-  type GardenEvent,
+  type GardenFeedEvent,
   type GardenWeatherState,
   type ReadinessLevel,
   type ReadinessVerdict,
@@ -29,6 +29,7 @@ import { IconClose, IconCoach } from "../icons.js";
 import { Banner, CategoryDot, EmptyState, formatDayShort, formatMinutes, formatTime, localTodayGuess, relativeDay, retrying, settling, Sheet, Spinner, syncActionShort, TRYING_AGAIN, useSpaceAbove, watchCoverageShort, workoutKindLabel } from "../components.js";
 import { Drawer } from "../drawer.js";
 import { cap, eventSentence, selectArrival, type ArrivalEvent } from "./arrival.js";
+import { useGardenView } from "./garden-view-model.js";
 import { CeremonyCard } from "./arrival-block.js";
 import { useArrivalShown } from "./growth/moments.js";
 import { BotanicalCard } from "./botanical.js";
@@ -73,8 +74,6 @@ import {
   type LandingUnlock,
   type PlannedLite,
   type NudgeDiscipline,
-  type VisitorEntry,
-  type WildlifeEntry,
 } from "./codex.js";
 
 /** One point on the timeline scrubber — either a replayed past day (from
@@ -726,7 +725,7 @@ export function NextToBloom({
   onOpenSpecies: (speciesId: string) => void;
 }) {
   const week = useWeekWorkouts(mondayOf(todayDate));
-  const landing = week.data ? landingUnlock(codex, (week.data.workouts as WorkoutDto[]).map(plannedLiteOf), todayDate) : null;
+  const landing = week.data ? landingUnlock(codex, week.data.workouts.map(plannedLiteOf), todayDate) : null;
   const trio = nextUnlocksByDiscipline(codex);
   const nothing = !grows && !landing && !trio.run && !trio.strength && !trio.yoga;
   return (
@@ -1080,6 +1079,8 @@ export function GardenScreen() {
   const units = useUnits();
   const sceneMark = useContext(SceneMarkContext);
   const garden = useQuery({ queryKey: ["garden"], queryFn: api.garden });
+  // The read as the screen uses it: typed, with a cached older payload's missing fields filled in (garden-view-model.ts).
+  const view = useGardenView(garden.data);
   const today = useQuery({ queryKey: ["today"], queryFn: api.today });
   // Sessions saved on this device and not yet taken by the server (Phase 2b) — read only on a day with an app session.
   const outboxRead = (today.data?.todaySessions ?? []).some((s) => isAppSession(s.workout)) || (today.data?.watchReviews?.length ?? 0) > 0;
@@ -1210,15 +1211,14 @@ export function GardenScreen() {
   // never persisted. Capped so the projection stops short of the death window
   // — deterioration is the story here, not corpses.
   const futurePoints = useMemo<TimelinePoint[]>(() => {
-    if (!timelineOpen || !garden.data) return [];
-    const snap = garden.data.snapshot as unknown as GardenSnapshot;
-    const rest = (garden.data.restMode as { active: boolean } | undefined)?.active ?? false;
-    const planned = (scrubPlan.data?.workouts ?? []) as WorkoutDto[];
+    if (!timelineOpen || !view) return [];
+    const snap = view.snapshot;
+    const rest = view.restMode.active;
+    const planned = scrubPlan.data?.workouts ?? [];
     const restDays = new Set(
       planned.filter((w) => w.category === "rest").map((w) => w.effectiveDate),
     );
-    const planEnd =
-      (scrubPlan.data?.plan as { endDate?: string } | null | undefined)?.endDate ?? null;
+    const planEnd = scrubPlan.data?.plan?.endDate ?? null;
     const horizon = Math.max(
       0,
       Math.min(14, DEFAULT_GARDEN_CONFIG.deathStartDays - 1 - snap.state.daysSinceCompletedRun),
@@ -1243,7 +1243,7 @@ export function GardenScreen() {
       });
     }
     return out;
-  }, [timelineOpen, garden.data, scrubPlan.data]);
+  }, [timelineOpen, view, scrubPlan.data]);
 
   // App-open freshness: this is the actual "/" landing screen (Today's
   // content lives here — see the garden-lower section below), so this is
@@ -1258,26 +1258,23 @@ export function GardenScreen() {
   useEffect(() => {
     setCeremonyIndex(0);
     setBlockDismissed(false);
-  }, [garden.data]);
+  }, [view]);
 
   // One arrival plan per payload — shared by the render, the glow schedule,
   // the impulses and the mark-seen post below.
   const arrivalPlan = useMemo(() => {
-    if (!garden.data) return null;
-    const seenState = garden.data.seen ?? null;
-    const evts = (garden.data.events as ArrivalEvent[]) ?? [];
-    const snap = garden.data.snapshot as unknown as GardenSnapshot;
-    const live = today.data?.today ?? snap.state.lastSimulatedDate;
-    return selectArrival(evts, seenState, live);
-  }, [garden.data, today.data]);
+    if (!view) return null;
+    const live = today.data?.today ?? view.snapshot.state.lastSimulatedDate;
+    return selectArrival(view.events, view.seen, live);
+  }, [view, today.data]);
   // What the block shows: the plan with the objectives' garden moments in its lines (Growth, the new shape §7).
-  const arrivalShown = useArrivalShown(arrivalPlan, garden.data, today.data?.today);
+  const arrivalShown = useArrivalShown(arrivalPlan, view, today.data?.today);
 
   // Glow schedule for newly arrived plants: rarest first, 4s each, max 3.
   useEffect(() => {
-    if (!garden.data || !arrivalPlan) return;
+    if (!view || !arrivalPlan) return;
     const plan = arrivalPlan;
-    const snap = garden.data.snapshot as unknown as GardenSnapshot;
+    const snap = view.snapshot;
     const rank = { rare: 0, uncommon: 1, common: 2 } as const;
     const ranked = plan.enteringPlantIds
       .map((id) => snap.plants.find((pl) => pl.id === id))
@@ -1308,7 +1305,7 @@ export function GardenScreen() {
       window.clearTimeout(timer);
       setHighlightPlantId(null);
     };
-  }, [garden.data, arrivalPlan]);
+  }, [view, arrivalPlan]);
 
   // The impulse channel (spec §6): rain sweeping in when the weather turns
   // to rain across refetches — exactly the moment a synced run lands — and
@@ -1317,22 +1314,22 @@ export function GardenScreen() {
   const prevWeatherRef = useRef<GardenWeatherState | null>(null);
   const impulseSeqRef = useRef(0);
   useEffect(() => {
-    if (!garden.data) return;
-    const w = (garden.data.snapshot as unknown as GardenSnapshot).state.weatherState;
+    if (!view) return;
+    const w = view.snapshot.state.weatherState;
     const prev = prevWeatherRef.current;
     prevWeatherRef.current = w;
     if (prev && prev !== w && (w === "fresh_rain" || w === "recovery_rain")) {
       impulseSeqRef.current += 1;
       setImpulse({ kind: "rain_front", key: `rain:${impulseSeqRef.current}` });
     }
-  }, [garden.data]);
+  }, [view]);
   const sparkleFiredRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!garden.data || !arrivalPlan || arrivalPlan.sparkles.length === 0) return;
+    if (!view || !arrivalPlan || arrivalPlan.sparkles.length === 0) return;
     const s = arrivalPlan.sparkles[0]!;
     const sparkKey = s.kind === "plant" ? `sp:${s.plantId}` : `sw:${s.wildlifeId}`;
     if (sparkleFiredRef.current === sparkKey) return;
-    const snap = garden.data.snapshot as unknown as GardenSnapshot;
+    const snap = view.snapshot;
     let x = 0.5;
     let y = 0.45;
     if (s.kind === "plant") {
@@ -1347,7 +1344,7 @@ export function GardenScreen() {
       setImpulse({ kind: "sparkle", key: sparkKey, x, y });
     }, 3000);
     return () => window.clearTimeout(id);
-  }, [garden.data, arrivalPlan]);
+  }, [view, arrivalPlan]);
 
   // Mark the arrival seen: brand-new gardens immediately and silently;
   // otherwise on dismissing the last ceremony (or the block), or 6s after a
@@ -1413,7 +1410,7 @@ export function GardenScreen() {
       </>
     );
   // Read again after it failed: trying again, in the failure's place — not the failure, no longer so (`retrying`).
-  if (!garden.data)
+  if (!view)
     return (
       <>
         {markRow}
@@ -1421,19 +1418,8 @@ export function GardenScreen() {
       </>
     );
 
-  const snapshot = garden.data.snapshot as unknown as GardenSnapshot;
-  const condition = garden.data.condition as GardenConditionWord;
-  const events = (garden.data.events as GardenEvent[]) ?? [];
-  const species = (garden.data.species as Array<Record<string, unknown>>) ?? [];
-  const restMode = garden.data.restMode as { active: boolean; until: string | null };
-  // Old cached payloads (pre-balance) may not carry this field — guard rather than crash.
-  const balance = garden.data.balance as DisciplineBalance | undefined;
-  // Old cached payloads (pre-adventure) may not carry this field either.
-  const adventure = garden.data.adventure as
-    | { frozenToday: boolean; graceDay: boolean; lastSport: string | null; lastDate: string | null }
-    | undefined;
-  // Old cached payloads (pre-lastRunDate) may not carry this field either.
-  const lastRunDate = (garden.data.lastRunDate as string | null | undefined) ?? null;
+  // Old cached payloads (pre-balance, pre-adventure) may not carry those two: undefined then — guard rather than crash.
+  const { snapshot, condition, events, restMode, balance, adventure, lastRunDate } = view;
 
   // Timeline: every replayed past day, plus the live view already loaded
   // above standing in for "today" (its date is always later than the last
@@ -1441,7 +1427,7 @@ export function GardenScreen() {
   // preview day — see the route).
   const pastDays: TimelinePoint[] = (timeline.data?.days ?? []).map((d) => ({
     date: d.date,
-    snapshot: d.view.snapshot as unknown as GardenSnapshot,
+    snapshot: d.view.snapshot,
     condition: d.view.condition,
   }));
   const liveDate = today.data?.today ?? snapshot.state.lastSimulatedDate;
@@ -1486,18 +1472,13 @@ export function GardenScreen() {
   const livingPlantsCount = displaySnapshot.plants.filter((p) => p.state !== "dead").length;
   const weather = displaySnapshot.state.weatherState;
 
-  const codex = (garden.data.codex as CodexEntry[]) ?? [];
-  const wildlife = (garden.data.wildlife as WildlifeEntry[]) ?? [];
+  const { codex, wildlife, visitor, visitors: visitorLedger } = view;
   const unlockedCount = codex.filter((c) => c.unlocked).length;
-  const visitor =
-    (garden.data.visitor as { kind: "deer" | "heron" | "owl" | "fox"; line: string } | null) ??
-    null;
-  const visitorLedger = (garden.data.visitors as VisitorEntry[]) ?? [];
 
   // The arrival block: ceremonies, beat and today lines, all selected
   // against the server-side watermark — refresh-proof, cross-device, and
   // same-day unlocks celebrate immediately (arrival.ts).
-  const seen = garden.data.seen ?? null;
+  const seen = view.seen;
   // Non-null past the early returns: the memo runs whenever garden.data exists.
   const arrival = arrivalShown!;
   const currentCeremony =
@@ -1523,7 +1504,7 @@ export function GardenScreen() {
 
   // Today's rare visitor (and, once a year, the garden's birthday) leads
   // whichever arrival line is showing.
-  const anniversary = (garden.data.anniversary as string | null) ?? null;
+  const anniversary = view.anniversary;
   const leads = viewingLive
     ? [...(anniversary ? [anniversary] : []), ...(visitor ? [visitor.line] : [])]
     : [];
@@ -1555,8 +1536,7 @@ export function GardenScreen() {
   // day while the durable sim kept decaying toward race-morning drought —
   // display and simulation openly contradicted. Old cached payloads
   // (pre-field) fall back to that proxy rather than crash.
-  const runDecayPaused =
-    (garden.data.runDecayPausedToday as boolean | undefined) ?? !planActive;
+  const runDecayPaused = view.runDecayPausedToday ?? !planActive;
   const liveBalance = balance
     ? projectedBalance(snapshot.state, {
         daysSinceSimulated,
@@ -1581,8 +1561,8 @@ export function GardenScreen() {
           nextWorkout: d?.nextWorkout,
           balance: liveBalance,
           adventure,
-          dew: (garden.data.dewToday as boolean | undefined) ?? false,
-          todayHeld: (garden.data.todayHeld as boolean | undefined) ?? false,
+          dew: view.dewToday,
+          todayHeld: view.todayHeld,
         })
       : null;
   // Rest mode is not silence: `.hud-weather` prints "Rest mode — nothing
@@ -1740,7 +1720,7 @@ export function GardenScreen() {
     </div>
   );
 
-  const renderLog = (items: Array<{ e: GardenEvent; text: string }>) =>
+  const renderLog = (items: Array<{ e: ArrivalEvent; text: string }>) =>
     items.length === 0 ? (
       <p className="muted">Complete your first run to bring the rain.</p>
     ) : (
@@ -1759,7 +1739,7 @@ export function GardenScreen() {
   // every width now, so there is one list.
   const fullLog = events
     .map((e) => ({ e, text: eventSentence(e) }))
-    .filter((x): x is { e: GardenEvent; text: string } => !!x.text);
+    .filter((x): x is { e: GardenFeedEvent; text: string } => !!x.text);
 
   const howItWorks = showWeather ? (
     <Banner kind="info" id="garden-how-it-works">

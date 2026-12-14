@@ -12,7 +12,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { schema } from "@rg/database";
-import { newId, type WrappedDto } from "@rg/domain";
+import { newId, type GardenEventKind, type WrappedDto } from "@rg/domain";
 import type { Db } from "../src/services/db.js";
 import type { Env } from "../src/env.js";
 import { createSession, SESSION_COOKIE } from "../src/auth/sessions.js";
@@ -197,7 +197,7 @@ describe("GET /api/wrapped", () => {
 
   it("brings the garden, the coach and the saves for the window only", async () => {
     await activity("2026-02-01T07:00");
-    const ev = (kind: string, date: string, seq: number, o: Partial<typeof schema.gardenEvents.$inferInsert> = {}) =>
+    const ev = (kind: GardenEventKind, date: string, seq: number, o: Partial<typeof schema.gardenEvents.$inferInsert> = {}) =>
       db.insert(schema.gardenEvents).values({ id: newId(), userId, kind, date, seq, simulationVersion: 1, createdAt: T0, ...o });
     // The event log is no ledger of plants: a stray `plant_added` changes no count.
     await ev("plant_added", "2026-03-01", 1);

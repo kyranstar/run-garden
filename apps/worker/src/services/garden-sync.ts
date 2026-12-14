@@ -27,6 +27,8 @@ import {
   todayInZone,
   type GardenConditionWord,
   type GardenEvent,
+  type GardenTimelineDayDto,
+  type GardenViewDto,
   type LocalDate,
   type UserPreferences,
   type WildlifeKind,
@@ -1686,88 +1688,9 @@ export async function recentGardenEvents(db: Db, userId: string, limit = 40) {
     .limit(limit);
 }
 
-export interface GardenSpeciesView {
-  speciesId: string;
-  name: string;
-  category: string | undefined;
-  rarity: string | undefined;
-  unlockedOn: string;
-  livingCount: number;
-}
-
-export interface GardenView {
-  snapshot: GardenSnapshot;
-  condition: string;
-  species: GardenSpeciesView[];
-  /**
-   * Non-persisted events from previewing *today* (rain from a run completed
-   * hours ago, plants taking root). The durable simulation only records a day
-   * once it's over, but feedback must be same-day: these are what tomorrow's
-   * persistence will record for today, computed early. Deterministic, so the
-   * durable replay converges to exactly this.
-   */
-  previewEvents: GardenEvent[];
-  /** Arrival watermark (null = never marked; see POST /api/garden/seen).
-   * `updatedAt` is server-stamped on every write — the arrival admission
-   * logic (C13) uses it to tell a genuinely rebuilt event (resimulateFrom,
-   * createdAt AFTER this) apart from an ordinary one that's simply behind
-   * the watermark. */
-  seen: {
-    lastSeenDate: string;
-    lastSeenSeq: number;
-    celebratedSpeciesIds: string[];
-    updatedAt: string;
-  } | null;
-  /** Garden-birthday line, on the anniversary of `createdDate` (age ≥ 1y). */
-  anniversary: string | null;
-  /** Every species — unlocked and locked — with hints and real progress. */
-  codex: Array<SpeciesUnlockStatus & { unlockedOn: string | null; livingCount: number }>;
-  /** The nearest locked species: the "1 more week and it arrives" nudges. */
-  nextUnlocks: SpeciesUnlockStatus[];
-  /** Wildlife visitors: who's here now and what draws each kind. */
-  wildlife: Array<{ kind: string; present: boolean; hint: string }>;
-  /** Today's rare visitor, if the pattern and the seeded roll line up. */
-  visitor: { kind: VisitorKind; line: string } | null;
-  /** The rare-visitor ledger: every kind with sightings and its earn hint. */
-  visitors: Array<{
-    kind: VisitorKind;
-    count: number;
-    lastSeen: string | null;
-    hint: string;
-  }>;
-  /** How balanced run/strength/yoga are right now, from the current snapshot state. */
-  balance: DisciplineBalance;
-  /** Today's adventure shield: sheltered day + what to name in the caption. */
-  adventure: { frozenToday: boolean; graceDay: boolean; lastSport: string | null; lastDate: string | null };
-  /** Dew this morning (option C, 0020): a settled night on a tended garden.
-   * The forecast speaks for it; the scene reads it from the snapshot itself. */
-  dewToday: boolean;
-  /**
-   * True calendar date of the most recent completed run activity (any
-   * discipline-agnostic run, matched or unmatched to a planned workout) —
-   * null if none ever recorded. C2 (round 2): the decay clock
-   * (`balance.run.days`) freezes on shielded/rest days, so it can sit
-   * BEHIND real recency once a past shield has ended; the HUD caption needs
-   * the true date to stop presenting a paused count as fresh fact.
-   */
-  lastRunDate: LocalDate | null;
-  /**
-   * audit#2: does the sim's run-decay clock hold still through TODAY? True
-   * on sheltered days — plan gap, observed rest (planned, mercy, or race
-   * taper), adventure freeze/grace, rest mode — the exact conditions
-   * simulateDay's decay path consults, read from the same fold that
-   * rendered `snapshot`. The UI's projected decay must freeze on the sim's
-   * own shelter set, not re-derive an approximation ("no next workout")
-   * that can contradict the durable clock in either direction.
-   */
-  runDecayPausedToday: boolean;
-  /**
-   * The snapshot holds today open (review 2026-12-14, card 2): the preview folded today with its end-of-day costs
-   * held, so a forecast counted from it is one day early — tonight's drying is `inDays` 1, not 0. False when the
-   * durable sim already closed today or the preview did not run. Absent from payloads cached before it existed.
-   */
-  todayHeld?: boolean;
-}
+/** The renderable garden's shapes are the wire's, declared once in `@rg/domain` (garden-dto.ts). */
+export type { GardenSpeciesView } from "@rg/domain";
+export type GardenView = GardenViewDto;
 
 /**
  * The renderable garden: advances the simulation to now, then returns the
@@ -2128,14 +2051,11 @@ export async function buildGardenView(
   };
 }
 
-export interface GardenTimelineDay {
-  date: LocalDate;
-  /** Just what `GardenScene` (+ its condition label) needs — not the full
-   * `GardenView` (codex/species/nextUnlocks/wildlife-hints), which is
-   * derived from the *current* unlocks table and doesn't make sense per
-   * historical day. */
-  view: { snapshot: GardenSnapshot; condition: GardenConditionWord };
-}
+/** One replayed day: its `view` is just what `GardenScene` (+ its condition
+ * label) needs — not the full `GardenView` (codex/species/nextUnlocks/
+ * wildlife-hints), which is derived from the *current* unlocks table and
+ * doesn't make sense per historical day. */
+export type GardenTimelineDay = GardenTimelineDayDto;
 
 /**
  * Read-only replay of the garden's whole simulated history, one entry per

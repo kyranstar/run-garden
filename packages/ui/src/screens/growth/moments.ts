@@ -11,9 +11,10 @@
  */
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api, type GardenSeenState } from "@rg/api-client";
+import { api } from "@rg/api-client";
 import { coachOn } from "../../features.js";
-import { selectArrival, type ArrivalEvent, type ArrivalMoment, type ArrivalPlan } from "../arrival.js";
+import { selectArrival, type ArrivalMoment, type ArrivalPlan } from "../arrival.js";
+import type { GardenViewModel } from "../garden-view-model.js";
 import { OBJECTIVE_BOARD_QUERY } from "../studio/objectives.js";
 import { objectiveMoments } from "./moment-words.js";
 
@@ -34,19 +35,15 @@ export function useObjectiveMoments(): readonly ArrivalMoment[] {
 }
 
 /** What the garden's read gives the arrival plan. */
-interface GardenRead {
-  events?: unknown;
-  seen?: GardenSeenState | null;
-  snapshot?: unknown;
-}
+type GardenRead = Pick<GardenViewModel, "events" | "seen" | "snapshot">;
 
 /** The plan Today's arrival block shows: `plan`, with the objectives' moments in its lines. */
 export function useArrivalShown(plan: ArrivalPlan | null, garden: GardenRead | undefined, today: string | undefined): ArrivalPlan | null {
   const moments = useObjectiveMoments();
   return useMemo(() => {
     if (!plan || !garden || moments.length === 0) return plan;
-    const live = today ?? (garden.snapshot as { state?: { lastSimulatedDate?: string } } | undefined)?.state?.lastSimulatedDate;
+    const live = today ?? garden.snapshot.state.lastSimulatedDate;
     if (!live) return plan;
-    return selectArrival((garden.events as ArrivalEvent[] | undefined) ?? [], garden.seen ?? null, live, moments);
+    return selectArrival(garden.events, garden.seen, live, moments);
   }, [plan, garden, today, moments]);
 }

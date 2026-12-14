@@ -6,7 +6,7 @@
  * both read the same logic, so the nudge can never disagree with the award.
  */
 
-import type { GardenPlant, WildlifeKind } from "@rg/domain";
+import type { GardenPlant, SpeciesUnlockStatus, WildlifeKind } from "@rg/domain";
 import { SPECIES, type Species, type UnlockGate } from "./species.js";
 import type { GardenSnapshot } from "./types.js";
 
@@ -176,16 +176,7 @@ export function gateProgress(
   }
 }
 
-export interface SpeciesUnlockStatus {
-  speciesId: string;
-  name: string;
-  category: Species["category"];
-  rarity: Species["rarity"];
-  unlocked: boolean;
-  hint: string;
-  /** Progress toward the gate, when it's countable. */
-  progress: { current: number; target: number } | null;
-}
+export type { SpeciesUnlockStatus } from "@rg/domain";
 
 /** Unlock status for the full catalog — the species codex. */
 export function speciesCodex(snapshot: GardenSnapshot): SpeciesUnlockStatus[] {

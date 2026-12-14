@@ -7,13 +7,15 @@
  */
 
 import type { GardenSeenState } from "@rg/api-client";
-import { addDays, sportLabel, type GardenEvent } from "@rg/domain";
+import { addDays, sportLabel, type GardenEvent, type GardenFeedEvent } from "@rg/domain";
 import { SPECIES_BY_ID } from "@rg/garden-engine";
 
-/** A garden event as the route serves it — durable, or today's preview.
- * Durable rows also carry the DB `createdAt` (recentGardenEvents selects
- * every column); preview events never have one — they aren't rows yet. */
-export type ArrivalEvent = GardenEvent & { preview?: boolean; createdAt?: string };
+/** A garden event as the route serves it (`GardenFeedEvent`) — durable, or
+ * today's preview. Durable rows carry every DB column, the `createdAt` too
+ * (recentGardenEvents selects them all), with an empty one `null`; preview
+ * events never have a `createdAt` — they aren't rows yet. A bare engine
+ * event reads the same (the tests build them). */
+export type ArrivalEvent = GardenFeedEvent | (GardenEvent & { preview?: boolean; createdAt?: string });
 
 export interface ArrivalCeremony {
   kind: "species" | "ground";
@@ -74,7 +76,7 @@ export const BEAT_PRIORITY: Record<string, number> = {
   region_unlocked: 3,
 };
 
-export function eventSentence(e: GardenEvent): string | null {
+export function eventSentence(e: ArrivalEvent): string | null {
   switch (e.kind) {
     case "run_completed": {
       const catg = e.workoutCategory ?? "";

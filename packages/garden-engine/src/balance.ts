@@ -1,4 +1,5 @@
 import { DISCIPLINES } from "./disciplines.js";
+import type { DisciplineBalance } from "@rg/domain";
 import type { EngineGardenState } from "./types.js";
 
 /** Grace days before each discipline's clock starts costing health — the discipline table's (card 3). */
@@ -42,15 +43,7 @@ export const BALANCE_TUNING: Record<
   yoga: { graceDays: GRACE_DAYS.yoga, decayWindowDays: DECAY_WINDOW_DAYS, damageStartDay: DAMAGE_START_DAYS.yoga },
 };
 
-export interface DisciplineBalance {
-  run: { days: number; health: number };
-  /** `days: null` means no session of this discipline has ever been recorded
-   * — the UI must say "not yet", never a fabricated recency. */
-  strength: { days: number | null; health: number };
-  yoga: { days: number | null; health: number };
-  /** How balanced the garden is overall: the weakest discipline sets the pace. */
-  overall: number;
-}
+export type { DisciplineBalance } from "@rg/domain";
 
 export interface BalanceProjectionInputs {
   /** Days elapsed since `state.lastSimulatedDate` in the user's timezone —

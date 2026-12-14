@@ -1,4 +1,4 @@
-import type { PlantCategory } from "@rg/domain";
+import type { PlantCategory, SpeciesRarity } from "@rg/domain";
 
 /**
  * The species catalog. Every entry is meaningfully distinct in the renderer
@@ -6,7 +6,7 @@ import type { PlantCategory } from "@rg/domain";
  * Unlock gates reference counters tracked by the simulation.
  */
 
-export type SpeciesRarity = "common" | "uncommon" | "rare";
+export type { SpeciesRarity } from "@rg/domain";
 
 export type UnlockGate =
   | { kind: "start" } // available from the first garden day
