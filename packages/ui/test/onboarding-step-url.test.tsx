@@ -66,7 +66,11 @@ async function load(url: string, o: { corosConnected: boolean }) {
               ? { prefs: DEFAULT_USER_PREFERENCES, llm: null }
               : path === "/api/calendar/preview"
                 ? { days: [], eventCount: 0 }
-                : {};
+                : path === "/api/auth/me"
+                  // The COROS step's Settings card reads `connections` (settings.tsx); `{}` made it throw whenever this
+                  // answer landed before the test ended — the test's one flake.
+                  ? { userId: "u", email: "fixture@example.com", connections: [], fixtureMode: true, restore: null }
+                  : {};
       return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
     }),
   );
