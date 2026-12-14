@@ -50,6 +50,7 @@ import { SessionsInProgress } from "../components/sessions-in-progress.js";
 import { SavesTodayCard } from "../components/saves-today-card.js";
 import { NeedsYouToday } from "../components/needs-you-today.js";
 import { ConditionCheckSheet, ConditionChips } from "../components/condition-check-sheet.js";
+import { RestModeControls } from "../components/rest-mode.js";
 import { ReviewPull, SyncPanel, TimezoneNudge } from "./today.js";
 import { useUnits } from "../use-units.js";
 import { AskCoach, useCoachSeeing } from "./studio/coach-ask.js";
@@ -463,6 +464,21 @@ export function BalanceDetail({
         {wkDone === 2 ? " — one more discipline makes a balanced week (the Harmony willow is watching)." : ""}
       </p>
     </div>
+  );
+}
+
+/**
+ * Rest mode in the garden's own drawer, under Last trained: a break is decided where the garden's decline is seen, not
+ * only in Settings. The same control as Settings → Garden (`RestModeControls`): the same words, the same call.
+ */
+export function GardenRestSection() {
+  return (
+    <section className="garden-drawer-sec" aria-labelledby="garden-rest-h">
+      <h3 className="garden-drawer-h" id="garden-rest-h">
+        Rest mode
+      </h3>
+      <RestModeControls small />
+    </section>
   );
 }
 
@@ -2175,6 +2191,7 @@ export function GardenScreen() {
                 ) : null}
               </section>
             ) : null}
+            <GardenRestSection />
             <div className="garden-drawer-tools">
               <button
                 type="button"

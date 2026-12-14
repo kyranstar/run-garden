@@ -8,7 +8,7 @@
  *  - Gone from the home: the week ribbon, Minimize and the pill it folded into, the "grows the X" line, the Lately
  *    strip, the streak band, the scene's tool chips and "How the garden works" under the page.
  *  - The garden drawer: a handle at the card's foot — tap it or pull it up — opens "Your garden": next to bloom, twelve
- *    weeks, last trained, the collection, the log and the timeline, Growth, and how the garden works.
+ *    weeks, last trained, rest mode, the collection, the log and the timeline, Growth, and how the garden works.
  *  - The coach sees today's session (useCoachSeeing).
  *
  * The garden home is rendered whole against a stubbed worker (only the canvas scene is stubbed). Synthetic data only.
@@ -261,7 +261,7 @@ describe("the one card", () => {
 });
 
 describe("the garden drawer", () => {
-  it("a handle at the card's foot opens Your garden: next to bloom, twelve weeks, last trained, the collection, the log, the timeline, Growth and how it works", async () => {
+  it("a handle at the card's foot opens Your garden: next to bloom, twelve weeks, last trained, rest mode, the collection, the log, the timeline, Growth and how it works", async () => {
     await mount(todayPayload());
     const handle = host!.querySelector<HTMLButtonElement>(".garden-handle")!;
     expect(handle.tagName).toBe("BUTTON");
@@ -273,7 +273,7 @@ describe("the garden drawer", () => {
     const d = dialog()!;
     expect(words(d.querySelector("h2"))).toBe("Your garden");
     const heads = [...d.querySelectorAll(".garden-drawer-h")].map(words);
-    expect(heads).toEqual(["Next to bloom", "Twelve weeks", "Last trained"]);
+    expect(heads).toEqual(["Next to bloom", "Twelve weeks", "Last trained", "Rest mode"]);
     expect(d.querySelector(".streak-weeks")?.children).toHaveLength(12);
     expect(d.querySelectorAll(".balance-bar")).toHaveLength(3);
     const buttons = [...d.querySelectorAll("button")].map(words);

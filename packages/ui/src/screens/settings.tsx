@@ -33,6 +33,7 @@ import { RestorePendingNotice } from "./restore-notice.js";
 import { UnsyncedSessions } from "../components/unsynced-sessions.js";
 import { forgetOfflineIdentity } from "../offline/me.js";
 import { PlaceSheet } from "../components/place-sheet.js";
+import { RestModeControls } from "../components/rest-mode.js";
 import { CoachMemorySection } from "./settings/coach-memory.js";
 import { CoachAiSection, TrainingTimes } from "./settings/coach-settings.js";
 import { useLivePrefs, useSaveAsYouGo, useSettingSwitch } from "./settings/save.js";
@@ -1774,49 +1775,9 @@ export function DataSection({ appOrigin }: { appOrigin?: string } = {}) {
 }
 
 function GardenSection() {
-  const qc = useQueryClient();
-  const garden = useQuery({ queryKey: ["garden"], queryFn: api.garden });
-  const [untilDate, setUntilDate] = useState("");
-  const rest = garden.data?.restMode ?? {
-    active: false,
-    until: null,
-  };
-  const toggle = useMutation({
-    mutationFn: (next: boolean) => api.gardenRestMode(next, next ? untilDate || null : null),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["garden"] }),
-  });
   return (
     <Card title="Rest mode">
-      {rest.active ? (
-        <div className="stack">
-          <Banner kind="info">
-            Rest mode is active — your garden is peacefully dormant and won't decline.
-            {rest.until ? ` Until ${formatDayShort(rest.until)}.` : ""}
-          </Banner>
-          <button className="btn" disabled={toggle.isPending} onClick={() => toggle.mutate(false)}>
-            End rest mode
-          </button>
-        </div>
-      ) : (
-        <div className="stack">
-          <p className="muted">
-            For injury, illness, travel, or a planned break: pause all garden decline. No reasons
-            asked.
-          </p>
-          <div className="field">
-            <label htmlFor="rest-until">Optional end date</label>
-            <input
-              id="rest-until"
-              type="date"
-              value={untilDate}
-              onChange={(e) => setUntilDate(e.target.value)}
-            />
-          </div>
-          <button className="btn" disabled={toggle.isPending} onClick={() => toggle.mutate(true)}>
-            Start rest mode
-          </button>
-        </div>
-      )}
+      <RestModeControls />
     </Card>
   );
 }
