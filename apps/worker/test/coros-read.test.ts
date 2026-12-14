@@ -6,10 +6,12 @@
 import { describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { schema } from "@rg/database";
-import { addDays, todayInZone } from "@rg/domain";
+import { addDays, newId, nowInstant, todayInZone } from "@rg/domain";
 import { localDateToCorosDay } from "@rg/providers";
 import { connectCoros } from "../src/services/coros-connection.js";
 import { corosReadNow, READ_FRESHNESS_MS } from "../src/services/coros-read.js";
+import { applyMove } from "../src/services/jobs.js";
+import { openIntentFor } from "../src/services/sync-intents.js";
 import type { Env } from "../src/env.js";
 import type { Db } from "../src/services/db.js";
 import { makeTestDb, makeTestUser } from "./helpers.js";
@@ -127,6 +129,63 @@ async function markSynced(db: Db, userId: string, agoMs: number) {
 }
 
 describe("corosReadNow", () => {
+
+  // Review 2026-12-14, card 1: a move the read left without a write (an import's app_wins, or a move made while writes
+  // were off or the sign-in had lapsed) gets its job from the read itself. Nothing else calls emitPendingWork now that
+  // the desktop bridge's sync route is gone, so before this the move never reached COROS.
+  async function openMoveWithNoJob(db: Db, userId: string, today: string, offset = 2) {
+    const workoutId = newId();
+    const date = addDays(today, offset);
+    await db.insert(schema.plannedWorkouts).values({
+      id: workoutId,
+      userId,
+      planId: "p",
+      sourceWorkoutId: `4738:${workoutId.slice(0, 4)}`,
+      title: "Threshold 5x5",
+      category: "quality",
+      sport: "run",
+      originalPlanDate: date,
+      lastVerifiedCorosDate: date,
+      effectiveDate: date,
+      effectiveTime: "07:00",
+      sourceContentFingerprint: "fp",
+      calendarBlockDurationSeconds: 3600,
+      createdAt: nowInstant(),
+      updatedAt: nowInstant(),
+    });
+    const outcome = await applyMove(db, { userId, workoutId, toDate: addDays(today, offset + 1), toTime: "07:00", source: "app", corosWritesEnabled: false });
+    expect(outcome.jobId).toBeUndefined();
+    expect(await openIntentFor(db, userId, workoutId, "move")).not.toBeNull();
+    return workoutId;
+  }
+
+  it("SYNC GAP: a read with writes on gives an open move with no job its write", async () => {
+    const { db, userId, prefs, today, coros } = await setup();
+    const workoutId = await openMoveWithNoJob(db, userId, today);
+    const res = await corosReadNow(db, makeEnv(), userId, { ...prefs, corosWritesEnabled: true }, { fetchImpl: coros.fetchImpl });
+    expect(res.status).toBe("ok");
+    const jobs = await db.select().from(schema.corosWriteJobs).where(eq(schema.corosWriteJobs.workoutId, workoutId));
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]!.status).toBe("queued");
+    expect(jobs[0]!.destinationDate).toBe(addDays(today, 3));
+  });
+
+  it("SYNC GAP: a move to a day already past is closed, never sent to the watch", async () => {
+    const { db, userId, prefs, today, coros } = await setup();
+    const workoutId = await openMoveWithNoJob(db, userId, today, -4);
+    await corosReadNow(db, makeEnv(), userId, { ...prefs, corosWritesEnabled: true }, { fetchImpl: coros.fetchImpl });
+    const jobs = await db.select().from(schema.corosWriteJobs).where(eq(schema.corosWriteJobs.workoutId, workoutId));
+    expect(jobs).toHaveLength(0);
+    expect(await openIntentFor(db, userId, workoutId, "move")).toBeNull();
+  });
+
+  it("SYNC GAP: a read with writes off queues nothing", async () => {
+    const { db, userId, prefs, today, coros } = await setup();
+    const workoutId = await openMoveWithNoJob(db, userId, today);
+    await corosReadNow(db, makeEnv(), userId, { ...prefs, corosWritesEnabled: false }, { fetchImpl: coros.fetchImpl });
+    const jobs = await db.select().from(schema.corosWriteJobs).where(eq(schema.corosWriteJobs.workoutId, workoutId));
+    expect(jobs).toHaveLength(0);
+  });
   it("pulls, ingests the new activity, and stamps the sync", async () => {
     const { db, userId, prefs, coros } = await setup();
     const res = await corosReadNow(db, makeEnv(), userId, prefs, { fetchImpl: coros.fetchImpl });

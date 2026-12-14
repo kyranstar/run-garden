@@ -166,7 +166,7 @@ export async function computeSyncStatus(
     await Promise.all([
       cloudPresence(db, userId),
       db
-        .select({ id: corosWriteJobs.id })
+        .select({ id: corosWriteJobs.id, workoutId: corosWriteJobs.workoutId })
         .from(corosWriteJobs)
         .where(
           and(
@@ -238,6 +238,11 @@ export async function computeSyncStatus(
     failedJobs.map((j) => j.workoutId).filter((id) => openIntentTargets.has(id)),
   ).size;
   const failedCoachCreates = failedCoachWrites.length;
+  // An open move with no live job and no failed one is a change the watch has not had yet (review 2026-12-14, card 1):
+  // the next cloud read emits its write. It counts as pending, so the line says "syncing", never "in sync", over it.
+  const jobTargets = new Set([...pending.map((j) => j.workoutId), ...failedJobs.map((j) => j.workoutId)]);
+  const owedMoves = openIntentTargets.size === 0 ? 0 : [...openIntentTargets].filter((id) => !jobTargets.has(id)).length;
+  const pendingCount = pending.length + owedMoves;
   const currentStudioPlan = studioPlanRows[0];
   const [corosConn] = corosConnRows;
 
@@ -275,13 +280,13 @@ export async function computeSyncStatus(
       ? "not_synced"
       : issueCount > 0
         ? "sync_issue"
-        : pending.length > 0
+        : pendingCount > 0
           ? "syncing"
           : "in_sync";
 
   return {
     state,
-    pendingCount: pending.length,
+    pendingCount,
     issueCount,
     contentStaleCount: contentStaleSessions.length,
     contentStaleSessions,

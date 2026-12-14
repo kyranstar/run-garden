@@ -165,6 +165,12 @@ const PRE_TASK = { createPlan7: 68, reshapeWeek4: 67, readNowFirst: 158, readNow
  */
 const CHUNKED = { createPlan7: 34, reshapeWeek4: 28 };
 const REQUEST_BUDGET = 45;
+/**
+ * The write pass a read now ends with when writes are on (review 2026-12-14, card 1): the owed unpushes, the cloud
+ * presence and the open move intents, three statements with nothing owed. It is what heals a move the read left
+ * without a write; before it, nothing did.
+ */
+const EMIT_PASS = 3;
 
 describe("one revision statement per op or read, not per session", () => {
   it("a createPlan of 7 sessions, then a reshapeWeek of 4, through the approve route", { timeout: 60_000 }, async () => {
@@ -234,10 +240,10 @@ describe("one revision statement per op or read, not per session", () => {
       .where(and(eq(schema.workoutDocRevisions.userId, userId), eq(schema.workoutDocRevisions.rev, 2)));
     expect(revisedNow[0]!.n).toBe(open.length);
     expect(changed.revisions).toBe(1);
-    expect(changed.total, JSON.stringify(changed)).toBeLessThanOrEqual(PRE_TASK.readNow7 + 1);
+    expect(changed.total, JSON.stringify(changed)).toBeLessThanOrEqual(PRE_TASK.readNow7 + 1 + EMIT_PASS);
     // The first read wrote eleven workouts: two batches (ten and one), a revision statement each.
     expect(first.revisions).toBe(2);
-    expect(first.total, JSON.stringify(first)).toBeLessThanOrEqual(PRE_TASK.readNowFirst + 2);
+    expect(first.total, JSON.stringify(first)).toBeLessThanOrEqual(PRE_TASK.readNowFirst + 2 + EMIT_PASS);
     measured.readNow7 = changed;
     measured.readNowFirst = first;
   });

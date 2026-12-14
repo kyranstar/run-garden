@@ -107,6 +107,21 @@ describe("computeSyncStatus", () => {
     expect(status.registered).toBe(false);
   });
 
+  it("an open move with no job yet → syncing, never in_sync (review 2026-12-14, card 1)", async () => {
+    const db = makeTestDb();
+    const { userId, prefs } = await makeTestUser(db, { corosWritesEnabled: true });
+    await connectTestCoros(db, userId);
+    const workoutId = await insertWorkout(db, userId);
+    // Recorded with writes off, so applyMove queued no job: the move the next read owes the watch.
+    const outcome = await applyMove(db, { userId, workoutId, toDate: "2026-08-10", toTime: "07:00", source: "app", corosWritesEnabled: false });
+    expect(outcome.jobId).toBeUndefined();
+
+    const status = await computeSyncStatus(db, userId, prefs);
+    expect(status.state).toBe("syncing");
+    expect(status.pendingCount).toBe(1);
+    expect(status.issueCount).toBe(0);
+  });
+
   it("queued job + cloud connected → syncing", async () => {
     const db = makeTestDb();
     const { userId, prefs } = await makeTestUser(db, { corosWritesEnabled: true });

@@ -399,14 +399,20 @@ async function guardedMove(
 /**
  * The reconciler's job-emission pass: every open move intent that still
  * disagrees with COROS and has no in-flight job gets one. Called after
- * applyMove, after every bridge snapshot import, and when writes are enabled
+ * applyMove, after every cloud read's plan import, and when writes are enabled
  * in Settings — so intents queued while writes were off (or no device was
  * paired) heal the moment writing becomes possible.
  */
 export async function emitPendingWork(
   db: Db,
   userId: string,
-  opts: { corosWritesEnabled: boolean },
+  opts: {
+    corosWritesEnabled: boolean;
+    /** The athlete's local date. When given, a move whose destination has already passed is closed without a write:
+     * re-dating a past session on the watch helps nothing, and a read must never send a backlog of history to it
+     * (review 2026-12-14, card 1). */
+    today?: string;
+  },
 ): Promise<number> {
   if (!opts.corosWritesEnabled) return 0;
   // A sent program session's copy whose unpush was owed while writes were off
@@ -431,6 +437,10 @@ export async function emitPendingWork(
   for (const intent of intents) {
     const toDate = intent.payload?.["toDate"];
     if (typeof toDate !== "string") continue;
+    if (opts.today !== undefined && toDate < opts.today) {
+      await resolveIntent(db, intent.id, now);
+      continue;
+    }
     const workout = (
       await db.select().from(plannedWorkouts).where(eq(plannedWorkouts.id, intent.targetId)).limit(1)
     )[0];
@@ -576,10 +586,14 @@ export async function claimNextJob(
   const job = queued[0];
   if (!job) return null;
 
-  await db
+  // Claimed only while still queued (review 2026-12-14, card 1): two drains that read the same queued row must not both
+  // run it. The loser claims nothing and returns null; its caller drains again on its next pass.
+  const won = await db
     .update(corosWriteJobs)
     .set({ status: "claimed", claimedByDeviceId: deviceId, claimedAt: now, updatedAt: now })
-    .where(eq(corosWriteJobs.id, job.id));
+    .where(and(eq(corosWriteJobs.id, job.id), eq(corosWriteJobs.status, "queued")))
+    .returning({ id: corosWriteJobs.id });
+  if (won.length === 0) return null;
   await db.insert(corosWriteAttempts).values({
     id: newId(),
     jobId: job.id,

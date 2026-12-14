@@ -1467,8 +1467,8 @@ export async function importPlanSnapshot(
       case "app_wins": {
         // Last-edit-wins, tie to the app (spec §2): the open intent is the
         // most recent thing the user did; COROS's displaced value becomes an
-        // undo note, and emitPendingWork (run by the bridge/sync route right
-        // after this import) re-derives the write against the new origin.
+        // undo note, and emitPendingWork (run by the cloud read right after
+        // this import, coros-read.ts) re-derives the write against the new origin.
         updates.lastVerifiedCorosDate = corosDate;
         updates.corosSyncState = "calendar_only"; // until the re-emit lands
         if (action.supersedeJobId) {

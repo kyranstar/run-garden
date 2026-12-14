@@ -9,6 +9,7 @@ import { corosClient, touchCorosSync } from "./coros-connection.js";
 import { ingestActivities } from "./completion.js";
 import { ingestDailyHealth, upsertAthleteZones } from "./health-ingest.js";
 import { importPlanSnapshot } from "./import-plan.js";
+import { emitPendingWork } from "./jobs.js";
 import { isRuntimeLimit, isStorageError } from "./runtime-limit.js";
 import { loadPreferences } from "./calendar-sync.js";
 import { advanceGarden, firstDayToReplay, gardenWalkPending, recordReplayFrom, resimulateFrom } from "./garden-sync.js";
@@ -218,6 +219,17 @@ export async function corosReadNow(
         },
         prefs,
       ));
+    }
+
+    // Every open move the read left without a write gets one (review 2026-12-14, card 1). The import's `app_wins`
+    // keeps the app's date and supersedes the losing job, expecting this call to re-derive the write; it used to run
+    // on the desktop bridge's sync route, which is gone, so the move never reached COROS and the line read "in sync".
+    // It also heals moves made while the COROS sign-in had lapsed: a reconnect's first pull lands here. Best-effort:
+    // the read itself already succeeded, and the next read tries again.
+    if (prefs.corosWritesEnabled) {
+      await emitPendingWork(db, userId, { corosWritesEnabled: true, today: todayInZone(prefs.timezone) }).catch((e) =>
+        console.warn("[coros-read] emitPendingWork failed", e instanceof Error ? e.message : e),
+      );
     }
 
     let ingested = 0;

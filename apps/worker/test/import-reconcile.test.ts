@@ -18,7 +18,7 @@ import { makeTestDb, makeTestUser, connectTestCoros } from "./helpers.js";
  * an `adopted_coros_change` note; rule 6 (app_wins) no longer produces
  * `needs_attention` — it supersedes the pending job, keeps the app's date,
  * and posts a `kept_local_change` note, leaving `emitPendingWork` (called by
- * the bridge/sync route right after import) to re-derive the write.
+ * the cloud read (coros-read.ts) right after import) to re-derive the write.
  */
 
 const { plannedWorkouts, corosWriteJobs, syncNotes, syncIntents } = schema;
@@ -139,7 +139,7 @@ describe("importPlanSnapshot through the reconciler", () => {
     expect(note).toBeTruthy();
     expect(note!.payload).toEqual({ displacedDate: corosToDate, keptDate: appToDate });
 
-    // The bridge/sync route calls emitPendingWork right after import; the
+    // The cloud read calls emitPendingWork right after import (coros-read.ts); the
     // still-open intent (never resolved by app_wins) gets a fresh job.
     const emitted = await emitPendingWork(db, userId, { corosWritesEnabled: true });
     expect(emitted).toBe(1);
