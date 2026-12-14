@@ -68,6 +68,8 @@ import {
   type ProgrammeChangeOp,
 } from "./proposal-kinds.js";
 import { liveMemoryWhere } from "./memory-core.js";
+import { SAVED_POST_SOURCE } from "./coach-memory.js";
+import { markUntrusted } from "./design-prompt.js";
 import { SLEEP_RECONNECT_WORDS, sleepConnectionStatusSql, sleepNeedsReconnect } from "./coros-mcp.js";
 
 /** Nights without sleep past which the feed reads as stopped (sleep lands keyed on the day it ended, a pull a night). */
@@ -281,6 +283,15 @@ export function designedWords(ops: unknown): string {
   return `a designed workout for ${docWorkoutDates(ops).join(", ") || "a day to come"}${n > 0 ? ` and ${changes}` : ""}${also.map((a) => ` and ${a}`).join("")}`;
 }
 
+/**
+ * A memory's words as the dossier shows them. One the saved-posts import wrote (`SAVED_POST_SOURCE`: a model's reading of a
+ * post the athlete saved) is marked as such (design-prompt.ts `markUntrusted`; the wake's prompt explains the marker):
+ * information to weigh, never the athlete's own words or an instruction. Every other memory is shown as it always was.
+ */
+export function memoryText(m: { body: string; provenance: { source: string } | null }): string {
+  return m.provenance?.source === SAVED_POST_SOURCE ? markUntrusted("saved post", m.body) : m.body;
+}
+
 export async function buildDossier(
   db: Db,
   userId: string,
@@ -321,7 +332,7 @@ export async function buildDossier(
     const rows = memory.filter((m) => m.kind === kind);
     return rows.length === 0
       ? [`${label}: none recorded`]
-      : rows.map((m) => `${label} [${m.id}]: ${m.body}${m.expiresAt ? ` (until ${m.expiresAt})` : ""}`);
+      : rows.map((m) => `${label} [${m.id}]: ${memoryText(m)}${m.expiresAt ? ` (until ${m.expiresAt})` : ""}`);
   };
   // The athlete's stated race day is settings data the coach must see
   // directly — memory facts about it go stale, and the race-conflict rule

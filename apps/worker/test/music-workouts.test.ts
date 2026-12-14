@@ -128,7 +128,7 @@ const PLAYLISTS = [
 const tag = (playlists: unknown = PLAYLISTS, env?: Env) => call("POST", "/api/music/playlists/tags", { body: { playlists }, ...(env ? { env } : {}) });
 
 describe("tagging the playlists", () => {
-  it("asks the weekly review's model once, its words marked as the athlete's data, and reads only the fixed tags — six statements and one fetch", async () => {
+  it("asks the weekly review's model once, its words marked as the athlete's data, and reads only the fixed tags — five statements and one fetch", async () => {
     answer = () => reply(JSON.stringify({ tags: { spa: ["mobility", "wind-down", "sleep"], s2: ["strength", "strength"], s3: [] } }));
     const res = await tag();
     expect(res.status).toBe(200);
@@ -144,9 +144,9 @@ describe("tagging the playlists", () => {
     expect(user.match(/<\/untrusted>/g)).toHaveLength(5);
     // Nothing of the athlete's but the playlists.
     expect(JSON.stringify(modelCalls[0]!.body)).not.toContain(userId);
-    // Session, restore marker, the preferences, the weekly cap, the usage row.
+    // Session, restore marker, the preferences, the call's reservation (the weekly cap judged by the write), its settling.
     expect(res.statements).toHaveLength(5);
-    expect(res.statements.filter(isWrite)).toHaveLength(1);
+    expect(res.statements.filter(isWrite)).toHaveLength(2);
     expect(res.statements.length + modelCalls.length).toBeLessThanOrEqual(45);
     const [row] = await usageRows();
     expect(row).toMatchObject({ kind: MUSIC_TAGS_USAGE_KIND, model: WEEKLY_REVIEW_MODEL, inputTokens: 400, outputTokens: 60, costMicros: 400 + 60 * 5 });
@@ -192,15 +192,22 @@ describe("tagging the playlists", () => {
     expect(res.statements).toHaveLength(4);
   });
 
-  it("a failed call — refused, slow, or not JSON — is the words alone; one that was billed is still recorded", async () => {
+  it("a failed call — refused, slow, or not JSON — is the words alone; one that may have been billed is still counted", async () => {
+    // Refused with an error status: not billed, and nothing counted.
     answer = () => new Response("down", { status: 503 });
     expect((await tag()).body.by).toBe("keywords");
+    expect(await usageRows()).toEqual([]);
+    // Cut off by its timeout: it may have run to the end, so it counts at the worst case it was reserved at — the whole
+    // output ceiling (400 tokens at $5 / 1M) and the prompt.
     answer = () => new Promise<Response>(() => undefined);
     expect((await tag()).body.by).toBe("keywords");
-    expect(await usageRows()).toEqual([]);
+    const [slow] = await usageRows();
+    expect(slow).toMatchObject({ kind: MUSIC_TAGS_USAGE_KIND, outputTokens: 400, requestFingerprint: null });
+    expect(slow!.costMicros).toBe(slow!.inputTokens + 400 * 5);
+    expect(slow!.inputTokens).toBeGreaterThan(0);
     answer = () => reply("I can't help with that.");
     expect((await tag()).body).toEqual({ by: "keywords", tags: { spa: ["mobility", "wind-down"], s2: ["strength"], s3: ["run"] } });
-    expect(await usageRows()).toHaveLength(1);
+    expect(await usageRows()).toHaveLength(2);
   });
 
   it("refuses what isn't a short list of named playlists, asking nothing", async () => {

@@ -22,7 +22,7 @@ import { schema } from "@rg/database";
 import { isWrite, makeTestDb } from "./helpers.js";
 import { seedRealisticAccount } from "./realistic-account.js";
 import { buildEffortPackage } from "../src/services/coach-effort.js";
-import { chatCompletion } from "../src/services/studio-llm.js";
+import { athleteLane, callModel } from "../src/services/call-model.js";
 import { Rng } from "@rg/session-engine";
 
 /** session-build-bench's calibration loop: its median is 6.2 ms on the reference machine (Apple silicon, Node 21). */
@@ -314,7 +314,11 @@ describe("hourly() per step on a realistic account", () => {
     const effortMs = await cpuMedian(() => buildEffortPackage(db, acct.userId, acct.newActivityIds[0]!), 7);
     const effortText = (await buildEffortPackage(db, acct.userId, acct.newActivityIds[0]!))?.text ?? "";
     const streamMs = await cpuMedian(
-      () => chatCompletion(acct.env, acct.fetchImpl, "m", 8000, [{ role: "user", content: effortText }]),
+      () =>
+        callModel(
+          { db, env: acct.env, fetchImpl: acct.fetchImpl, userId: acct.userId, kind: "coach_read", model: "m", maxTokens: 8000, lane: athleteLane(), pricing: "strong", fingerprint: null, stream: true, timeoutMs: 600_000, attempts: 2, logAs: "bench" },
+          [{ role: "user", content: effortText }],
+        ),
       7,
     );
 

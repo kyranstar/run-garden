@@ -314,7 +314,7 @@ function parseVerdict(content: string): FilterVerdict | null {
 }
 
 /**
- * One OpenAI-compatible chat completion with an image part. `chatCompletion` (studio-llm.ts) takes string content only
+ * One OpenAI-compatible chat completion with an image part. `callModel` (call-model.ts) takes string content only
  * and streams, so this is a small request of its own: not streamed (120 tokens). Like it, one resend on a retryable
  * status (a failed request is not billed, so one reservation covers both attempts). Failures carry a reason
  * (`gateway_<status>` / `llm_error`) and are logged.

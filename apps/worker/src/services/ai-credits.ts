@@ -33,7 +33,7 @@ const rowId = (userId: string) => `${userId}:${PROVIDER}:${KEY}`;
 /** The gateway's "payment required": the account has no credit left. */
 export const OUT_OF_CREDITS_REASON = "gateway_402";
 
-/** Is this `chatCompletion` failure reason the account being out of credits? */
+/** Is this chat call's failure reason (call-model.ts `callModel`) the account being out of credits? */
 export function isOutOfCredits(reason: string | null | undefined): boolean {
   return reason === OUT_OF_CREDITS_REASON;
 }

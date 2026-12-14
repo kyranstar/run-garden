@@ -5,11 +5,11 @@ import { gatewayRouting, wakeGateway } from "./gateway-route.js";
 /**
  * THE COACH DESIGNER'S MODEL CLIENT — the AI gateway's native Messages endpoint (Stage 3 spec §2).
  *
- * The thread coach talks to the gateway's OpenAI-compatible `/chat/completions` (studio-llm.ts `chatCompletion`).
+ * The thread coach talks to the gateway's OpenAI-compatible `/chat/completions` (call-model.ts `callModel`).
  * The designer needs three things that surface cannot carry, so it talks to `POST {base}/messages` on the same host
  * with the same key instead: tool definitions and tool-use turns, prompt caching at explicit breakpoints
  * (`cache_control: {type: "ephemeral"}`), and the real effort setting (`output_config.effort`, which the
- * chat-completions surface parses but never forwards on Claude 5 — see the probe write-up above `chatCompletion`).
+ * chat-completions surface parses but never forwards on Claude 5 — see the probe write-up in studio-llm.ts, above where its transport used to be).
  *
  * One call is ONE fetch, and it is never retried here: a step's budget counts it as one (≤ 45 statements + fetches
  * per request), so a transient failure comes back `retryable` and the step loop decides when to try again. A 402 is

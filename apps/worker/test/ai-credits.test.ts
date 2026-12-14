@@ -21,7 +21,8 @@ import {
   recordOutOfCredits,
 } from "../src/services/ai-credits.js";
 import { patchAccountState } from "../src/services/account-state.js";
-import { chatCompletion, generatePlan } from "../src/services/studio-llm.js";
+import { generatePlan } from "../src/services/studio-llm.js";
+import { athleteLane, callModel } from "../src/services/call-model.js";
 import { enqueueCoachReads, ensureRead, processCoachReads } from "../src/services/coach-reads.js";
 import { openWakeIsFresh, wake, WAKE_FAILURE_BACKOFF_MINUTES } from "../src/services/coach-wake.js";
 import { pendingTriggers } from "../src/services/coach-triggers.js";
@@ -119,11 +120,17 @@ async function receipts(db: Db, userId: string) {
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 
 describe("a gateway 402 is its own failure", () => {
-  it("chatCompletion asks once and names it — no in-place retry", async () => {
+  it("a chat call asks once and names it — no in-place retry, and nothing counted (the gateway refused it)", async () => {
     const gw = outOfCreditsGateway();
-    const res = await chatCompletion(makeEnv(), gw.fetchImpl, "m", 10, [{ role: "user", content: "hi" }]);
+    const db = makeTestDb();
+    const { userId } = await makeTestUser(db);
+    const res = await callModel(
+      { db, env: makeEnv(), fetchImpl: gw.fetchImpl, userId, kind: "coach_read", model: "m", maxTokens: 10, lane: athleteLane(), pricing: "strong", fingerprint: null, stream: true, timeoutMs: 60_000, attempts: 2, logAs: "test" },
+      [{ role: "user", content: "hi" }],
+    );
     expect(res).toEqual({ ok: false, reason: "gateway_402" });
     expect(gw.calls()).toBe(1);
+    expect(await db.select().from(schema.llmUsage)).toEqual([]);
     expect(isOutOfCredits("gateway_402")).toBe(true);
     for (const other of ["gateway_400", "gateway_429", "gateway_500", "llm_error", "gateway_bad_response", undefined]) {
       expect(isOutOfCredits(other), String(other)).toBe(false);

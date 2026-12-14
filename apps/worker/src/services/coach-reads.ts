@@ -7,8 +7,9 @@ import { fixtureModeEnabled } from "../env.js";
 import type { Db } from "./db.js";
 import { restoreInProgress } from "./account-state.js";
 import { isOutOfCredits, loadOutOfCredits, noteGatewayOutcome } from "./ai-credits.js";
-import { llmBudgetStatus } from "./llm.js";
-import { chatCompletion, DEFAULT_MODEL_STRONG, extractJson, recordUsage } from "./studio-llm.js";
+import { LLM_BUDGET, llmBudgetStatus } from "./llm.js";
+import { athleteLane, callModel, OVER_BUDGET } from "./call-model.js";
+import { DEFAULT_MODEL_STRONG, extractJson, TIMEOUT_MS as CHAT_TIMEOUT_MS } from "./studio-llm.js";
 import { buildEffortPackage } from "./coach-effort.js";
 import { SAY_WHO_CHANGES, SAY_WHO_CHANGES_LOOKING_BACK } from "./change-voice.js";
 
@@ -304,11 +305,15 @@ interface GenerateOutcome {
   out?: { glance: string; body: string; flags: string[] };
   /** The gateway answered 402 — the account, not this read (ai-credits.ts). */
   outOfCredits?: boolean;
+  /** No room for the call in the athlete's week (call-model.ts `OVER_BUDGET`): never made — the read goes back unspent. */
+  overBudget?: boolean;
 }
 
 /**
- * One claimed read → one model call (plus one schema-repair round-trip). `anthropicOnly`: switch A has been on for the account
- * (R1.5, device-sharing.ts `sharesDaySql`, read with its caller's week) — both calls Anthropic's only.
+ * One claimed read → one model call (plus one schema-repair round-trip), each reserved at its worst case in the athlete's
+ * week before it is made and settled after (call-model.ts): within `capMicros` — the automatic reads' reserve, or the full
+ * cutoff for a read the athlete asked for. Pinned once switch A has been on for the account (R1.5, device-sharing.ts
+ * `sharesDaySql`), as read by each call's own reservation — both calls Anthropic's only.
  */
 async function generateRead(
   db: Db,
@@ -316,7 +321,7 @@ async function generateRead(
   userId: string,
   activityId: string,
   fetchImpl: typeof fetch,
-  anthropicOnly: boolean,
+  capMicros: number,
 ): Promise<GenerateOutcome> {
   const isDigest = activityId.startsWith("digest:");
   const packageText = isDigest
@@ -334,11 +339,29 @@ async function generateRead(
 
   const attempt = async (
     msgs: ChatMsg[],
-  ): Promise<{ out: z.infer<typeof readOutputSchema> | null; raw: string; issues: string; outOfCredits?: boolean }> => {
-    const chat = await chatCompletion(env, fetchImpl, model, MAX_OUTPUT_TOKENS_READ, msgs, { anthropicOnly });
+  ): Promise<{ out: z.infer<typeof readOutputSchema> | null; raw: string; issues: string; outOfCredits?: boolean; overBudget?: boolean }> => {
+    const chat = await callModel(
+      {
+        db,
+        env,
+        fetchImpl,
+        userId,
+        kind: "coach_read",
+        model,
+        maxTokens: MAX_OUTPUT_TOKENS_READ,
+        lane: athleteLane(capMicros),
+        pricing: "strong",
+        fingerprint: `read:${activityId}`,
+        anthropicOnly: "account",
+        stream: true,
+        timeoutMs: CHAT_TIMEOUT_MS, // the Studio's patience: a stream that keeps arriving is never cut off
+        attempts: 2,
+        logAs: "studio",
+      },
+      msgs,
+    );
     await noteGatewayOutcome(db, userId, chat);
-    if (!chat.ok) return { out: null, raw: "", issues: "", outOfCredits: isOutOfCredits(chat.reason) };
-    await recordUsage(db, userId, "coach_read", model, "strong", chat, `read:${activityId}`);
+    if (!chat.ok) return { out: null, raw: "", issues: "", outOfCredits: isOutOfCredits(chat.reason), overBudget: chat.reason === OVER_BUDGET };
     const parsed = readOutputSchema.safeParse(extractJson(chat.content));
     if (parsed.success) return { out: parsed.data, raw: chat.content, issues: "" };
     const issues = parsed.error.issues
@@ -350,10 +373,12 @@ async function generateRead(
 
   const first = await attempt(messages);
   if (first.outOfCredits) return { ok: false, outOfCredits: true };
+  if (first.overBudget) return { ok: false, overBudget: true };
   let { out } = first;
   const { raw, issues } = first;
   if (!out && raw) {
-    ({ out } = await attempt([
+    let overBudget: boolean | undefined;
+    ({ out, overBudget } = await attempt([
       ...messages,
       { role: "assistant", content: raw },
       {
@@ -361,6 +386,7 @@ async function generateRead(
         content: `That did not match the required JSON schema. Problems:\n${issues || "no JSON object found"}\nReply with ONLY the corrected JSON object — same content, valid shape.`,
       },
     ]));
+    if (overBudget) return { ok: false, overBudget: true };
   }
   return out ? { ok: true, out } : { ok: false };
 }
@@ -441,13 +467,19 @@ export async function processCoachReads(
     const token = await claimRead(db, userId, candidate, now);
     if (!token) continue; // lost the race for this row — try the next
     attempted += 1;
-    const gen = await generateRead(db, env, userId, candidate.activityId, fetchImpl, budget.sharesDay);
+    const gen = await generateRead(db, env, userId, candidate.activityId, fetchImpl, AUTO_READ_RESERVE_MICROS);
     // A restore that began during the model call wins (B9): nothing lands.
     if (await restoreInProgress(db, userId)) break;
     if (gen.outOfCredits) {
       // Every read behind this one would hear the same 402: stop here.
       await returnUnread(db, candidate.id, token, candidate.attempt);
       break;
+    }
+    if (gen.overBudget) {
+      // The reserve reached between the read above and this call (another call's reservation landed): no call was made,
+      // the read goes back unspent, and the drain stops as it would have at the gate.
+      await returnUnread(db, candidate.id, token, candidate.attempt);
+      return { processed, attempted, skipped: "budget_reserve" };
     }
     if (gen.ok && gen.out) {
       const model = env.AI_COACH_READ_MODEL || env.AI_STUDIO_MODEL_STRONG || DEFAULT_MODEL_STRONG;
@@ -558,11 +590,16 @@ export async function ensureRead(
   const token = await claimRead(db, userId, row, now);
   if (!token) return { status: "working" };
 
-  const gen = await generateRead(db, env, userId, activityId, fetchImpl, budget.sharesDay);
+  const gen = await generateRead(db, env, userId, activityId, fetchImpl, LLM_BUDGET.cutoffMicros);
   if (await restoreInProgress(db, userId)) return { status: "error" };
   if (gen.outOfCredits) {
     await returnUnread(db, row.id, token, row.attempt);
     return { status: "out_of_credits" };
+  }
+  if (gen.overBudget) {
+    // The week's cutoff, reached since the read above: no call was made, and the read goes back unspent.
+    await returnUnread(db, row.id, token, row.attempt);
+    return { status: "resting" };
   }
   if (!gen.ok || !gen.out) {
     await failRead(db, row.id, token, row.attempt + 1);

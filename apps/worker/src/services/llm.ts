@@ -5,7 +5,7 @@ import type { Env } from "../env.js";
 import type { Db } from "./db.js";
 import { restoreInProgress } from "./account-state.js";
 import { sharesDaySql } from "./device-sharing.js";
-import { gatewayRouting } from "./gateway-route.js";
+import { athleteLane, callModel, OVER_BUDGET } from "./call-model.js";
 import { SAY_WHO_CHANGES, SAY_WHO_CHANGES_LOOKING_BACK } from "./change-voice.js";
 
 /**
@@ -21,11 +21,8 @@ import { SAY_WHO_CHANGES, SAY_WHO_CHANGES_LOOKING_BACK } from "./change-voice.js
 const DEFAULT_MODEL = "anthropic/claude-haiku-4.5";
 /** The weekly review's model (Haiku-class): the small classifications use it too (music-tags.ts). */
 export const WEEKLY_REVIEW_MODEL = DEFAULT_MODEL;
-const DEFAULT_GATEWAY = "https://ai-gateway.vercel.sh/v1";
-// Haiku-class pricing; the gateway adds a small margin but the $8 rolling
-// cutoff protects regardless. Slight over-estimate is intentionally safe.
-const INPUT_MICROS_PER_TOKEN = 1; // ≈ $1 / 1M input tokens
-const OUTPUT_MICROS_PER_TOKEN = 5; // ≈ $5 / 1M output tokens
+// Haiku-class pricing ($1 / $5 per 1M input/output tokens): call-model.ts `chatCostMicros`'s "haiku". The gateway adds a
+// small margin but the rolling cutoff protects regardless. Slight over-estimate is intentionally safe.
 // Generous headroom — the prompt caps the narrative at 200 words, but the
 // cap exists to never be hit, and Haiku output costs $5/1M tokens.
 const MAX_OUTPUT_TOKENS = 2000;
@@ -36,7 +33,8 @@ export const LLM_BUDGET = {
   // $20 — the coach-era posture (2026-08-06 intelligence spec §0): a guard
   // rail that exists to never be hit, not a target. AI disables itself here.
   cutoffMicros: 20_000_000,
-  absoluteMaxMicros: 25_000_000, // never exceeded
+  // Never exceeded: no call of the athlete's lane is reserved past it (`reserveUsage`), whatever its lane's own cap.
+  absoluteMaxMicros: 25_000_000,
 };
 
 /**
@@ -151,14 +149,54 @@ export async function reserveWithin(
   room: { lane: SQL; capMicros: number; windowDays?: number; also?: SQL },
   now: Date,
 ): Promise<boolean> {
+  return (await reserveRow(db, r, room, now, false)) !== null;
+}
+
+/**
+ * `reserveWithin`, answering also whether switch A has ever been on for the account (device-sharing.ts `sharesDaySql`), read
+ * by the same statement — so a call reserved here is routed by what held when it was admitted (call-model.ts). Null: no room.
+ *
+ * THE ABSOLUTE CEILING (`LLM_BUDGET.absoluteMaxMicros`, "never exceeded"): a row of the athlete's own lane (`isOwnerUsageKind`)
+ * is written only while the athlete's rolling week, with it, stays at or under it — whatever cap the caller's lane names. Every
+ * reservation of the athlete's (a run's step, the wake, a read, the Studio, the weekly review, the playlists' tags) passes
+ * here, so the ceiling is a check, not a figure on the Settings screen.
+ */
+export async function reserveUsage(
+  db: Db,
+  r: Reservation,
+  room: { lane: SQL; capMicros: number; windowDays?: number; also?: SQL },
+  now: Date,
+): Promise<{ sharesDay: boolean } | null> {
+  return reserveRow(db, r, room, now, true);
+}
+
+async function reserveRow(
+  db: Db,
+  r: Reservation,
+  room: { lane: SQL; capMicros: number; windowDays?: number; also?: SQL },
+  now: Date,
+  withShares: boolean,
+): Promise<{ sharesDay: boolean } | null> {
   const since = new Date(now.getTime() - (room.windowDays ?? 7) * 86_400_000).toISOString();
+  const weekSince = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+  const absolute = isOwnerUsageKind(r.kind)
+    ? sql`AND (SELECT coalesce(sum(${weekCostSql(now)}), 0) FROM ${llmUsage} WHERE ${llmUsage.userId} = ${r.userId} AND ${llmUsage.createdAt} >= ${weekSince} AND ${ownerUsageSql()}) + ${r.costMicros} <= ${LLM_BUDGET.absoluteMaxMicros}`
+    : sql``;
   const rows = (await db.all(sql`INSERT INTO llm_usage (id, user_id, kind, model, input_tokens, output_tokens, cost_micros, cache_hit, request_fingerprint, created_at)
     SELECT ${r.id}, ${r.userId}, ${r.kind}, ${r.model}, ${r.inputTokens}, ${r.outputTokens}, ${r.costMicros}, 0, ${r.requestFingerprint}, ${r.createdAt}
     WHERE (SELECT coalesce(sum(${weekCostSql(now)}), 0) FROM ${llmUsage} WHERE ${llmUsage.userId} = ${r.userId} AND ${llmUsage.createdAt} >= ${since} AND ${room.lane}) + ${r.costMicros} <= ${room.capMicros}
       AND ${monthSpentSql(r.userId, now)} + ${r.costMicros} <= ${LLM_MONTH_CAP.capMicros}
+      ${absolute}
       ${room.also ? sql`AND ${room.also}` : sql``}
-    RETURNING id`)) as Array<{ id: string }>;
-  return rows.length > 0;
+    RETURNING id${withShares ? sql`, ${sharesDaySql(r.userId)} AS shares_day` : sql``}`)) as Array<{ id: string; shares_day: number }>;
+  const row = rows[0];
+  return row ? { sharesDay: withShares && Number(row.shares_day) === 1 } : null;
+}
+
+/** Whether a usage kind is the athlete's own lane's (`ownerUsageSql`): every kind but the rehearsal lane's, the import's and
+ * LifeOS research's. */
+export function isOwnerUsageKind(kind: string): boolean {
+  return !isDevUsageKind(kind) && !isImportUsageKind(kind) && kind !== LIFEOS_RESEARCH_USAGE_KIND;
 }
 
 /** Whether a usage kind is the rehearsal lane's: a replay's, or a rehearsal's. */
@@ -408,101 +446,52 @@ export async function generateWeeklyReview(
     await persist(null, null);
     return { narrative: null, cached: false, reason: "no_api_key" };
   }
-  const budget = await llmBudgetStatus(db, userId);
-  if (budget.cutoff) {
-    await persist(null, null);
-    return { narrative: null, cached: false, reason: "budget_cutoff" };
-  }
-
   const system = buildWeeklyReviewSystemPrompt(input.units);
   const promptFacts = narrationFacts(input.facts, input.units);
 
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-    let response: Response;
-    try {
-      response = await fetchImpl(`${env.AI_GATEWAY_BASE_URL || DEFAULT_GATEWAY}/chat/completions`, {
-        method: "POST",
-        signal: controller.signal,
-        headers: {
-          Authorization: `Bearer ${env.AI_GATEWAY_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model,
-          max_tokens: MAX_OUTPUT_TOKENS,
-          // Pinned once switch A has been on, as every coach model call is (device-sharing.ts `sharesDaySql`; R1.5 re-check N2).
-          ...gatewayRouting(model, { anthropicOnly: budget.sharesDay }),
-          messages: [
-            { role: "system", content: system },
-            {
-              role: "user",
-              content: `Weekly training facts (JSON):\n${JSON.stringify(promptFacts, null, 2)}`,
-            },
-          ],
-          // No response_format: the Vercel AI Gateway's chat-completions
-          // surface only supports json_schema / legacy json — the OpenAI
-          // json_object mode is rejected with a 400 (live-verified via
-          // sync_runs: every call since launch failed with gateway_400).
-          // The system prompt demands JSON-only and extraction tolerates
-          // prose/fences, so prompt discipline carries it.
-          //
-          // No reasoning_effort either, and that is a finding rather than an
-          // omission: the gateway parses the field but never forwards it to
-          // Anthropic's `output_config` on Opus-4.7-and-later models. This
-          // path runs Haiku 4.5, which does no thinking unless asked, so
-          // there is nothing here to turn down. The full probe — including
-          // the prompt-caching field that IS available, and the Anthropic
-          // Messages surface that does carry effort — is written up above
-          // `chatCompletion` in studio-llm.ts.
-        }),
-      });
-    } finally {
-      clearTimeout(timer);
-    }
-
-    if (!response.ok) {
-      // Surface the gateway's own error message in `wrangler tail` — a bare
-      // status code turned out to be undebuggable from the outside.
-      const detail = await response.text().catch(() => "");
-      console.warn(
-        JSON.stringify({
-          level: "warn",
-          msg: "llm: ai gateway error",
-          status: response.status,
-          model,
-          detail: detail.slice(0, 600),
-        }),
-      );
-      await persist(null, null);
-      return { narrative: null, cached: false, reason: `gateway_${response.status}` };
-    }
-
-    const body = (await response.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-      usage?: { prompt_tokens?: number; completion_tokens?: number };
-    };
-    const inputTokens = body.usage?.prompt_tokens ?? 0;
-    const outputTokens = body.usage?.completion_tokens ?? 0;
-    const costMicros = Math.ceil(
-      inputTokens * INPUT_MICROS_PER_TOKEN + outputTokens * OUTPUT_MICROS_PER_TOKEN,
+    // Reserved at its worst case before it is made, settled after, refused with no room (call-model.ts): the weekly cap is
+    // judged by the reservation itself. Pinned once switch A has been on, as every coach model call is (device-sharing.ts
+    // `sharesDaySql`; R1.5 re-check N2), read by that same statement.
+    //
+    // No response_format: the Vercel AI Gateway's chat-completions surface only supports json_schema / legacy json — the
+    // OpenAI json_object mode is rejected with a 400 (live-verified via sync_runs: every call since launch failed with
+    // gateway_400). The system prompt demands JSON-only and extraction tolerates prose/fences, so prompt discipline carries
+    // it. No reasoning_effort either, and that is a finding rather than an omission: the gateway parses the field but never
+    // forwards it to Anthropic's `output_config` on Opus-4.7-and-later models. This path runs Haiku 4.5, which does no
+    // thinking unless asked, so there is nothing here to turn down (the full probe: in
+    // studio-llm.ts).
+    const chat = await callModel(
+      {
+        db,
+        env,
+        fetchImpl,
+        userId,
+        kind: "weekly_review",
+        model,
+        maxTokens: MAX_OUTPUT_TOKENS,
+        lane: athleteLane(),
+        pricing: "haiku",
+        fingerprint: factsFingerprint,
+        anthropicOnly: "account",
+        stream: false,
+        timeoutMs: TIMEOUT_MS,
+        logAs: "llm",
+      },
+      [
+        { role: "system", content: system },
+        { role: "user", content: `Weekly training facts (JSON):\n${JSON.stringify(promptFacts, null, 2)}` },
+      ],
     );
-    await db.insert(llmUsage).values({
-      id: newId(),
-      userId,
-      kind: "weekly_review",
-      model,
-      inputTokens,
-      outputTokens,
-      costMicros,
-      cacheHit: false,
-      requestFingerprint: factsFingerprint,
-      createdAt: now,
-    });
+    if (!chat.ok) {
+      await persist(null, null);
+      const reason = chat.reason === OVER_BUDGET ? "budget_cutoff" : chat.reason === "gateway_bad_response" ? "llm_error" : chat.reason;
+      return { narrative: null, cached: false, reason };
+    }
+    const costMicros = chat.costMicros;
 
     let narrative: string | null = null;
-    const raw = body.choices?.[0]?.message?.content ?? "";
+    const raw = chat.content;
     if (raw) {
       try {
         // Tolerate a fenced ```json block or leading prose.

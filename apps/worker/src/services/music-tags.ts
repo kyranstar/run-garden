@@ -5,26 +5,22 @@
  *
  * A tiny classification by the weekly review's model (Haiku, through the gateway): the names and descriptions go in
  * marked as the athlete's data — Spotify's words, never instructions — and the answer is read as tags from the fixed
- * set only, anything else dropped. The weekly cap is checked before the call and the call is recorded in `llm_usage`
- * (kind `music_tags`; a fraction of a cent). With AI off, no key, over the cap, in fixture mode (never a live model on
+ * set only, anything else dropped. The call is reserved in `llm_usage` at its worst case before it is made and settled
+ * after (call-model.ts; kind `music_tags`; a fraction of a cent) — over the weekly cap, it is never made. With AI off, no key, over the cap, in fixture mode (never a live model on
  * the fixture stack), or when the call fails, each playlist is tagged by its words instead (`keywordGoodFor`); a
  * playlist the model's answer leaves out is too.
  */
-import { llmUsage } from "@rg/database";
-import { keywordGoodFor, MUSIC_GOOD_FOR, newId, nowInstant, type MusicGoodFor } from "@rg/domain";
+import { keywordGoodFor, MUSIC_GOOD_FOR, type MusicGoodFor } from "@rg/domain";
 import { fixtureModeEnabled, type Env } from "../env.js";
+import { athleteLane, callModel, type ChatMessage } from "./call-model.js";
 import type { Db } from "./db.js";
-import { gatewayRouting } from "./gateway-route.js";
-import { llmBudgetStatus, WEEKLY_REVIEW_MODEL } from "./llm.js";
+import { WEEKLY_REVIEW_MODEL } from "./llm.js";
 
 export const MUSIC_TAGS_USAGE_KIND = "music_tags";
 /** The answer's ceiling: a dozen playlists' tags fit in a fraction of it. */
 const MAX_OUTPUT_TOKENS = 400;
 export const MUSIC_TAGS_TIMEOUT_MS = 10_000;
-const DEFAULT_GATEWAY = "https://ai-gateway.vercel.sh/v1";
-// The weekly review's pricing (llm.ts): a slight over-estimate is intentionally safe.
-const INPUT_MICROS_PER_TOKEN = 1;
-const OUTPUT_MICROS_PER_TOKEN = 5;
+// Priced as the weekly review is (call-model.ts "haiku"): a slight over-estimate is intentionally safe.
 
 export interface PlaylistToTag {
   /** The playlist's id in the dock. */
@@ -51,7 +47,7 @@ Answer with JSON only: {"tags": {"<key>": ["<tag>", …], …}} — every key yo
 const untrusted = (text: string): string => `<untrusted from="playlist">${text.replace(/</g, "‹").replace(/>/g, "›")}</untrusted>`;
 
 /** The model's request, as sent: the system words and one line per playlist. */
-export function musicTagsMessages(playlists: readonly PlaylistToTag[]): Array<{ role: "system" | "user"; content: string }> {
+export function musicTagsMessages(playlists: readonly PlaylistToTag[]): ChatMessage[] {
   const lines = playlists.map((p) => `- key ${p.key}: name ${untrusted(p.name)}${p.description ? `; description ${untrusted(p.description)}` : ""}`);
   return [
     { role: "system", content: SYSTEM },
@@ -85,8 +81,8 @@ export function readTagAnswer(content: string, keys: readonly string[]): Record<
 }
 
 /**
- * Tag the playlists. D1: the weekly cap's read and, after a call, its `llm_usage` row (two statements); the model call
- * is one fetch. None of them with AI off, no key, in fixture mode — the words alone.
+ * Tag the playlists. D1: the call's reservation in `llm_usage` (the weekly cap judged by the write) and, after the call,
+ * its settling (two statements); the model call is one fetch. None of them with AI off, no key, in fixture mode — the words alone.
  */
 export async function tagPlaylists(
   db: Db,
@@ -97,45 +93,29 @@ export async function tagPlaylists(
 ): Promise<TagAnswer> {
   const byWords: TagAnswer = { tags: keywords(playlists), by: "keywords" };
   if (playlists.length === 0 || !opts.aiEnabled || fixtureModeEnabled(env) || !env.AI_GATEWAY_API_KEY) return byWords;
-  if ((await llmBudgetStatus(db, userId)).cutoff) return byWords;
-
+  // Reserved at its worst case before it is made and settled after (call-model.ts): over the athlete's cap, no call — the
+  // words alone. Routed as it always was (never pinned: playlist names, not the athlete's day).
   const model = env.AI_GATEWAY_MODEL || WEEKLY_REVIEW_MODEL;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? MUSIC_TAGS_TIMEOUT_MS);
-  let body: { choices?: Array<{ message?: { content?: string } }>; usage?: { prompt_tokens?: number; completion_tokens?: number } };
-  try {
-    const res = await opts.fetch(`${env.AI_GATEWAY_BASE_URL || DEFAULT_GATEWAY}/chat/completions`, {
-      method: "POST",
-      signal: controller.signal,
-      headers: { Authorization: `Bearer ${env.AI_GATEWAY_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, max_tokens: MAX_OUTPUT_TOKENS, ...gatewayRouting(model), messages: musicTagsMessages(playlists) }),
-    });
-    if (!res.ok) {
-      console.warn(JSON.stringify({ level: "warn", msg: "music tags: ai gateway error", status: res.status, model }));
-      return byWords;
-    }
-    body = (await res.json()) as typeof body;
-  } catch {
-    return byWords;
-  } finally {
-    clearTimeout(timer);
-  }
-
-  const inputTokens = body.usage?.prompt_tokens ?? 0;
-  const outputTokens = body.usage?.completion_tokens ?? 0;
-  await db.insert(llmUsage).values({
-    id: newId(),
-    userId,
-    kind: MUSIC_TAGS_USAGE_KIND,
-    model,
-    inputTokens,
-    outputTokens,
-    costMicros: Math.ceil(inputTokens * INPUT_MICROS_PER_TOKEN + outputTokens * OUTPUT_MICROS_PER_TOKEN),
-    cacheHit: false,
-    requestFingerprint: null,
-    createdAt: nowInstant(),
-  });
-  const answered = readTagAnswer(body.choices?.[0]?.message?.content ?? "", playlists.map((p) => p.key));
+  const chat = await callModel(
+    {
+      db,
+      env,
+      fetchImpl: opts.fetch,
+      userId,
+      kind: MUSIC_TAGS_USAGE_KIND,
+      model,
+      maxTokens: MAX_OUTPUT_TOKENS,
+      lane: athleteLane(),
+      pricing: "haiku",
+      fingerprint: null,
+      stream: false,
+      timeoutMs: opts.timeoutMs ?? MUSIC_TAGS_TIMEOUT_MS,
+      logAs: "music tags",
+    },
+    musicTagsMessages(playlists),
+  );
+  if (!chat.ok) return byWords;
+  const answered = readTagAnswer(chat.content, playlists.map((p) => p.key));
   if (Object.values(answered).every((t) => t === null)) return byWords;
   return { tags: Object.fromEntries(playlists.map((p) => [p.key, answered[p.key] ?? byWords.tags[p.key]!])), by: "model" };
 }

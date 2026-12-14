@@ -1,12 +1,10 @@
 import type { ZodError } from "zod";
 import { SAY_WHO_CHANGES, SAY_WHO_CHANGES_EXAMPLE } from "./change-voice.js";
 import { and, desc, eq, gte } from "drizzle-orm";
-import { activities, dailyHealth, llmUsage, userPreferences } from "@rg/database";
+import { activities, dailyHealth, userPreferences } from "@rg/database";
 import {
   fingerprint,
   liftingPlanSchema,
-  newId,
-  nowInstant,
   type LiftingPlan,
   type PlanBrief,
   type StudioExercise,
@@ -15,18 +13,17 @@ import {
   todayInZone,
 } from "@rg/domain";
 import { fixtureModeEnabled, type Env } from "../env.js";
-import { llmBudgetStatus } from "./llm.js";
+import { athleteLane, callModel, OVER_BUDGET, type ChatMessage } from "./call-model.js";
 import { noteGatewayOutcome } from "./ai-credits.js";
 import type { Db } from "./db.js";
-import { MODEL_PRICES, messagesCostMicros } from "./llm-messages.js";
-import { gatewayRouting } from "./gateway-route.js";
 
 /**
  * Plan Studio's two-tier LLM service (plan-studio-design §3).
  *
  * Structurally mirrors `llm.ts`: same Vercel AI Gateway transport, budget
- * gate BEFORE any call (reusing `llmBudgetStatus`/`LLM_BUDGET` from llm.ts —
- * literally the same thresholds, not a re-declared copy), the same
+ * gate BEFORE any call (call-model.ts `callModel`: each call reserved against
+ * the athlete's `LLM_BUDGET` cutoff before it is sent — literally the same
+ * thresholds, not a re-declared copy), the same
  * `llm_usage` row shape, a generous AbortController timeout, and never-throws
  * graceful degradation (every exported function's body is one big try/catch
  * that turns any escaping error into `{plan: null, reason: "llm_error"}`).
@@ -53,23 +50,17 @@ import { gatewayRouting } from "./gateway-route.js";
 
 export const DEFAULT_MODEL_STRONG = "anthropic/claude-opus-5";
 const DEFAULT_MODEL_EDIT = "anthropic/claude-haiku-4.5";
-const DEFAULT_GATEWAY = "https://ai-gateway.vercel.sh/v1";
 // Opus-5-class models think adaptively before answering — and "uncontrollable
 // on the gateway's chat-completions surface" is now a measured fact rather
-// than an assumption; see the probe write-up above `chatCompletion`. A large
+// than an assumption; see the gateway probe write-up further down this file. A large
 // plan can legitimately take minutes. Never cut off a generation that is still making progress:
 // Workers place no wall-clock limit on awaited subrequests while the client
 // stays connected, and the browser fetch has no default timeout either.
-const TIMEOUT_MS = 600_000;
-// A live SSE stream delivers deltas continuously; total silence this long
-// means the connection is wedged, not thinking. Enforced with a per-read
-// race — an AbortController alone was live-verified NOT to cut loose an
-// in-progress body read in workerd (a stuck generate hung 13+ minutes).
-const STREAM_STALL_MS = 150_000;
-// Pause before the single transient-failure retry in chatCompletion.
-export const RETRY_BACKOFF_MS = 1500;
-/** Gateway statuses worth one resend (a failed request is not billed). */
-export const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([408, 429, 500, 502, 503, 504, 520, 522, 524, 529]);
+export const TIMEOUT_MS = 600_000;
+// A live SSE stream silent for call-model.ts STREAM_STALL_MS is wedged, not thinking: each read is raced against it there
+// (an AbortController alone was live-verified NOT to cut loose an in-progress body read in workerd). The single
+// transient-failure retry, its pause and the statuses worth it are call-model.ts's too, re-exported for the import's calls.
+export { RETRY_BACKOFF_MS, RETRYABLE_STATUSES } from "./call-model.js";
 
 /** One log line per rejected generation so `wrangler tail` shows WHY a
  * syntactically-successful LLM response was refused (zod paths, JSON parse,
@@ -89,28 +80,8 @@ function logValidationFailure(stage: string, content: string, detail: string): v
   );
 }
 
-/** Race a promise against a timer without leaking the timer. */
-async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | "timed_out"> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<"timed_out">((resolve) => {
-    timer = setTimeout(() => resolve("timed_out"), ms);
-  });
-  try {
-    return await Promise.race([promise, timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-// Cost-estimate constants, same "safe over-estimate, the rolling budget caps
-// the worst case regardless" reasoning as llm.ts's own. Opus-5-class pricing
-// ($5 / $25 per 1M input/output tokens) and Haiku-4.5-class pricing (the
-// exact figures llm.ts already uses: $1 / $5 per 1M) as of the current
-// Anthropic price list.
-const STRONG_INPUT_MICROS_PER_TOKEN = 5;
-const STRONG_OUTPUT_MICROS_PER_TOKEN = 25;
-const EDIT_INPUT_MICROS_PER_TOKEN = 1;
-const EDIT_OUTPUT_MICROS_PER_TOKEN = 5;
+// Pricing: call-model.ts `chatCostMicros` — the model's own price when llm-messages.ts `MODEL_PRICES` lists it, else the
+// tier's flat rate (strong: Opus-5-class $5 / $25 per 1M input/output tokens; edit: Haiku-4.5-class $1 / $5).
 
 // One flat, deliberately over-provisioned ceiling. A tight scaled cap was
 // live-verified to truncate real plans (finish_reason "length" surfaced as
@@ -136,11 +107,6 @@ export interface CatalogEntry {
   name: string;
 }
 
-type ChatRole = "system" | "user" | "assistant";
-interface ChatMessage {
-  role: ChatRole;
-  content: string;
-}
 
 // ─────────────────────────────────────────────────────────────────────────
 // applyOps — pure RFC-6902 subset (add/replace/remove) patch application.
@@ -614,200 +580,8 @@ function feedbackMessage(feedback: string): string {
 //    supported. Unchanged, and re-verified by the probe above.
 // ─────────────────────────────────────────────────────────────────────────
 
-export async function chatCompletion(
-  env: Env,
-  fetchImpl: typeof fetch,
-  model: string,
-  maxTokens: number,
-  messages: ChatMessage[],
-  /** `anthropicOnly`: switch A has been on for the account (R1.5, device-sharing.ts `sharesDaySql`) — Anthropic only, its retry too. */
-  opts: { anthropicOnly?: boolean } = {},
-): Promise<
-  | { ok: true; content: string; inputTokens: number; outputTokens: number; truncated: boolean }
-  | { ok: false; reason: string }
-> {
-  // One bounded in-place retry on transient failures (rate limits, 5xx,
-  // dropped connections). Deterministic failures are returned immediately:
-  // a non-retryable 4xx won't change on a resend, and our own timeout abort
-  // has already spent the full patience budget.
-  let lastFailure: { ok: false; reason: string } = { ok: false, reason: "llm_error" };
-  for (let attempt = 0; attempt < 2; attempt++) {
-    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, RETRY_BACKOFF_MS));
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-    try {
-      let response: Response;
-      try {
-        response = await fetchImpl(`${env.AI_GATEWAY_BASE_URL || DEFAULT_GATEWAY}/chat/completions`, {
-          method: "POST",
-          signal: controller.signal,
-          headers: {
-            Authorization: `Bearer ${env.AI_GATEWAY_API_KEY}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model,
-            max_tokens: maxTokens,
-            ...gatewayRouting(model, { anthropicOnly: opts.anthropicOnly === true }),
-            messages,
-            // Streaming is load-bearing, not cosmetic: a buffered completion
-            // must finish inside the gateway's own response window, and a
-            // large plan on an Opus-5-class model takes minutes — the
-            // non-streaming form was live-verified to die as a gateway 524.
-            // With SSE the bytes flow as they're generated, nothing times
-            // out, and this worker just assembles the full text below.
-            stream: true,
-            // No response_format: the Vercel AI Gateway's chat-completions
-            // surface only supports json_schema / legacy json — the OpenAI
-            // json_object mode is rejected with a 400 (live-verified: both
-            // this service and llm.ts failed every call with gateway_400
-            // until it was removed). Prompts demand JSON-only and
-            // extractJson tolerates prose/fences; zod validation + the
-            // feedback-retry loop catch the rest.
-          }),
-        });
-      } catch {
-        lastFailure = { ok: false, reason: "llm_error" };
-        if (controller.signal.aborted) return lastFailure;
-        continue;
-      }
-      if (!response.ok) {
-        // Surface the gateway's own error message in `wrangler tail` — a
-        // bare status code turned out to be undebuggable from the outside.
-        const detail = await response.text().catch(() => "");
-        console.warn(
-          JSON.stringify({
-            level: "warn",
-            msg: "studio: ai gateway error",
-            status: response.status,
-            model,
-            attempt,
-            detail: detail.slice(0, 600),
-          }),
-        );
-        lastFailure = { ok: false, reason: `gateway_${response.status}` };
-        if (RETRYABLE_STATUSES.has(response.status)) continue;
-        return lastFailure;
-      }
-      const contentType = response.headers.get("content-type") ?? "";
-      if (contentType.includes("text/event-stream") && response.body) {
-        // SSE accumulation. `data:` lines carry OpenAI-compatible chunk
-        // objects; content arrives as choices[0].delta.content pieces and
-        // finish_reason/usage ride the final chunks. The AbortController
-        // above still bounds the whole read.
-        let content = "";
-        let finishReason: string | undefined;
-        let inputTokens = 0;
-        let outputTokens = 0;
-        const startedAt = Date.now();
-        let chunks = 0;
-        let stalled = false;
-        const reader = response.body.getReader();
-        try {
-          const decoder = new TextDecoder();
-          let buffered = "";
-          for (;;) {
-            const elapsed = Date.now() - startedAt;
-            const next = await withTimeout(
-              reader.read(),
-              Math.max(1000, Math.min(STREAM_STALL_MS, TIMEOUT_MS - elapsed)),
-            );
-            if (next === "timed_out") {
-              stalled = true;
-              await reader.cancel().catch(() => undefined);
-              break;
-            }
-            const { done, value } = next;
-            if (done) break;
-            chunks += 1;
-            if (chunks === 1) {
-              console.warn(
-                JSON.stringify({ level: "info", msg: "studio: llm stream first byte", model, ms: elapsed }),
-              );
-            }
-            buffered += decoder.decode(value, { stream: true });
-            let newline: number;
-            while ((newline = buffered.indexOf("\n")) >= 0) {
-              const line = buffered.slice(0, newline).trim();
-              buffered = buffered.slice(newline + 1);
-              if (!line.startsWith("data:")) continue;
-              const data = line.slice(5).trim();
-              if (data === "[DONE]") continue;
-              let chunk: {
-                choices?: Array<{ delta?: { content?: string }; finish_reason?: string | null }>;
-                usage?: { prompt_tokens?: number; completion_tokens?: number };
-              };
-              try {
-                chunk = JSON.parse(data) as typeof chunk;
-              } catch {
-                continue; // partial or non-JSON keepalive line
-              }
-              const choice = chunk.choices?.[0];
-              if (choice?.delta?.content) content += choice.delta.content;
-              if (choice?.finish_reason) finishReason = choice.finish_reason;
-              if (chunk.usage) {
-                inputTokens = chunk.usage.prompt_tokens ?? inputTokens;
-                outputTokens = chunk.usage.completion_tokens ?? outputTokens;
-              }
-            }
-          }
-        } catch {
-          // Stream died mid-read (network blip or our timeout abort).
-          lastFailure = { ok: false, reason: "llm_error" };
-          if (controller.signal.aborted) return lastFailure;
-          continue;
-        }
-        console.warn(
-          JSON.stringify({
-            level: "info",
-            msg: "studio: llm stream done",
-            model,
-            ms: Date.now() - startedAt,
-            chunks,
-            chars: content.length,
-            stalled,
-            finishReason: finishReason ?? null,
-          }),
-        );
-        if (stalled || content.length === 0) {
-          lastFailure = { ok: false, reason: stalled ? "llm_error" : "gateway_bad_response" };
-          continue;
-        }
-        // Budget accounting must never be the thing that breaks a working
-        // generation: if the stream carried no usage chunk, over-estimate
-        // at ~4 chars/token so the rolling cutoff still sees real spend.
-        if (outputTokens === 0) outputTokens = Math.ceil(content.length / 4);
-        if (inputTokens === 0) {
-          inputTokens = Math.ceil(messages.reduce((n, m) => n + m.content.length, 0) / 4);
-        }
-        return { ok: true, content, inputTokens, outputTokens, truncated: finishReason === "length" };
-      }
-
-      // Non-streaming JSON body — kept as a fallback in case the gateway
-      // ever answers a stream request with a plain completion.
-      const body = (await response.json().catch(() => null)) as {
-        choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
-        usage?: { prompt_tokens?: number; completion_tokens?: number };
-      } | null;
-      if (!body) {
-        lastFailure = { ok: false, reason: "gateway_bad_response" };
-        continue;
-      }
-      return {
-        ok: true,
-        content: body.choices?.[0]?.message?.content ?? "",
-        inputTokens: body.usage?.prompt_tokens ?? 0,
-        outputTokens: body.usage?.completion_tokens ?? 0,
-        // OpenAI-compatible convention: finish_reason "length" means the
-        // response was cut off by max_tokens, not that the model finished.
-        truncated: body.choices?.[0]?.finish_reason === "length",
-      };
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  return lastFailure;
-}
+// The transport itself — one request, its stream read, its retry — now lives in call-model.ts `callModel`, which reserves
+// each attempt's worst case before it is sent and settles it after. Everything above still describes the wire.
 
 /** Tolerates a fenced ```json block or leading/trailing prose, same as llm.ts. */
 export function extractJson(raw: string): unknown | null {
@@ -844,45 +618,6 @@ function findUnknownOriginId(plan: LiftingPlan, catalogIds: Set<string>): string
   return null;
 }
 
-/**
- * `llm_usage` row shape, byte-for-byte the same columns llm.ts writes
- * (no new discriminator column was added to the table — `kind` already
- * existed and just gained two new string values, see product.ts).
- *
- * Priced by the model that ran when the price table knows it (llm-messages.ts
- * `MODEL_PRICES`; this surface sends no cache markers, so every input token is
- * uncached): a tier's flat rate would keep billing a cheaper model at Opus 5's
- * $5 / $25, and `/coach/spend` would never show the saving. The tier's rate
- * stands only for a model the table doesn't list.
- */
-export async function recordUsage(
-  db: Db,
-  userId: string,
-  kind: "studio_generate" | "studio_edit" | "coach_wake" | "coach_analysis" | "coach_read",
-  model: string,
-  tier: "strong" | "edit",
-  chat: { inputTokens: number; outputTokens: number },
-  requestFingerprint: string,
-): Promise<void> {
-  const inputMicros = tier === "strong" ? STRONG_INPUT_MICROS_PER_TOKEN : EDIT_INPUT_MICROS_PER_TOKEN;
-  const outputMicros = tier === "strong" ? STRONG_OUTPUT_MICROS_PER_TOKEN : EDIT_OUTPUT_MICROS_PER_TOKEN;
-  const costMicros = MODEL_PRICES[model]
-    ? messagesCostMicros(model, { inputTokens: chat.inputTokens, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: chat.outputTokens })
-    : Math.ceil(chat.inputTokens * inputMicros + chat.outputTokens * outputMicros);
-  await db.insert(llmUsage).values({
-    id: newId(),
-    userId,
-    kind,
-    model,
-    inputTokens: chat.inputTokens,
-    outputTokens: chat.outputTokens,
-    costMicros,
-    cacheHit: false,
-    requestFingerprint,
-    createdAt: nowInstant(),
-  });
-}
-
 // ─────────────────────────────────────────────────────────────────────────
 // Attempt runners — one gateway round trip, validated. Shared by both the
 // first try and the single feedback-retry.
@@ -892,6 +627,33 @@ type AttemptResult =
   | { kind: "success"; plan: LiftingPlan }
   | { kind: "transport_failure"; reason: string }
   | { kind: "validation_failure"; reason: string; feedback: string; rawContent: string };
+
+/**
+ * One Studio call (call-model.ts): reserved at its worst case in the athlete's week before it is sent — the cutoff judged by
+ * that write, so no budget is read ahead of it — its one transient retry reserved again, each settled after. Pinned once
+ * switch A has been on for the account (R1.5, device-sharing.ts `sharesDaySql`), as read by the reservation itself.
+ * The `llm_usage` row keeps the shape llm.ts's rows have (kind `studio_generate` / `studio_edit`).
+ */
+function studioCall(
+  env: Env,
+  db: Db,
+  userId: string,
+  kind: "studio_generate" | "studio_edit",
+  model: string,
+  pricing: "strong" | "edit",
+  maxTokens: number,
+  messages: ChatMessage[],
+  requestFingerprint: string,
+  fetchImpl: typeof fetch,
+) {
+  return callModel(
+    { db, env, fetchImpl, userId, kind, model, maxTokens, lane: athleteLane(), pricing, fingerprint: requestFingerprint, anthropicOnly: "account", stream: true, timeoutMs: TIMEOUT_MS, attempts: 2, logAs: "studio" },
+    messages,
+  );
+}
+
+/** A refused reservation is the budget's cutoff, as the read ahead of the call used to say. */
+const transportReason = (reason: string): string => (reason === OVER_BUDGET ? "budget_cutoff" : reason);
 
 /** Used by generatePlan and by editPlan's major:true (full-regenerate) path — both produce a complete plan. */
 async function runFullPlanAttempt(
@@ -905,13 +667,10 @@ async function runFullPlanAttempt(
   requestFingerprint: string,
   fetchImpl: typeof fetch,
   maxTokens: number,
-  /** Switch A has been on for the account (R1.5, device-sharing.ts `sharesDaySql`): Anthropic only. */
-  anthropicOnly: boolean,
 ): Promise<AttemptResult> {
-  const chat = await chatCompletion(env, fetchImpl, model, maxTokens, messages, { anthropicOnly });
+  const chat = await studioCall(env, db, userId, usageKind, model, "strong", maxTokens, messages, requestFingerprint, fetchImpl);
   await noteGatewayOutcome(db, userId, chat); // a 402 is on record for Settings → AI; a working call clears it
-  if (!chat.ok) return { kind: "transport_failure", reason: chat.reason };
-  await recordUsage(db, userId, usageKind, model, "strong", chat, requestFingerprint);
+  if (!chat.ok) return { kind: "transport_failure", reason: transportReason(chat.reason) };
 
   const parsed = extractJson(chat.content);
   if (parsed === null) {
@@ -967,13 +726,10 @@ async function runOpsEditAttempt(
   catalogIds: Set<string>,
   requestFingerprint: string,
   fetchImpl: typeof fetch,
-  /** Switch A has been on for the account (R1.5, device-sharing.ts `sharesDaySql`): Anthropic only. */
-  anthropicOnly: boolean,
 ): Promise<AttemptResult> {
-  const chat = await chatCompletion(env, fetchImpl, model, MAX_OUTPUT_TOKENS_EDIT, messages, { anthropicOnly });
+  const chat = await studioCall(env, db, userId, "studio_edit", model, "edit", MAX_OUTPUT_TOKENS_EDIT, messages, requestFingerprint, fetchImpl);
   await noteGatewayOutcome(db, userId, chat); // a 402 is on record for Settings → AI; a working call clears it
-  if (!chat.ok) return { kind: "transport_failure", reason: chat.reason };
-  await recordUsage(db, userId, "studio_edit", model, "edit", chat, requestFingerprint);
+  if (!chat.ok) return { kind: "transport_failure", reason: transportReason(chat.reason) };
 
   const parsed = extractJson(chat.content) as { ops?: unknown } | null;
   if (parsed === null || !Array.isArray(parsed.ops)) {
@@ -1099,8 +855,7 @@ export async function generatePlan(
       return plan ? { plan } : { plan: null, reason: "no_catalog" };
     }
     if (!env.AI_GATEWAY_API_KEY) return { plan: null, reason: "no_api_key" };
-    const budget = await llmBudgetStatus(db, userId);
-    if (budget.cutoff) return { plan: null, reason: "budget_cutoff" };
+    // The weekly cutoff: judged by each call's own reservation (`studioCall`) — over it, `budget_cutoff`, no call.
 
     const model = env.AI_STUDIO_MODEL_STRONG || DEFAULT_MODEL_STRONG;
     const catalogIds = new Set(catalog.map((c) => c.id));
@@ -1113,13 +868,13 @@ export async function generatePlan(
     ];
 
     let attempt = await runFullPlanAttempt(
-      env, db, userId, model, messages, catalogIds, "studio_generate", requestFingerprint, fetchImpl, maxTokens, budget.sharesDay,
+      env, db, userId, model, messages, catalogIds, "studio_generate", requestFingerprint, fetchImpl, maxTokens,
     );
     if (attempt.kind === "validation_failure") {
       messages.push({ role: "assistant", content: attempt.rawContent });
       messages.push({ role: "user", content: feedbackMessage(attempt.feedback) });
       attempt = await runFullPlanAttempt(
-        env, db, userId, model, messages, catalogIds, "studio_generate", requestFingerprint, fetchImpl, maxTokens, budget.sharesDay,
+        env, db, userId, model, messages, catalogIds, "studio_generate", requestFingerprint, fetchImpl, maxTokens,
       );
     }
     if (attempt.kind === "success") return { plan: attempt.plan };
@@ -1161,8 +916,7 @@ export async function editPlan(
       return { plan: { ...plan, name: `${plan.name} (edited)` } };
     }
     if (!env.AI_GATEWAY_API_KEY) return { plan: null, reason: "no_api_key" };
-    const budget = await llmBudgetStatus(db, userId);
-    if (budget.cutoff) return { plan: null, reason: "budget_cutoff" };
+    // The weekly cutoff: judged by each call's own reservation (`studioCall`) — over it, `budget_cutoff`, no call.
 
     const catalogIds = new Set(catalog.map((c) => c.id));
     const requestFingerprint = fingerprint({ planName: plan.name, request, major });
@@ -1176,13 +930,13 @@ export async function editPlan(
         { role: "user", content: buildMajorReviseUserPrompt(plan, request, athlete) },
       ];
       let attempt = await runFullPlanAttempt(
-        env, db, userId, model, messages, catalogIds, "studio_edit", requestFingerprint, fetchImpl, maxTokens, budget.sharesDay,
+        env, db, userId, model, messages, catalogIds, "studio_edit", requestFingerprint, fetchImpl, maxTokens,
       );
       if (attempt.kind === "validation_failure") {
         messages.push({ role: "assistant", content: attempt.rawContent });
         messages.push({ role: "user", content: feedbackMessage(attempt.feedback) });
         attempt = await runFullPlanAttempt(
-          env, db, userId, model, messages, catalogIds, "studio_edit", requestFingerprint, fetchImpl, maxTokens, budget.sharesDay,
+          env, db, userId, model, messages, catalogIds, "studio_edit", requestFingerprint, fetchImpl, maxTokens,
         );
       }
       if (attempt.kind === "success") return { plan: attempt.plan };
@@ -1195,13 +949,13 @@ export async function editPlan(
       { role: "user", content: buildEditUserPrompt(plan, request) },
     ];
     let attempt = await runOpsEditAttempt(
-      env, db, userId, model, messages, plan, catalogIds, requestFingerprint, fetchImpl, budget.sharesDay,
+      env, db, userId, model, messages, plan, catalogIds, requestFingerprint, fetchImpl,
     );
     if (attempt.kind === "validation_failure") {
       messages.push({ role: "assistant", content: attempt.rawContent });
       messages.push({ role: "user", content: feedbackMessage(attempt.feedback) });
       attempt = await runOpsEditAttempt(
-        env, db, userId, model, messages, plan, catalogIds, requestFingerprint, fetchImpl, budget.sharesDay,
+        env, db, userId, model, messages, plan, catalogIds, requestFingerprint, fetchImpl,
       );
     }
     if (attempt.kind === "success") return { plan: attempt.plan };

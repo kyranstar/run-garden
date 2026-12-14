@@ -13,7 +13,8 @@ import { replayRequest } from "../src/services/coach-replay.js";
 import type { RunState } from "../src/services/coach-runs.js";
 import { gatewayRouting } from "../src/services/gateway-route.js";
 import { callMessages } from "../src/services/llm-messages.js";
-import { chatCompletion } from "../src/services/studio-llm.js";
+import { athleteLane, callModel, type ChatMessage } from "../src/services/call-model.js";
+import { makeTestDb, makeTestUser } from "./helpers.js";
 
 const env = { APP_URL: "https://app.test", FIXTURE_MODE: "0", AI_DEFAULT_ENABLED: "1", AI_GATEWAY_API_KEY: "test-key" } as Env;
 const CLAUDE = "anthropic/claude-opus-5.5";
@@ -57,13 +58,18 @@ describe("the clients send it (R1.5)", () => {
   });
 
   it("the chat-completions call (the wake, the activity reads): pinned on every attempt, its retry too; unpinned as before", async () => {
+    const db = makeTestDb();
+    const { userId } = await makeTestUser(db);
+    const hi: ChatMessage[] = [{ role: "user", content: "Hi" }];
+    const chat = (fetchImpl: typeof fetch, anthropicOnly?: boolean) =>
+      callModel({ db, env, fetchImpl, userId, kind: "coach_read", model: CLAUDE, maxTokens: 100, lane: athleteLane(), pricing: "strong", fingerprint: null, anthropicOnly, stream: true, timeoutMs: 60_000, attempts: 2, logAs: "test" }, hi);
     const g = gateway(503);
-    const out = await chatCompletion(env, g.fetchImpl, CLAUDE, 100, [{ role: "user", content: "Hi" }], { anthropicOnly: true });
+    const out = await chat(g.fetchImpl, true);
     expect(out.ok).toBe(false);
-    expect(g.bodies.length).toBeGreaterThan(0);
+    expect(g.bodies.length).toBe(2);
     for (const b of g.bodies) expect(b.providerOptions).toEqual(PINNED.providerOptions);
     const plain = gateway(400);
-    await chatCompletion(env, plain.fetchImpl, CLAUDE, 100, [{ role: "user", content: "Hi" }]);
+    await chat(plain.fetchImpl);
     expect(plain.bodies[0]!.providerOptions).toEqual({ gateway: { order: ["anthropic"] } });
   }, 15_000);
 
