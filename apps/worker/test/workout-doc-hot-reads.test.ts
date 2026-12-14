@@ -151,11 +151,12 @@ describe("the hourly and half-hourly crons", () => {
   });
 
   it("the garden's day input (the hourly walk's, when a day is not cached) reads no planned row's document", async () => {
-    // A Monday: the day's rows, the resolutions that land on it, and the week's adherence — all three reads.
+    // A Monday: the day's rows, the resolutions that land on it, and the week's adherence. Since the range loader
+    // (perf/range-built-garden) the first two are one read of the range's rows, so two reads, not three.
     statements.length = 0;
     const input = await buildDayInput(db, userId, startOfIsoWeek(today), prefs);
     expect(input).toBeTruthy();
-    expect(statements.filter((q) => /from "planned_workouts"/.test(q)).length).toBeGreaterThanOrEqual(3);
+    expect(statements.filter((q) => /from "planned_workouts"/.test(q)).length).toBeGreaterThanOrEqual(2);
     expect(statements.filter(readsPlannedDoc)).toEqual([]);
   });
 
