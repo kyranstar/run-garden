@@ -36,6 +36,14 @@ afterEach(() => {
  * Tuesday, inside the read's 14-day window and before the garden's last simulated day. */
 const lastMonday = (): string => addDays(startOfIsoWeek(todayInZone("America/Los_Angeles")), -7);
 
+/** The clock pinned to a Friday (2026-12-14). The tests that call this seed a garden two days behind today and need
+ * last Monday's checkpoint more than SWEEP_REPLAY_MAX_DAYS days before it: true from Thursday to Sunday in Los Angeles,
+ * false from Monday to Wednesday, when they failed on a real clock (5, 6 and 7 days). The clock runs on from there. */
+const pinToFriday = (): void => {
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date("2026-11-20T20:00:00.000Z")); // Fri 20 Nov 2026, 12:00 in Los Angeles
+};
+
 type RunRow = typeof schema.syncRuns.$inferSelect;
 
 function corosRunsSync(db: Db, userId: string): RunRow[] {
@@ -169,6 +177,7 @@ describe("the half-hourly COROS half has its own run row", () => {
 
 describe("the sweep's work is bounded per invocation", () => {
   it("ingesting new activities: the garden replays at most a few days and one coach read runs; the next runs finish it, exactly where one uncapped replay lands", { timeout: 60_000 }, async () => {
+    pinToFriday();
     const db = makeTestDb({ boundVariableCap: 100 });
     const monday = lastMonday();
     const acct = await seedRealisticAccount(db, { newActivities: false, gardenBehindDays: 2, corosBaseMonday: monday });
@@ -227,6 +236,7 @@ describe("the sweep's work is bounded per invocation", () => {
   });
 
   it("the next sweeps alone finish a replay the first one left on record, and a re-read the garden already holds claims nothing", { timeout: 60_000 }, async () => {
+    pinToFriday();
     const db = makeTestDb({ boundVariableCap: 100 });
     const monday = lastMonday();
     const acct = await seedRealisticAccount(db, { newActivities: false, gardenBehindDays: 2, corosBaseMonday: monday });
@@ -339,6 +349,7 @@ describe("the sweep's work is bounded per invocation", () => {
   });
 
   it("a read that runs the six-hourly full schedule import replays at most the sweep's cap; one that does not, at most a request's (part 4)", { timeout: 60_000 }, async () => {
+    pinToFriday();
     for (const fullDue of [true, false]) {
       const db = makeTestDb({ boundVariableCap: 100 });
       const acct = await seedRealisticAccount(db, { newActivities: false, gardenBehindDays: 2, corosBaseMonday: lastMonday() });
