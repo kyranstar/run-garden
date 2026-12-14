@@ -48,6 +48,12 @@ function gateway(content: string, usage = { prompt_tokens: 300, completion_token
   return { fetchImpl: fetchImpl as unknown as typeof fetch, calls, spy: fetchImpl };
 }
 
+/** The open reservation's realistic estimate (`;est=` in its fingerprint), read while the call is out. */
+async function estimateNow(): Promise<number> {
+  const open = (await db.select().from(llmUsage)).find((r) => r.requestFingerprint?.includes(";est="));
+  return Number(open!.requestFingerprint!.split(";est=")[1]);
+}
+
 beforeEach(async () => {
   db = makeTestDb();
   ({ userId } = await makeTestUser(db));
@@ -244,10 +250,84 @@ describe("filterPost", () => {
     expect(u).toMatchObject({ costMicros: 0, requestFingerprint: null });
   });
 
-  it("settles a reservation to zero when fetch throws", async () => {
-    const fetchImpl = vi.fn(async () => { throw new Error("boom"); }) as unknown as typeof fetch;
-    const out = await filterPost(db, env(), userId, await seen("p"), NOW, fetchImpl);
+  it("settles a reservation to zero on a non-retryable error status (413): the gateway refused it, nothing billed", async () => {
+    const fetchImpl = vi.fn(async () => new Response("too big", { status: 413 })) as unknown as typeof fetch;
+    const row = await seen("p");
+    expect(await filterPost(db, env(), userId, row, NOW, fetchImpl)).toMatchObject({ status: "seen", errorCode: "model_failed" });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect((await db.select().from(llmUsage))[0]).toMatchObject({ costMicros: 0, requestFingerprint: null });
+    expect((await reload(row.id)).costMicros).toBe(0);
+  });
+
+  it("a fetch that throws once sent may have been billed: the reservation settles at its estimate, never zero", async () => {
+    let est = 0;
+    const fetchImpl = vi.fn(async () => {
+      est = await estimateNow();
+      throw new Error("boom");
+    }) as unknown as typeof fetch;
+    const row = await seen("p");
+    const out = await filterPost(db, env(), userId, row, NOW, fetchImpl);
     expect(out.errorCode).toBe("model_failed");
+    expect(est).toBeGreaterThan(0);
+    const [u] = await db.select().from(llmUsage);
+    expect(u).toMatchObject({ costMicros: est, inputTokens: 0, outputTokens: 0, requestFingerprint: null });
+    expect((await reload(row.id)).costMicros).toBe(est);
+  });
+
+  it("a timed-out call settles at the reservation's estimate (less than its worst case), not at zero", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      let est = 0;
+      let reserved = 0;
+      const fetchImpl = vi.fn(async (_url: unknown, init?: RequestInit) => {
+        est = await estimateNow();
+        reserved = (await db.select().from(llmUsage))[0]!.costMicros;
+        return new Promise<Response>((_, reject) => init!.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
+      }) as unknown as typeof fetch;
+      const row = await seen("p");
+      const pending = filterPost(db, env(), userId, row, NOW, fetchImpl);
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(await pending).toMatchObject({ status: "seen", errorCode: "model_failed" });
+      expect(fetchImpl).toHaveBeenCalledTimes(1); // a timeout is not retried
+      expect(est).toBeGreaterThan(0);
+      expect(est).toBeLessThan(reserved);
+      expect((await db.select().from(llmUsage))[0]).toMatchObject({ costMicros: est, requestFingerprint: null });
+      expect((await reload(row.id)).costMicros).toBe(est);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a 2xx whose body can't be read settles at the estimate (it was answered, so billed)", async () => {
+    let est = 0;
+    const fetchImpl = vi.fn(async () => {
+      est = await estimateNow();
+      return new Response("<html>not json</html>", { status: 200 });
+    }) as unknown as typeof fetch;
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      const pending = filterPost(db, env(), userId, await seen("p"), NOW, fetchImpl);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect((await pending).errorCode).toBe("model_failed");
+    } finally {
+      vi.useRealTimers();
+    }
+    expect((await db.select().from(llmUsage))[0]).toMatchObject({ costMicros: est, requestFingerprint: null });
+  });
+
+  it("a throw building the request, before anything is sent, settles to zero", async () => {
+    const real = JSON.stringify;
+    const spy = vi.spyOn(JSON, "stringify").mockImplementation(((value: unknown, ...rest: unknown[]) => {
+      if (value && typeof value === "object" && "max_tokens" in value) throw new Error("cannot build");
+      return (real as (...a: unknown[]) => string)(value, ...rest);
+    }) as typeof JSON.stringify);
+    const fetchImpl = vi.fn(async () => new Response("unreached", { status: 200 })) as unknown as typeof fetch;
+    try {
+      await expect(filterPost(db, env(), userId, await seen("p"), NOW, fetchImpl)).rejects.toThrow("cannot build");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
     expect((await db.select().from(llmUsage))[0]).toMatchObject({ costMicros: 0, requestFingerprint: null });
   });
 

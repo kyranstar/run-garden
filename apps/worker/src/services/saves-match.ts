@@ -40,7 +40,7 @@ import { insertBatches, runAtomically, type Db } from "./db.js";
 import { promptVersionStatement, trailStatements, type TrailEventInput } from "./import-trail.js";
 import { messagesCostMicros } from "./llm-messages.js";
 import { gatewayRouting, wakeGateway } from "./gateway-route.js";
-import { IMPORT_KINDS, reserveImport, settleImport } from "./saves-budget.js";
+import { IMPORT_KINDS, reserveImport, settleImport, unreadImportCall } from "./saves-budget.js";
 import { noteGatewayOutcome } from "./ai-credits.js";
 import { extractJson, RETRY_BACKOFF_MS, RETRYABLE_STATUSES } from "./studio-llm.js";
 import { FILTER_MODEL_DEFAULT } from "./saves-filter.js";
@@ -379,19 +379,26 @@ export async function judgeMatches(
   if (!reservation.ok) return { verdicts: null, costMicros: 0, call: { status: "budget" } };
 
   let settled = false;
+  /** What the reservation settles at if it isn't settled below: nothing until a request has gone out, then what the call
+   * cost — or, gone out with no word of its cost, the estimate (saves-budget.ts). */
+  let spent: Parameters<typeof settleImport>[2] = null;
   try {
     const started = Date.now();
     const result = await askJudge(gateway.env, fetchImpl, model, system, userText);
     const latencyMs = Date.now() - started;
+    const cost = result.ok
+      ? messagesCostMicros(model, { inputTokens: result.inputTokens, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: result.outputTokens })
+      : 0;
+    spent = result.ok
+      ? { model, inputTokens: result.inputTokens, outputTokens: result.outputTokens, costMicros: cost }
+      : result.billed ? unreadImportCall(model, reservation.estimateMicros) : null;
     // A 402 records out-of-credits (the owner's banner); a call that worked clears it; any other failure says nothing.
     await noteGatewayOutcome(db, userId, result.ok ? { ok: true } : { ok: false, reason: result.reason });
     if (!result.ok) {
-      return { verdicts: null, costMicros: 0, call: { status: "failed", model, usageId: reservation.usageId, latencyMs, failure: result.reason, system } };
+      const counted = spent?.costMicros ?? 0;
+      return { verdicts: null, costMicros: counted, call: { status: "failed", model, usageId: reservation.usageId, latencyMs, failure: result.reason, system, ...(counted ? { costMicros: counted } : {}) } };
     }
-    const cost = messagesCostMicros(model, {
-      inputTokens: result.inputTokens, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: result.outputTokens,
-    });
-    await settleImport(db, reservation.usageId, { model, inputTokens: result.inputTokens, outputTokens: result.outputTokens, costMicros: cost });
+    await settleImport(db, reservation.usageId, spent);
     settled = true;
     const verdicts = parseVerdicts(result.content, items);
     return {
@@ -403,8 +410,8 @@ export async function judgeMatches(
       },
     };
   } finally {
-    // A throw (or a failed call) must not leave the reservation at its worst case: it settles to nothing spent.
-    if (!settled) await settleImport(db, reservation.usageId, null);
+    // A throw (or a failed call) must not leave the reservation at its worst case: it settles to what it may have cost.
+    if (!settled) await settleImport(db, reservation.usageId, spent);
   }
 }
 
@@ -442,7 +449,7 @@ function parseVerdicts(content: string, items: readonly MatchJudgeItem[]): Map<n
 /**
  * One OpenAI-compatible chat completion, text only, not streamed (a short JSON reply). One resend on a retryable
  * status (a failed request is not billed, so one reservation covers both). Failures carry a reason
- * (`gateway_<status>` / `llm_error`) and are logged, as the filter's are.
+ * (`gateway_<status>` / `llm_error` / `gateway_bad_response`) and `billed`, and are logged, as the filter's are.
  */
 async function askJudge(
   env: Env,
@@ -450,7 +457,7 @@ async function askJudge(
   model: string,
   system: string,
   userText: string,
-): Promise<{ ok: true; content: string; inputTokens: number; outputTokens: number } | { ok: false; reason: string }> {
+): Promise<{ ok: true; content: string; inputTokens: number; outputTokens: number } | { ok: false; reason: string; billed: boolean }> {
   const body = JSON.stringify({
     model,
     max_tokens: MATCH_MAX_TOKENS,
@@ -461,6 +468,9 @@ async function askJudge(
     ],
   });
   let failure: { ok: false; reason: string } = { ok: false, reason: "llm_error" };
+  // Whether any attempt went out and came back without saying what it cost (it may have been billed): a timeout, a
+  // throw once sent, a 2xx body that couldn't be read. An error status alone is not billed.
+  let billed = false;
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, RETRY_BACKOFF_MS));
     const controller = new AbortController();
@@ -479,7 +489,7 @@ async function askJudge(
         );
         failure = { ok: false, reason: `gateway_${response.status}` };
         if (RETRYABLE_STATUSES.has(response.status)) continue;
-        return failure;
+        return { ...failure, billed };
       }
       const json = (await response.json().catch(() => null)) as {
         choices?: Array<{ message?: { content?: unknown } }>;
@@ -488,6 +498,7 @@ async function askJudge(
       const content = json?.choices?.[0]?.message?.content;
       if (typeof content !== "string") {
         failure = { ok: false, reason: "gateway_bad_response" };
+        billed = true;
         continue;
       }
       return {
@@ -501,12 +512,14 @@ async function askJudge(
         JSON.stringify({ level: "warn", msg: "saves match: ai gateway request failed", model, attempt, detail: String(e).slice(0, 200) }),
       );
       failure = { ok: false, reason: "llm_error" };
-      if (controller.signal.aborted) return failure;
+      // Timed out, or the connection failed: it may have reached the model before it was cut — counted.
+      billed = true;
+      if (controller.signal.aborted) return { ...failure, billed };
     } finally {
       clearTimeout(timer);
     }
   }
-  return failure;
+  return { ...failure, billed };
 }
 
 // ── One post ─────────────────────────────────────────────────────────────────────────────────────────────────────────

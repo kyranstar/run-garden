@@ -9,7 +9,7 @@ import { newId } from "@rg/domain";
 import type { Db } from "../src/services/db.js";
 import { devBudgetStatus, llmBudgetStatus } from "../src/services/llm.js";
 import { messagesCostMicros } from "../src/services/llm-messages.js";
-import { IMPORT_BUDGET_MICROS, IMPORT_KINDS, importSpend, reserveImport, settleImport } from "../src/services/saves-budget.js";
+import { IMPORT_BUDGET_MICROS, IMPORT_KINDS, importSpend, reserveImport, settleImport, unreadImportCall } from "../src/services/saves-budget.js";
 import { makeTestDb, makeTestUser } from "./helpers.js";
 
 const { llmUsage } = schema;
@@ -91,6 +91,17 @@ describe("a reserved estimate", () => {
     if (!big.ok) throw new Error("reserve");
     const [row2] = await db.select().from(llmUsage).where(eq(llmUsage.id, big.usageId));
     expect(row2!.requestFingerprint).toContain(";est=1000");
+    expect(big.estimateMicros).toBe(1_000);
+  });
+
+  it("is what a call that went out without word of its cost settles at, at once — as an orphan counts once stale", async () => {
+    const r = await reserveImport(db, userId, IMPORT_KINDS.extract, MODEL, 800_000, 25_000, NOW);
+    if (!r.ok) throw new Error("reserve");
+    expect(r.estimateMicros).toBe(25_000);
+    await settleImport(db, r.usageId, unreadImportCall(MODEL, r.estimateMicros));
+    expect((await importSpend(db, userId, NOW)).spentMicros).toBe(25_000);
+    const [settled] = await db.select().from(llmUsage).where(eq(llmUsage.id, r.usageId));
+    expect(settled).toMatchObject({ costMicros: 25_000, inputTokens: 0, outputTokens: 0, requestFingerprint: null });
   });
 });
 

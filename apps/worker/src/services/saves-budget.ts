@@ -9,7 +9,10 @@ import { IMPORT_USAGE_PREFIX, importUsageSql, LLM_MONTH_CAP, monthSpentSql, RESE
  * rows in `llm_usage` under `import_*` kinds; llm.ts leaves that prefix out of the athlete's week (`ownerUsageSql`), and
  * this file counts only it, over 30 days, against a $5 cap — inside the month's cap over every lane (llm.ts `LLM_MONTH_CAP`).
  * A call is reserved at its worst case before it is made and settled to what it cost after (a reservation left unsettled for
- * 15 minutes counts at its estimate: `weekCostSql`).
+ * 15 minutes counts at its estimate: `weekCostSql`). A call that went out and came back without saying what it cost — it
+ * timed out, was cut off, threw after it was sent, or answered 2xx with a body that couldn't be read — may well have been
+ * billed: it settles at that same estimate (`unreadImportCall`), never at nothing. Only a request that never went out, or
+ * one the gateway refused with an error status (a failed request is not billed: call-model.ts), settles to nothing.
  */
 export const IMPORT_KINDS = {
   filter: `${IMPORT_USAGE_PREFIX}filter`,
@@ -54,9 +57,10 @@ export async function reserveImport(
   worstMicros: number,
   estimateMicros: number,
   now: Date,
-): Promise<{ ok: true; usageId: string } | { ok: false; reason: "budget_paused" }> {
+): Promise<{ ok: true; usageId: string; estimateMicros: number } | { ok: false; reason: "budget_paused" }> {
   // One conditional statement (the review's MINOR 1): the import's 30 days and the month judged by the write itself.
   const usageId = newId();
+  const estimate = Math.min(estimateMicros, worstMicros);
   const reserved = await reserveWithin(
     db,
     {
@@ -67,16 +71,23 @@ export async function reserveImport(
       inputTokens: 0,
       outputTokens: 0,
       costMicros: worstMicros,
-      requestFingerprint: `${kind}${RESERVATION_MARK}${Math.min(estimateMicros, worstMicros)}`,
+      requestFingerprint: `${kind}${RESERVATION_MARK}${estimate}`,
       createdAt: now.toISOString(),
     },
     { lane: importUsageSql(), capMicros: IMPORT_BUDGET_MICROS, windowDays: IMPORT_WINDOW_DAYS },
     now,
   );
-  return reserved ? { ok: true, usageId } : { ok: false, reason: "budget_paused" };
+  return reserved ? { ok: true, usageId, estimateMicros: estimate } : { ok: false, reason: "budget_paused" };
 }
 
-/** Replace a reservation with what the call cost (its fingerprint mark goes); `null` — the call never happened — zeroes it. */
+/** What a reservation settles at when its call went out and came back without saying what it cost: the reservation's
+ * estimate — as an orphaned reservation counts once stale (`weekCostSql`) — not nothing, and not the worst case. */
+export function unreadImportCall(model: string, estimateMicros: number): { model: string; inputTokens: number; outputTokens: number; costMicros: number } {
+  return { model, inputTokens: 0, outputTokens: 0, costMicros: estimateMicros };
+}
+
+/** Replace a reservation with what the call cost (its fingerprint mark goes); `null` — the request never went out, or the
+ * gateway refused it with an error status, so nothing was billed — zeroes it. */
 export async function settleImport(
   db: Db,
   usageId: string,

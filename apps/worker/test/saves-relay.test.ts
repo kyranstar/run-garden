@@ -3,7 +3,7 @@
  * the call and settled after; the model's JSON is validated. A fake gateway hashes the bytes it receives.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { schema } from "@rg/database";
 import { PROFILES } from "@rg/exercise-library";
 import { EXERCISES } from "@rg/exercise-library";
@@ -91,6 +91,12 @@ function gateway(content: unknown, over: { status?: number; model?: string; usag
     );
   });
   return { fetchImpl: fetchImpl as unknown as typeof fetch, seen, spy: fetchImpl };
+}
+
+/** The open reservation's realistic estimate (`;est=` in its fingerprint), read while the call is out. */
+async function estimateNow(): Promise<number> {
+  const open = (await db.select().from(llmUsage)).find((r) => r.requestFingerprint?.includes(";est="));
+  return Number(open!.requestFingerprint!.split(";est=")[1]);
 }
 
 beforeEach(async () => {
@@ -299,14 +305,71 @@ describe("relayExtract", () => {
     expect(await loadOutOfCredits(db, userId)).toBeNull();
   });
 
-  it("settles a throwing fetch to zero and fails the post as model_failed", async () => {
+  it("a fetch that throws once the request began may have been billed: settles at the estimate, fails as model_failed", async () => {
     const id = await seed("k");
+    let est = 0;
     const out = await relayExtract(db, env(), userId, { id }, request(bodyText()), new Date(NOW), (async () => {
+      est = await estimateNow();
       throw new Error("boom");
     }) as unknown as typeof fetch);
     expect(out).toMatchObject({ ok: false, code: "model_failed" });
+    expect(est).toBeGreaterThan(0);
+    expect((await db.select().from(llmUsage))[0]).toMatchObject({ costMicros: est, inputTokens: 0, outputTokens: 0, requestFingerprint: null });
+    expect(await reload(id)).toMatchObject({ status: "failed", lastErrorCode: "model_failed", costMicros: est });
+  });
+
+  it("a timed-out call settles at the reservation's estimate (under its worst case), not at zero", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      const id = await seed("k");
+      let est = 0;
+      let reserved = 0;
+      let sent!: () => void;
+      const called = new Promise<void>((resolve) => (sent = resolve));
+      const fetchImpl = (async (_url: unknown, init?: RequestInit) => {
+        est = await estimateNow();
+        reserved = (await db.select().from(llmUsage))[0]!.costMicros;
+        sent();
+        return new Promise<Response>((_, reject) => init!.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
+      }) as unknown as typeof fetch;
+      const pending = relayExtract(db, env(), userId, { id }, request(bodyText()), new Date(NOW), fetchImpl);
+      await called; // the request is out (reading the extension's body takes real I/O first)
+      await vi.advanceTimersByTimeAsync(121_000);
+      expect(await pending).toMatchObject({ ok: false, code: "model_failed" });
+      expect(est).toBeGreaterThan(0);
+      expect(est).toBeLessThan(reserved);
+      expect((await db.select().from(llmUsage))[0]).toMatchObject({ costMicros: est, requestFingerprint: null });
+      expect(await reload(id)).toMatchObject({ status: "failed", lastErrorCode: "model_failed", costMicros: est });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a 2xx whose body can't be read settles at the estimate (it was answered, so billed)", async () => {
+    const id = await seed("k");
+    let est = 0;
+    const out = await relayExtract(db, env(), userId, { id }, request(bodyText()), new Date(NOW), (async () => {
+      est = await estimateNow();
+      return new Response("<html>not json</html>", { status: 200 });
+    }) as unknown as typeof fetch);
+    expect(out).toMatchObject({ ok: false, code: "model_failed" });
+    expect((await db.select().from(llmUsage))[0]).toMatchObject({ costMicros: est, requestFingerprint: null });
+  });
+
+  it("a gateway 500 settles to zero: the gateway answered an error status, nothing billed", async () => {
+    const id = await seed("k");
+    expect(await run(id, bodyText(), gateway("", { status: 500 }))).toMatchObject({ ok: false, code: "model_failed" });
     expect((await db.select().from(llmUsage))[0]).toMatchObject({ costMicros: 0, requestFingerprint: null });
-    expect(await reload(id)).toMatchObject({ status: "failed", lastErrorCode: "model_failed" });
+    expect((await reload(id)).costMicros).toBe(0);
+  });
+
+  it("a throw before the request is sent (the claim fails) settles to zero", async () => {
+    const id = await seed("k");
+    await db.run(sql`CREATE TRIGGER zorbex_no_claim BEFORE UPDATE ON saved_posts BEGIN SELECT RAISE(ABORT, 'claim died'); END`);
+    const gw = gateway(GOOD);
+    expect(await run(id, bodyText(), gw)).toMatchObject({ ok: false, code: "model_failed" });
+    expect(gw.spy).not.toHaveBeenCalled();
+    expect((await db.select().from(llmUsage))[0]).toMatchObject({ costMicros: 0, requestFingerprint: null });
   });
 
   it("settles at the real cost and refuses a reply from a model outside the allowlist", async () => {

@@ -12,7 +12,7 @@ import { runAtomically, type Db } from "./db.js";
 import { promptVersionStatement, trailStatements, type TrailEventInput } from "./import-trail.js";
 import { messagesCostMicros } from "./llm-messages.js";
 import { wakeGateway } from "./gateway-route.js";
-import { IMPORT_KINDS, reserveImport, settleImport } from "./saves-budget.js";
+import { IMPORT_KINDS, reserveImport, settleImport, unreadImportCall } from "./saves-budget.js";
 import { noteGatewayOutcome } from "./ai-credits.js";
 import { extractJson } from "./studio-llm.js";
 import { FAILED_STATUSES, failedStatusSql, MAX_EXTRACT_ATTEMPTS, RELAY_CLAIM_STALE_MS, RETRYABLE_ERROR_CODES, siteSource } from "./saves-ledger.js";
@@ -187,8 +187,8 @@ interface ExtractPlan {
  * memory and almost no CPU. One consequence: the stream can be consumed once, so this does NOT retry; the extension
  * retries (with `retryIssues` for a schema failure).
  *
- * Order: reserve the worst case, claim the post (`extracting`), call, settle (in a `finally`: a throw settles to
- * nothing spent), then one write that counts the attempt and stores the outcome, then `matchPost`. D1 statements, happy
+ * Order: reserve the worst case, claim the post (`extracting`), call, settle (in a `finally`: a throw before the request
+ * went out settles to nothing spent, one after it at the reservation's estimate), then one write that counts the attempt and stores the outcome, then `matchPost`. D1 statements, happy
  * path: reserve 2, claim 1, out-of-credits note 2, settle 1, outcome 1 = 7, plus matchPost's (≤ 12 for a 12-move post
  * with a judge call): ≤ 19, and the route's bearer guard 2.
  */
@@ -573,6 +573,9 @@ async function runExtraction(
   }
 
   let settled = false;
+  /** What the reservation settles at if it isn't settled below: nothing until a request has gone out (a throw claiming or
+   * building it), then — gone out with no word of its cost — the estimate (saves-budget.ts). */
+  let spent: Parameters<typeof settleImport>[2] = null;
   try {
     if (!(await claim())) return await refusal();
     const c = claimed as ClaimedPost | null;
@@ -591,6 +594,8 @@ async function runExtraction(
     }
     const started = Date.now();
     let call = await callGateway(gateway.env, fetchImpl, body, model, timeoutMs);
+    const unread = () => unreadImportCall(model, reservation.estimateMicros);
+    if (!call.ok && call.billed) spent = unread();
     /** The gateway refused the video part (final audit G6): read once more from the words alone, marked unseen. */
     let refused = false;
     if (!call.ok && send.kind === "video" && video?.watched && c && /^gateway_4(00|04|15|22)$/.test(call.reason)) {
@@ -598,6 +603,7 @@ async function runExtraction(
       if (video.hasTranscript) {
         body = { text: buildExtractBody({ model, post: c.words, images: [], libraryNames: LIBRARY_NAMES, retryIssues: prompt.retryIssues, maxTokens, userText: c.userText }) };
         call = await callGateway(gateway.env, fetchImpl, body, model, CALL_TIMEOUT_MS);
+        if (!call.ok && call.billed) spent = unread();
       }
     }
     const latencyMs = Date.now() - started;
@@ -606,16 +612,17 @@ async function runExtraction(
     await noteGatewayOutcome(db, userId, call.ok ? { ok: true } : { ok: false, reason: call.reason });
     if (!call.ok && refused && video && !video.hasTranscript) {
       // No captions and the video refused: nothing to read, and no use trying again (it isn't retried by `/work`).
-      await settleImport(db, reservation.usageId, null);
+      await settleImport(db, reservation.usageId, spent);
       settled = true;
-      await finish({ code: "no_captions", why: [NOTHING_TO_READ] }, 0, { usageId: reservation.usageId, latencyMs, failure: call.reason, bytes, videoSeen: false });
+      await finish({ code: "no_captions", why: [NOTHING_TO_READ] }, spent?.costMicros ?? 0, { usageId: reservation.usageId, latencyMs, failure: call.reason, bytes, videoSeen: false });
       return { ok: false, code: "no_captions" };
     }
     if (!call.ok) {
-      await settleImport(db, reservation.usageId, null);
+      // An error status: nothing billed. Anything else (a timeout, a throw once sent, an unreadable 2xx): the estimate.
+      await settleImport(db, reservation.usageId, spent);
       settled = true;
       const code: SaveErrorCode = call.reason === "gateway_413" ? "too_large" : "model_failed";
-      await finish({ code, why: [call.reason] }, 0, { usageId: reservation.usageId, latencyMs, failure: call.reason, bytes });
+      await finish({ code, why: [call.reason] }, spent?.costMicros ?? 0, { usageId: reservation.usageId, latencyMs, failure: call.reason, bytes });
       return { ok: false, code };
     }
     // A reply from an unlisted model is priced as that model (the table's ceiling when unknown), never as the one asked for.
@@ -625,9 +632,8 @@ async function runExtraction(
       cacheWriteTokens: 0,
       outputTokens: call.outputTokens,
     });
-    await settleImport(db, reservation.usageId, {
-      model: call.model ?? model, inputTokens: call.inputTokens, outputTokens: call.outputTokens, costMicros: cost,
-    });
+    spent = { model: call.model ?? model, inputTokens: call.inputTokens, outputTokens: call.outputTokens, costMicros: cost };
+    await settleImport(db, reservation.usageId, spent);
     settled = true;
     // Was the video seen? The gateway's passing of a link is undocumented: the billed tokens say (§5.4).
     const videoSeen = video && c
@@ -663,13 +669,14 @@ async function runExtraction(
     return await store(parsed.extraction, cost, facts);
   } catch (e) {
     console.warn(JSON.stringify({ level: "warn", msg: "saves relay: failed", detail: String(e).slice(0, 200) }));
-    if (!settled) await settleImport(db, reservation.usageId, null).catch(() => undefined);
+    const counted = !settled && spent ? spent.costMicros : 0;
+    if (!settled) await settleImport(db, reservation.usageId, spent).catch(() => undefined);
     settled = true;
-    await finish({ code: "model_failed", why: [String(e).slice(0, 200)] }, 0).catch(() => undefined);
+    await finish({ code: "model_failed", why: [String(e).slice(0, 200)] }, counted).catch(() => undefined);
     return { ok: false, code: "model_failed" };
   } finally {
-    // A throw must not leave the reservation at its worst case: it settles to nothing spent.
-    if (!settled) await settleImport(db, reservation.usageId, null);
+    // A throw must not leave the reservation at its worst case: it settles to what it may have cost (nothing before send).
+    if (!settled) await settleImport(db, reservation.usageId, spent);
   }
 }
 
@@ -887,7 +894,9 @@ function parseExtraction(content: string): { ok: true; extraction: Extraction } 
 
 /**
  * One chat completion whose body is the request's own stream. Not retried: the stream is spent by the first attempt.
- * Failures carry a reason (`gateway_<status>` / `llm_error`) and are logged, as the filter's are.
+ * Failures carry a reason (`gateway_<status>` / `llm_error` / `gateway_bad_response`) and are logged, as the filter's are;
+ * `billed` unless the gateway answered with an error status (a failed request is not billed) — a timeout, a throw once
+ * the request began, or a 2xx body that couldn't be read may have cost something.
  */
 async function callGateway(
   env: Env,
@@ -897,7 +906,7 @@ async function callGateway(
   timeoutMs: number,
 ): Promise<
   | { ok: true; content: string; model: string | null; inputTokens: number; outputTokens: number; finishReason: string | null }
-  | { ok: false; reason: string }
+  | { ok: false; reason: string; billed: boolean }
 > {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -917,7 +926,7 @@ async function callGateway(
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
       console.warn(JSON.stringify({ level: "warn", msg: "saves relay: ai gateway error", status: response.status, model, detail: detail.slice(0, 300) }));
-      return { ok: false, reason: `gateway_${response.status}` };
+      return { ok: false, reason: `gateway_${response.status}`, billed: false };
     }
     // The reply is small JSON: parsed whole.
     const json = (await response.json().catch(() => null)) as {
@@ -926,7 +935,7 @@ async function callGateway(
       usage?: { prompt_tokens?: number; completion_tokens?: number };
     } | null;
     const content = json?.choices?.[0]?.message?.content;
-    if (typeof content !== "string") return { ok: false, reason: "gateway_bad_response" };
+    if (typeof content !== "string") return { ok: false, reason: "gateway_bad_response", billed: true };
     const finishReason = json?.choices?.[0]?.finish_reason;
     return {
       ok: true,
@@ -938,7 +947,8 @@ async function callGateway(
     };
   } catch (e) {
     console.warn(JSON.stringify({ level: "warn", msg: "saves relay: ai gateway request failed", model, detail: String(e).slice(0, 200) }));
-    return { ok: false, reason: "llm_error" };
+    // Timed out or cut off once the request began: it may have reached the model — counted at the estimate.
+    return { ok: false, reason: "llm_error", billed: true };
   } finally {
     clearTimeout(timer);
   }

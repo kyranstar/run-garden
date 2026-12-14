@@ -382,6 +382,90 @@ describe("matchPost", () => {
     expect(await postOf(id)).toMatchObject({ status: "matched" });
   });
 
+  it.each([500, 413])("a judge refused with a %i settles to zero: the gateway answered an error status, nothing billed", async (status) => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      const id = await extracted("k", [move("the 90 90 switch")]);
+      const gw = judge({}, { status });
+      const pending = matchPost(db, env(), userId, id, NOW, gw.fetchImpl);
+      await vi.advanceTimersByTimeAsync(5000);
+      await pending;
+      expect(gw.spy).toHaveBeenCalledTimes(status === 500 ? 2 : 1);
+      expect((await postOf(id)).costMicros).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+    const usage = await db.select().from(llmUsage);
+    expect(usage).toHaveLength(1);
+    expect(usage[0]).toMatchObject({ kind: IMPORT_KINDS.match, costMicros: 0, requestFingerprint: null });
+  });
+
+  it("a timed-out judge settles at the reservation's estimate (under its worst case), and the post carries it", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      let est = 0;
+      let reserved = 0;
+      const fetchImpl = vi.fn(async (_url: unknown, init?: RequestInit) => {
+        const open = (await db.select().from(llmUsage)).find((r) => r.requestFingerprint?.includes(";est="))!;
+        est = Number(open.requestFingerprint!.split(";est=")[1]);
+        reserved = open.costMicros;
+        return new Promise<Response>((_, reject) => init!.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
+      }) as unknown as typeof fetch;
+      const id = await extracted("k", [move("the 90 90 switch")]);
+      const pending = matchPost(db, env(), userId, id, NOW, fetchImpl);
+      await vi.advanceTimersByTimeAsync(31_000);
+      await pending;
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      expect(est).toBeGreaterThan(0);
+      expect(est).toBeLessThan(reserved);
+      const [usage] = await db.select().from(llmUsage);
+      expect(usage).toMatchObject({ kind: IMPORT_KINDS.match, costMicros: est, requestFingerprint: null });
+      expect(await postOf(id)).toMatchObject({ status: "matched", costMicros: est });
+      expect((await linksOf(id))[0]).toMatchObject({ moveKind: "personal", checkFlag: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a network failure after a retryable status still counts the estimate (one attempt may have been billed)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      let n = 0;
+      let est = 0;
+      const fetchImpl = vi.fn(async () => {
+        const open = (await db.select().from(llmUsage)).find((r) => r.requestFingerprint?.includes(";est="))!;
+        est = Number(open.requestFingerprint!.split(";est=")[1]);
+        if (++n === 1) throw new Error("connection reset");
+        return new Response("busy", { status: 503 });
+      }) as unknown as typeof fetch;
+      const id = await extracted("k", [move("the 90 90 switch")]);
+      const pending = matchPost(db, env(), userId, id, NOW, fetchImpl);
+      await vi.advanceTimersByTimeAsync(5000);
+      await pending;
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      expect((await db.select().from(llmUsage))[0]).toMatchObject({ costMicros: est, requestFingerprint: null });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a throw building the judge's request, before anything is sent, settles to zero", async () => {
+    const real = JSON.stringify;
+    const spy = vi.spyOn(JSON, "stringify").mockImplementation(((value: unknown, ...rest: unknown[]) => {
+      if (value && typeof value === "object" && "max_tokens" in value) throw new Error("cannot build");
+      return (real as (...a: unknown[]) => string)(value, ...rest);
+    }) as typeof JSON.stringify);
+    const gw = judge({});
+    const id = await extracted("k", [move("the 90 90 switch")]);
+    try {
+      await expect(matchPost(db, env(), userId, id, NOW, gw.fetchImpl)).rejects.toThrow("cannot build");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(gw.spy).not.toHaveBeenCalled();
+    expect((await db.select().from(llmUsage))[0]).toMatchObject({ costMicros: 0, requestFingerprint: null });
+  });
+
   it("in fixture mode never calls the gateway", async () => {
     const id = await extracted("k", [move("the 90 90 switch")]);
     const gw = judge({ matches: [{ move: 0, id: HIP_SWITCH.id }] });
