@@ -42,7 +42,7 @@ From the web UI you can later **pause** the bridge (stops claiming jobs) or
   moves one approved low-risk workout one day and back, verifying each step,
   and writes a sanitized report. Until this passes on your real account,
   treat COROS writes as unproven (see
-  [COROS_WRITE_PROTOCOL.md](COROS_WRITE_PROTOCOL.md#the-initial-reversible-write-test)).
+  [COROS_WRITE_PROTOCOL.md](COROS_WRITE_PROTOCOL.md#live-write-verification)).
   Also available headless as `pnpm coros:spike`.
 - **Pause bridge / Resume bridge** — local pause switch.
 - **Erase credentials** — clears all Keychain entries and the sidecar memory.

@@ -2,9 +2,16 @@
 
 The exact protocol for mutating the COROS schedule safely over an unofficial,
 non-idempotent API. Sources: [COROS_INTEGRATION_FINDINGS.md](COROS_INTEGRATION_FINDINGS.md)
-(decisions D4–D6, verified endpoint semantics) and the implementation in
-`services/coros-bridge/src/write-executor.ts` +
-`apps/worker/src/services/jobs.ts`.
+(decisions D4–D6, verified endpoint semantics) and the implementation: the
+executors in `packages/coros/src/` (`write-executor.ts`, `create-executor.ts`,
+`content-executor.ts`), run by the worker's write consumer
+`executeCloudJobs` (`apps/worker/src/services/coros-write-cloud.ts`) over the
+job queue in `apps/worker/src/services/jobs.ts`.
+
+There is no desktop bridge: the worker holds the COROS session
+(`apps/worker/src/services/coros-connection.ts`) and executes every job itself,
+claiming it under the synthetic device id `CLOUD_DEVICE_ID = "cloud"`. Each
+result is settled by `applyJobResult` exactly as a device report once was.
 
 There are three mutations of a scheduled workout, and each has exactly one
 executor:
@@ -17,10 +24,10 @@ executor:
 
 ## Ground rules
 
-- **All writes serialize** through one queue: the worker hands out at most one
-  claimed job per user, and the bridge processes requests strictly
-  sequentially. Reason: `maxIdInPlan` is a monotonic shared counter and
-  read-then-write is racy.
+- **All writes serialize** through one queue: `executeCloudJobs` takes the
+  per-user `coros_write` lock (`claimUserLock`, `services/locks.ts`) and runs
+  claimed jobs one at a time. Reason: `maxIdInPlan` is a monotonic shared
+  counter and read-then-write is racy.
 - **Never hand-build payloads**: updates resend the *raw entity and program
   objects exactly as read*, with only `happenDay` (+ recomputed `dayNo`)
   changed; re-inserts clone the raw program byte-for-byte. This preserves
@@ -180,7 +187,8 @@ rather than a lost workout (decision D5).
 ## Idempotency & retries
 
 - **Operation id**: the job id is the idempotency key; results for jobs already
-  terminal (`verified`/`failed`/`superseded`/`cancelled`) are ignored.
+  terminal (`verified`/`failed`/`superseded`/`cancelled`/`restored`) are
+  ignored.
 - **Expected version/fingerprint**: jobs carry `expectedSourceVersion` and
   `expectedContentFingerprint`; the executor re-reads immediately before any
   write and refuses on mismatch (`upstream_changed`).
@@ -188,77 +196,77 @@ rather than a lost workout (decision D5).
   idempotent exit makes a retry of an ambiguous-but-actually-successful write
   a no-op instead of a duplicate.
 - **Ambiguous → read-before-retry**: `ambiguous`/`write_failed` outcomes
-  requeue (max **5 attempts**, claims time out after 10 min); the next attempt
-  starts from a fresh read. After max attempts the job fails and the workout
-  degrades to `calendar_only`.
+  requeue (`max_attempts`, default **5**; a claim older than 10 min,
+  `CLAIM_TIMEOUT_MS`, returns to the queue); the next attempt starts from a
+  fresh read. After the last attempt the job fails and the workout shows
+  `sync_issue`, which the user can retry.
 - Newer moves for the same workout **supersede** pending jobs.
 
 ## Job state machine (worker side)
 
+For the move kind (`move_scheduled_workout`), in `applyJobResult`
+(`apps/worker/src/services/jobs.ts`). The Plan Studio kinds settle through
+`applyStudioJobResult` (`services/studio-push.ts`), and `read_now` / `backfill`
+only mark their own row.
+
 ```
 queued → claimed → (executor runs) →
   verified            (outcome verified | already_in_desired_state)
-  needs_attention     (outcome upstream_changed | verification_failed)
-  queued again        (outcome ambiguous | write_failed, attempts < 5)
-  failed              (outcome rolled_back | unsupported | attempts exhausted)
+  superseded + a new  (outcome upstream_changed | verification_failed, the
+    queued job          user's move intent still open, attempts left)
+  queued again        (outcome ambiguous | write_failed, attempts left)
+  failed              (any other refusal, rolled_back, unsupported, or
+                       attempts exhausted)
 superseded / cancelled from the outside at any pre-terminal point
 ```
 
-Effect on the workout (`applyJobResult`):
+Effect on the workout:
 
 | Outcome | Job → | `corosSyncState` → | `lastVerifiedCorosDate` |
 |---|---|---|---|
-| `verified` / `already_in_desired_state` | verified | `synced` | observed date (+ observed version/fingerprint adopted) |
-| `upstream_changed` / `verification_failed` | needs_attention | `needs_attention` | observed date if reported |
+| `verified` / `already_in_desired_state` | verified | `synced` | observed date (+ observed version/fingerprint adopted; a `remove_and_add` re-addresses the row) |
+| `upstream_changed` / `verification_failed`, open move intent, attempts left | superseded; a new job re-derived from the observed date | `syncing` | observed date if reported |
+| same, no open intent or attempts exhausted | failed | `sync_issue` | observed date if reported |
 | `ambiguous` / `write_failed` (attempts left) | queued | `syncing` | unchanged |
-| same, attempts exhausted | failed | `calendar_only` | unchanged |
-| `rolled_back` / `unsupported` | failed | `calendar_only` | unchanged |
+| same, attempts exhausted | failed | `sync_issue` | unchanged |
+| `rolled_back` / `unsupported` | failed | `sync_issue` | unchanged |
+
+When a re-derived move overrides a date COROS had moved to, the user gets a
+`kept_local_change` sync note with an undo. `needs_attention` is a legacy state
+that nothing produces any more (`packages/domain/src/states.ts`).
 
 Rule 4 of [SYNC_AND_RECONCILIATION.md](SYNC_AND_RECONCILIATION.md) provides a
 second verification channel: if a routine schedule read observes the
 destination date while a job is pending, the job is marked verified from the
 read alone.
 
-## The initial reversible write test
+## Live write verification
 
-Before trusting writes on a real account (product spec §"Initial live write
-test"): `pnpm coros:spike` or desktop Settings → COROS → "Run schedule write
-test" (`services/coros-bridge/src/spike.ts`). It:
+The first live writes were proved by reversible spikes run from the desktop
+bridge, which has since been removed along with its scripts (`pnpm
+coros:spike*`, `services/coros-bridge/src/spike*.ts`). The create spike's
+sanitized report is `docs/reports/coros-create-spike-2026-08-02.json`; the
+move executor's fallback has since run in production (see
+`followNewPlacement` in `apps/worker/src/services/jobs.ts`).
 
-1. snapshots the raw entity/program of one user-chosen, low-risk workout;
-2. moves it **one day later** via the direct-update path and verifies;
-3. moves it **back** and verifies again (attempting rollback on failure);
-4. writes a sanitized report to `docs/reports/coros-write-spike-<date>.json`
-   (user ids stripped/redacted; no tokens or emails).
+What the create spike learned is no longer spike code: it is the five
+invariants at the top of `packages/coros/src/create-executor.ts`, and every
+create and delete the worker makes — Plan Studio, coach, program pushes — runs
+through that executor. The sections below record the findings.
 
-Status: implemented but **not yet executed against a live account** (no real
-credentials in the build environment).
+Live checks today are owner-gated worker routes that write one stamped test
+workout through the production create executor, read it back and delete it:
+`POST /api/coros/spike/run-wire` and `POST /api/coros/spike/unmapped-moves`
+(`apps/worker/src/routes/coros.ts`). Each is a 404 unless the body carries its
+exact confirmation phrase and COROS writes are on for the account, and never
+runs in fixture mode. The unmapped-moves results are in
+`docs/reports/2026-10-04-coros-spikes.md`.
 
-## The reversible CREATE spike
-
-`pnpm coros:spike:create` (`services/coros-bridge/src/spike-create.ts`) answers
-a different question: can the bridge create **brand-new, hand-authored**
-workouts, not just move or clone existing ones
-([research §(c)](research/plan-write-capability.md))? It is **additive only** —
-it never reads-modifies-writes anything the user authored:
-
-1. **Baseline** — fresh ±30-day read: `planId`, `maxIdInPlan`, workout count and
-   the full `idInPlan` set are snapshotted.
-2. **TEST A, strength** (`today + 21`) — a hand-built `sportType: 4` program:
-   one repeat-group container (`sets: 3`) wrapping one 10-rep bodyweight step
-   (`intensityValue: ""`, `intensityDisplayUnit: "6"` — both strings).
-3. **TEST B, run** (`today + 22`) — the minimal confirmed topology: two blocks,
-   warmup + training, no group, no cooldown.
-4. **TEST C, bike probe** (`today + 23`) — uncaptured in the survey; the result
-   is recorded either way.
-5. **Cleanup of A/B/C**, so the schedule is verified back at baseline *before*
-   anything plan-level is attempted.
-6. **TEST D, plan/add probe — opt-in only, OFF by default.** One
-   `POST /training/plan/add`, expected to be rejected with `1031` outside CN.
-   The CLI names the risk before asking: on unexpected success it creates a
-   plan object with **no known delete endpoint**, which you would remove by
-   hand in the COROS UI. It is reported as an **orphan planId** in the console
-   and the report, and forces `baselineRestored: false`.
+The original create spike's plan, for the record: it was additive only
+([research §(c)](research/plan-write-capability.md)) — a strength program, a
+minimal run program and a bike probe created 21–23 days out, then removed and
+the schedule verified back at baseline; a `POST /training/plan/add` probe was
+opt-in only, because a plan created by mistake has no known delete endpoint.
 
 ### Plans, not "the schedule"
 
@@ -344,25 +352,6 @@ demonstrated attack rather than from reasoning:
   response would otherwise be attributed to a stamped program that happens to
   share its `idInPlan`.
 
-### Looking before touching
-
-`pnpm coros:spike:dryrun` (`--dry-run`) issues **zero writes**. It reads the
-whole plan and reports, for every stamped workout: its date, its
-`(planId, idInPlan, planProgramId)` triple, whether `planProgramId` was
-rewritten, its full stored program structure (so structural round-trip can be
-checked offline against what was submitted), and every unstamped workout in the
-plan sharing `planId + idInPlan` — which answers whether a delete can address
-ours uniquely at all.
-
-### Cleaning up after a bad run
-
-`pnpm coros:spike:cleanup` (`--cleanup-only`) logs in, scans
-`today … today+60` for stamped workouts, deletes them under the same guards,
-verifies each is gone, writes the report and exits. It creates nothing. The
-full spike runs the same sweep as its **first** step, before taking the
-baseline snapshot — so a previous run's leftovers are cleared and the baseline
-is the clean state the account is returned to.
-
 ### Ownership: the rule that makes deletion safe
 
 `idInPlan` is a plan-scoped counter, **not** an identity — it can collide with
@@ -402,24 +391,19 @@ sanitized report (`docs/reports/coros-create-spike-<date>.json`) is written on
 every path, with `baselineRestored`, `leftovers[]`, `orphanPlanIds[]` and
 `abortReason` at the top level.
 
-Status: implemented, offline-tested against the mock server
-(`services/coros-bridge/test/spike-create.test.ts`), **not yet executed against
-a live account**.
-
-Note: the findings doc specifies
-shipping with writes defaulting to calendar-only until the spike passes;
-the current preferences schema defaults `corosWritesEnabled` to `true`
-(`packages/domain/src/preferences.ts`) — a known code/spec discrepancy. Until
-your spike passes, turn COROS writes off in Settings yourself.
+COROS writes are off until the user turns them on: `corosWritesEnabled`
+defaults to `false` (`packages/domain/src/preferences.ts`).
 
 ## Watch-sync truthfulness
 
 There is **no server-side push to the watch** and no way to verify watch
 delivery (`verifyWatchSync` is permanently `false`; the domain even models it:
 `WatchSyncState = "calendar_verified_watch_unverified" | "unknown"`). Schedule
-changes reach the watch when the COROS **phone app** next syncs. Therefore,
-after a verified write, the product says exactly:
+changes reach the watch when the COROS **phone app** next syncs.
 
-> **"COROS calendar updated · Open COROS to sync your watch"**
-
-— and never "Updated on watch".
+The session sheet's watch line (`watchLine`,
+`packages/ui/src/components/session-sheet.tsx`) does say "On your watch" once a
+push is verified: that means COROS's calendar holds the verified copy, not that
+the device has received it. The earlier rule that the product says only
+"COROS calendar updated · Open COROS to sync your watch" is no longer what the
+code shows.
