@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { api } from "@rg/api-client";
 import { PRODUCT_NAME } from "@rg/domain";
 import { Card, formatDayShort, formatTime, Spinner } from "../components.js";
@@ -11,17 +11,46 @@ import { CorosConnectSection } from "./settings.js";
  * preview, and a one-view garden intro. No long carousel; each step is a card.
  */
 
-const STEPS = ["Value", "COROS", "Calendar", "Preferences", "Preview", "Garden"] as const;
+/**
+ * The steps, in order, by the name each has in the address (`/onboarding?step=calendar`). The step lives in the URL,
+ * not in the component: Calendar's Connect leaves the app for Google's sign-in, and a reload or that return mounts the
+ * wizard afresh — with the step in memory it came back to the first step, or, COROS being connected by then, to
+ * "You're already set up".
+ */
+export const ONBOARDING_STEPS = ["value", "coros", "calendar", "preferences", "preview", "garden"] as const;
+export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+
+/** The address of one step, for a link out of the app that should come back to it. */
+export const onboardingPath = (step: OnboardingStep): string => `/onboarding?step=${step}`;
+
+/** The step a `?step=` names, or null when it names none (absent, or not a step). */
+export function stepIndexOf(param: string | null): number | null {
+  const i = ONBOARDING_STEPS.indexOf(param as OnboardingStep);
+  return i >= 0 ? i : null;
+}
 
 export function Onboarding({ onDone }: { onDone: () => void }) {
-  const [step, setStep] = useState(0);
-  const [forceWizard, setForceWizard] = useState(false);
-  const next = () => setStep((s) => Math.min(s + 1, STEPS.length - 1));
-  const back = () => setStep((s) => Math.max(s - 1, 0));
+  const [params, setParams] = useSearchParams();
+  const fromUrl = stepIndexOf(params.get("step"));
+  const step = fromUrl ?? 0;
+  // Replace, not push: a step is a place in one flow, and Back on the page walks it; the browser's Back still leaves.
+  const goTo = (i: number) =>
+    setParams(
+      (prev) => {
+        const nextParams = new URLSearchParams(prev);
+        nextParams.set("step", ONBOARDING_STEPS[Math.max(0, Math.min(i, ONBOARDING_STEPS.length - 1))]!);
+        return nextParams;
+      },
+      { replace: true },
+    );
+  const next = () => goTo(step + 1);
+  const back = () => goTo(step - 1);
 
   // An account configured elsewhere must never be walked through setup
   // again: signing in on a new device (the phone PWA, another browser) is a
-  // sign-IN, not a first run. `corosConnected` is the tell.
+  // sign-IN, not a first run. `corosConnected` is the tell. A step in the
+  // address means the wizard is under way here (or "Run setup again anyway"
+  // was pressed): it resumes there, connected or not.
   const today = useQuery({ queryKey: ["today"], queryFn: api.today });
   if (today.isLoading) {
     return (
@@ -32,7 +61,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       </div>
     );
   }
-  if (today.data?.sync.corosConnected && !forceWizard) {
+  if (today.data?.sync.corosConnected && fromUrl === null) {
     return (
       <div className="shell">
         <main className="shell-main" style={{ maxWidth: 560 }}>
@@ -55,7 +84,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               <button
                 className="btn"
                 style={{ width: "100%", marginTop: "var(--space-4)" }}
-                onClick={() => setForceWizard(true)}
+                onClick={() => goTo(0)}
               >
                 Run setup again anyway
               </button>
@@ -76,7 +105,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           </button>
         </div>
         <div className="row" style={{ gap: 4, marginBottom: "var(--space-6)" }} aria-hidden>
-          {STEPS.map((_, i) => (
+          {ONBOARDING_STEPS.map((_, i) => (
             <span
               key={i}
               style={{
@@ -167,7 +196,7 @@ function CalendarStep({ onNext, onBack }: { onNext: () => void; onBack: () => vo
         <li>Add sleep-protection and pre-run reminders</li>
       </ul>
       <div className="btn-row" style={{ marginTop: "var(--space-5)" }}>
-        <a className="btn" href="/api/auth/google/start?mode=calendar&redirect=/onboarding">
+        <a className="btn" href={`/api/auth/google/start?mode=calendar&redirect=${encodeURIComponent(onboardingPath("calendar"))}`}>
           Connect Google Calendar
         </a>
       </div>
